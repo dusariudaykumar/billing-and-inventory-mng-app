@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { api } from '@/data/api';
 import { ItemSheet } from '@/forms/item-sheet';
-import { toast } from 'sonner-native';
 import { money, quantity } from '@/format';
 import { RecentList } from '@/ui/recent-list';
+import { useToastAfterSheet } from '@/ui/toaster';
 
 export default function Stock() {
   const [open, setOpen] = useState(false);
+  const toastAfterSheet = useToastAfterSheet(open);
   const query = api.useInventoryQuery({});
   return (
     <>
@@ -25,7 +26,7 @@ export default function Stock() {
       <ItemSheet
         open={open}
         onClose={() => setOpen(false)}
-        onSaved={() => toast('Item saved.')}
+        onSaved={() => toastAfterSheet('Item saved.')}
       />
     </>
   );

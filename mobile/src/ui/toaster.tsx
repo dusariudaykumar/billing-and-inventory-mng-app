@@ -1,4 +1,5 @@
-import { Toaster as SonnerToaster } from 'sonner-native';
+import { useEffect, useRef } from 'react';
+import { Toaster as SonnerToaster, toast } from 'sonner-native';
 import { useResolveClassNames } from 'uniwind';
 
 export function Toaster() {
@@ -9,7 +10,8 @@ export function Toaster() {
   return (
     <SonnerToaster
       position='bottom-center'
-      offset={164}
+      offset={212}
+      icons={{ info: null }}
       duration={5000}
       swipeToDismissDirection='left'
       toastOptions={{
@@ -20,4 +22,17 @@ export function Toaster() {
       }}
     />
   );
+}
+
+// On Android a toast created while a sheet's Modal window is up never becomes visible, so it waits for the sheet to close.
+export function useToastAfterSheet(open: boolean) {
+  const pending = useRef<string | null>(null);
+  useEffect(() => {
+    if (open || !pending.current) return;
+    toast(pending.current);
+    pending.current = null;
+  }, [open]);
+  return (message: string) => {
+    pending.current = message;
+  };
 }

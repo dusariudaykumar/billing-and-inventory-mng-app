@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { toast } from 'sonner-native';
 import { api } from '@/data/api';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { RecentList } from '@/ui/recent-list';
+import { useToastAfterSheet } from '@/ui/toaster';
 
 export default function Customers() {
   const [open, setOpen] = useState(false);
+  const toastAfterSheet = useToastAfterSheet(open);
   const query = api.useCustomersQuery({});
   return (
     <>
@@ -23,7 +24,7 @@ export default function Customers() {
       <CustomerSheet
         open={open}
         onClose={() => setOpen(false)}
-        onSaved={() => toast('Customer saved.')}
+        onSaved={() => toastAfterSheet('Customer saved.')}
       />
     </>
   );
