@@ -1,7 +1,6 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { useReducedMotion } from 'react-native-reanimated';
 import { DataProvider } from '@/data/provider';
 import { useSession } from '@/data/session';
@@ -16,28 +15,26 @@ export default function RootLayout() {
       <StatusBar style='dark' />
       <DataProvider>
         <SnackbarProvider>
-          <BottomSheetModalProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                animation: reduceMotion ? 'fade' : 'slide_from_right',
-                contentStyle: { backgroundColor: color.paper },
-              }}
-            >
-              <Stack.Protected guard={!!session?.store}>
-                <Stack.Screen name='(tabs)' />
-                <Stack.Screen name='more' />
-                <Stack.Screen name='guide' />
-                <Stack.Screen name='stores' />
-              </Stack.Protected>
-              <Stack.Protected guard={!!session && !session.store}>
-                <Stack.Screen name='pick-store' />
-              </Stack.Protected>
-              <Stack.Protected guard={!session}>
-                <Stack.Screen name='sign-in' />
-              </Stack.Protected>
-            </Stack>
-          </BottomSheetModalProvider>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animation: reduceMotion ? 'fade' : 'slide_from_right',
+              contentStyle: { backgroundColor: color.paper },
+            }}
+          >
+            <Stack.Protected guard={!!session?.store}>
+              <Stack.Screen name='(tabs)' />
+              <Stack.Screen name='more' />
+              <Stack.Screen name='guide' />
+              <Stack.Screen name='stores' />
+            </Stack.Protected>
+            <Stack.Protected guard={!!session && !session.store}>
+              <Stack.Screen name='pick-store' />
+            </Stack.Protected>
+            <Stack.Protected guard={!session}>
+              <Stack.Screen name='sign-in' />
+            </Stack.Protected>
+          </Stack>
         </SnackbarProvider>
       </DataProvider>
     </GestureHandlerRootView>

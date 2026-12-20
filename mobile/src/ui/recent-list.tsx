@@ -30,6 +30,7 @@ export function RecentList({
     <TabScreen label={label} onPress={onPress}>
       <FlashList
         data={rows}
+        maintainVisibleContentPosition={{ disabled: true }}
         keyExtractor={(row) => row.id}
         onRefresh={refetch}
         refreshing={isFetching && !isLoading}

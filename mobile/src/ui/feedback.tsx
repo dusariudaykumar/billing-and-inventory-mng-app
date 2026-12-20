@@ -125,7 +125,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
             ui.row,
             {
               position: 'absolute',
-              bottom: insets.bottom + 90,
+              bottom: insets.bottom + 164,
               left: 16,
               right: 16,
               paddingHorizontal: 16,

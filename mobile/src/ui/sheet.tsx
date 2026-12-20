@@ -1,8 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { BackHandler, Text, View } from 'react-native';
-import {
+import { useRef, type ReactNode } from 'react';
+import { Modal, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import BottomSheet, {
   BottomSheetBackdrop,
-  BottomSheetModal,
   BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,70 +24,65 @@ export function Sheet({
   busy?: boolean;
   children: ReactNode;
 }) {
-  const sheet = useRef<BottomSheetModal>(null);
+  const sheet = useRef<BottomSheet>(null);
   const insets = useSafeAreaInsets();
-  useEffect(() => {
-    if (open) sheet.current?.present();
-    else sheet.current?.dismiss();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!busy) sheet.current?.dismiss();
-      return true;
-    });
-    return () => back.remove();
-  }, [open, busy]);
+  function close() {
+    if (!busy) sheet.current?.close();
+  }
 
+  if (!open) return null;
   return (
-    <BottomSheetModal
-      ref={sheet}
-      onDismiss={onClose}
-      snapPoints={['92%']}
-      enableDynamicSizing={false}
-      topInset={insets.top}
-      enablePanDownToClose={!busy}
-      keyboardBehavior='interactive'
-      android_keyboardInputMode='adjustResize'
-      keyboardBlurBehavior='restore'
-      animationConfigs={{
-        duration: motion.slide,
-        easing: Easing.bezier(0.32, 1.15, 0.5, 1),
-      }}
-      backgroundStyle={{ borderRadius: 28 }}
-      handleIndicatorStyle={{
-        width: 40,
-        height: 5,
-        backgroundColor: color.border,
-      }}
-      backdropComponent={(props) => (
-        <BottomSheetBackdrop
-          {...props}
-          appearsOnIndex={0}
-          disappearsOnIndex={-1}
-          pressBehavior={busy ? 'none' : 'close'}
-        />
-      )}
+    <Modal
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={close}
     >
-      <BottomSheetScrollView
-        keyboardShouldPersistTaps='handled'
-        contentContainerStyle={[
-          ui.content,
-          { flexGrow: 1, paddingTop: 0, paddingBottom: insets.bottom + 20 },
-        ]}
-      >
-        <View style={ui.spread}>
-          <Text style={ui.heading}>{title}</Text>
-          {!busy && (
-            <IconButton
-              label='Close'
-              icon={X}
-              onPress={() => sheet.current?.dismiss()}
+      <GestureHandlerRootView>
+        <BottomSheet
+          ref={sheet}
+          onClose={onClose}
+          snapPoints={['92%']}
+          enableDynamicSizing={false}
+          topInset={insets.top}
+          enablePanDownToClose={!busy}
+          keyboardBehavior='interactive'
+          android_keyboardInputMode='adjustResize'
+          keyboardBlurBehavior='restore'
+          animationConfigs={{
+            duration: motion.slide,
+            easing: Easing.bezier(0.32, 1.15, 0.5, 1),
+          }}
+          backgroundStyle={{ borderRadius: 28 }}
+          handleIndicatorStyle={{
+            width: 40,
+            height: 5,
+            backgroundColor: color.border,
+          }}
+          backdropComponent={(props) => (
+            <BottomSheetBackdrop
+              {...props}
+              appearsOnIndex={0}
+              disappearsOnIndex={-1}
+              pressBehavior={busy ? 'none' : 'close'}
             />
           )}
-        </View>
-        {children}
-      </BottomSheetScrollView>
-    </BottomSheetModal>
+        >
+          <BottomSheetScrollView
+            keyboardShouldPersistTaps='handled'
+            contentContainerStyle={[
+              ui.content,
+              { flexGrow: 1, paddingTop: 0, paddingBottom: insets.bottom + 20 },
+            ]}
+          >
+            <View style={ui.spread}>
+              <Text style={ui.heading}>{title}</Text>
+              {!busy && <IconButton label='Close' icon={X} onPress={close} />}
+            </View>
+            {children}
+          </BottomSheetScrollView>
+        </BottomSheet>
+      </GestureHandlerRootView>
+    </Modal>
   );
 }
