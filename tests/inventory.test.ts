@@ -103,6 +103,38 @@ describe('stock in KG', () => {
     expect(await store.getStock(item._id)).toBe(0);
   });
 
+  it('removes the last 0.2 KG of a balance saved before rounding as 0.19999999999999996', async () => {
+    const item = await store.addItem({ quantity: 1, units: 'KG' });
+    const Inventory = (await import('@/models/inventory/inventory.model'))
+      .default;
+    await Inventory.updateOne(
+      { _id: item._id },
+      { $set: { quantity: 0.19999999999999996 } }
+    );
+
+    const tooMuch = await store.changeStock(item._id, -0.201);
+    const removed = await store.changeStock(item._id, -0.2);
+
+    expect(removed.status).toBe(200);
+    expect(tooMuch.status).toBe(409);
+    expect(tooMuch.body.message).toBe(
+      'Only 0.2 in stock. Cannot remove 0.201.'
+    );
+    expect(await store.getStock(item._id)).toBe(0);
+  });
+
+  it('refuses an amount that rounds to 0 grams like an amount of 0', async () => {
+    const item = await store.addItem({ quantity: 1, units: 'KG' });
+
+    const response = await store.changeStock(item._id, 1e-10);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(
+      'addQuantity must be a number other than 0: above 0 adds stock, below 0 removes it.'
+    );
+    expect(await store.getStock(item._id)).toBe(1);
+  });
+
   it('refuses an amount finer than 1 gram', async () => {
     const item = await store.addItem({ quantity: 1, units: 'KG' });
 

@@ -8,7 +8,12 @@ import {
   matchKeptRequest,
   toKeptRequestId,
 } from '@/lib/client-request-id';
-import { quantityAfterAdding } from '@/lib/stock-quantity';
+import {
+  gramsOf,
+  quantityAfterAdding,
+  roundStockQuantity,
+  toGrams,
+} from '@/lib/stock-quantity';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
 import Inventory from '@/models/inventory/inventory.model';
 import pick from 'lodash/pick';
@@ -94,7 +99,9 @@ export const addStock = async (
 ) => {
   const removeQuantity = -addQuantity;
   const enoughToRemove =
-    removeQuantity > 0 ? { quantity: { $gte: removeQuantity } } : {};
+    removeQuantity > 0
+      ? { $expr: { $gte: [gramsOf('$quantity'), toGrams(removeQuantity)] } }
+      : {};
   const fingerprint = fingerprintOf({ addQuantity });
   const keptRequestIds = {
     $slice: [
@@ -141,7 +148,9 @@ export const addStock = async (
   }
   throw new ApiRequestError(
     409,
-    `Only ${current.quantity} in stock. Cannot remove ${removeQuantity}.`
+    `Only ${roundStockQuantity(
+      current.quantity
+    )} in stock. Cannot remove ${removeQuantity}.`
   );
 };
 

@@ -6,6 +6,7 @@ import {
 import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
 import {
   hasAtMostThreeDecimals,
+  isBelowOneGram,
   roundStockQuantity,
   STOCK_DECIMALS_MESSAGE,
 } from '@/lib/stock-quantity';
@@ -185,7 +186,7 @@ export const addStockHandler = async (
     if (
       typeof addQuantity !== 'number' ||
       !Number.isFinite(addQuantity) ||
-      addQuantity === 0
+      isBelowOneGram(addQuantity)
     ) {
       return res.status(400).json({
         success: false,

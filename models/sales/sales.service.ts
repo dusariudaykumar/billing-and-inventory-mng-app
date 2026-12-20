@@ -8,7 +8,8 @@ import logger from '@/lib/logger';
 import {
   hasAtMostThreeDecimals,
   quantityAfterAdding,
-  roundStockQuantity,
+  isBelowOneGram,
+  isNegligibleStockChange,
   STOCK_DECIMALS_MESSAGE,
 } from '@/lib/stock-quantity';
 import {
@@ -248,7 +249,10 @@ interface ItemStockChange {
 const toStockLines = (items: Item[], isNewlyEntered: boolean) => {
   const stockLines = items.filter((item) => !item.isCustomService);
   const invalidLine = stockLines.find(
-    (line) => !line.itemId || !isPositiveNumber(line.quantity)
+    (line) =>
+      !line.itemId ||
+      !isPositiveNumber(line.quantity) ||
+      (isNewlyEntered && isBelowOneGram(line.quantity))
   );
   if (invalidLine) {
     throw new ApiRequestError(
@@ -258,7 +262,7 @@ const toStockLines = (items: Item[], isNewlyEntered: boolean) => {
       } needs an item from stock and a quantity above 0.`
     );
   }
-  // Old bills may hold finer quantities; they still return their stock, rounded to the gram.
+  // Old bills may hold finer quantities; they return exactly what they took.
   const tooPreciseLine =
     isNewlyEntered &&
     stockLines.find((line) => !hasAtMostThreeDecimals(line.quantity));
@@ -290,12 +294,9 @@ const toItemStockChanges = ({ sold = [], returned = [] }: StockMove) => {
   };
   addLines(sold, 1);
   addLines(returned, -1);
-  return Array.from(changes.values())
-    .map((change) => ({
-      ...change,
-      soldQuantity: roundStockQuantity(change.soldQuantity),
-    }))
-    .filter((change) => change.soldQuantity !== 0);
+  return Array.from(changes.values()).filter(
+    (change) => !isNegligibleStockChange(change.soldQuantity)
+  );
 };
 
 /** Moves the stock of a save, or refuses it whole; a removed item cannot be sold but an old bill can return it. */
