@@ -36,6 +36,7 @@ function Adjustment({
     const draft = drafts.get(item);
     return draft?.action === action ? draft.amount : '';
   });
+  const saving = useRef(false);
   const request = useRef(drafts.get(item)?.request);
   const [adjust, { isLoading, error, reset }] = api.useAddStockMutation();
   const notify = useSnackbar();
@@ -58,20 +59,23 @@ function Adjustment({
     select(String(Math.max(0, Number(((valid ? value : 0) + by).toFixed(10)))));
   }
   async function save() {
-    if (!valid || isLoading) return;
+    if (!valid || saving.current) return;
+    saving.current = true;
     Keyboard.dismiss();
     if (request.current?.addQuantity !== change) {
       request.current = { addQuantity: change, clientRequestId: nanoid() };
     }
     const result = await adjust({ id: item._id, ...request.current });
-    if (result.data) {
-      drafts.delete(item);
-      router.back();
-      notify({
-        message:
-          item.name + ' · ' + result.data.quantity + ' ' + unit + ' in stock.',
-      });
+    if (!result.data) {
+      saving.current = false;
+      return;
     }
+    drafts.delete(item);
+    router.back();
+    notify({
+      message:
+        item.name + ' · ' + result.data.quantity + ' ' + unit + ' in stock.',
+    });
   }
 
   return (
@@ -79,6 +83,16 @@ function Adjustment({
       open
       title='Change stock'
       busy={isLoading}
+      footer={
+        !error && (
+          <Button
+            label='Save'
+            disabled={!valid}
+            busy={isLoading}
+            onPress={save}
+          />
+        )
+      }
       onClose={() => {
         drafts.set(item, { action, amount, request: request.current });
         router.back();
@@ -193,15 +207,6 @@ function Adjustment({
           </View>
         )}
       </View>
-      {!error && (
-        <Button
-          label='Save'
-          style={{ marginTop: 'auto' }}
-          disabled={!valid}
-          busy={isLoading}
-          onPress={save}
-        />
-      )}
     </Sheet>
   );
 }
