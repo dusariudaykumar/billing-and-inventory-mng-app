@@ -18,8 +18,8 @@ import { currencyFormat } from '@/helpers/currency-format';
 import { useDebounce } from '@/hooks/use-debounce';
 import {
   BasicQueryParams,
-  CreateInvoicePayload,
   Item,
+  UpdateInvoicePayload,
 } from '@/interfaces/payload.interface';
 import { InvoiceStatus, PaymentMethods } from '@/interfaces/response.interface';
 import logger from '@/lib/logger';
@@ -120,6 +120,7 @@ const EditInvoice = () => {
           amount: item.amount,
           discount: item.discount || 0,
           units: item.units,
+          isCustomService: item.isCustomService,
         }))
       );
 
@@ -229,8 +230,9 @@ const EditInvoice = () => {
         showLoader();
 
         // Create the update payload
-        const invoicePayload: CreateInvoicePayload = {
+        const invoicePayload: UpdateInvoicePayload = {
           ...formData,
+          updatedAt: invoiceData!.data!.updatedAt,
           dueAmount:
             calculations.afterDiscountTotalAmount - formData.customerPaid,
           items: selectedProducts,
@@ -259,6 +261,7 @@ const EditInvoice = () => {
       calculations,
       id,
       updateInvoice,
+      invoiceData,
       showLoader,
       hideLoader,
       router,

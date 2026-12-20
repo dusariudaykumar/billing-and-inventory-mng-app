@@ -67,6 +67,10 @@ const salesSchema = new mongoose.Schema<ISalesDoc, ISalesModel>(
       required: false,
       default: true,
     },
+    clientRequestId: {
+      type: String,
+      required: false,
+    },
   },
   {
     timestamps: true,
@@ -75,6 +79,14 @@ const salesSchema = new mongoose.Schema<ISalesDoc, ISalesModel>(
 
 // Compound index for efficient filtering
 salesSchema.index({ storeId: 1, isActive: 1, createdAt: -1 });
+// A phone retry carries the same clientRequestId; web invoices have none and are not indexed.
+salesSchema.index(
+  { storeId: 1, clientRequestId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { clientRequestId: { $type: 'string' } },
+  }
+);
 
 const Sales =
   (mongoose.models.Sales as ISalesModel) ||
