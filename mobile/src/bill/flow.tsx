@@ -1,0 +1,579 @@
+import { useCallback, useRef, useState } from 'react';
+import {
+  BackHandler,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
+import { router, useFocusEffect } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import X from 'lucide-react-native/icons/x';
+import ArrowLeft from 'lucide-react-native/icons/arrow-left';
+import Pencil from 'lucide-react-native/icons/pencil';
+import FileText from 'lucide-react-native/icons/file-text';
+import RotateCw from 'lucide-react-native/icons/rotate-cw';
+import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
+import { api, conflict } from '@/data/api';
+import type { Sale } from '@/data/types';
+import { money } from '@/format';
+import { CustomerSheet } from '@/forms/customer-sheet';
+import { ItemSheet } from '@/forms/item-sheet';
+import { Button, IconButton } from '@/ui/controls';
+import { Sheet } from '@/ui/sheet';
+import { color, motion, ui } from '@/ui/theme';
+import { priceChanges, type PriceChange } from './after-save';
+import { CheckStep, type DetailSheet } from './check-step';
+import { CustomerStep } from './customer-step';
+import {
+  addStockItem,
+  createPayload,
+  customerFromRecord,
+  editPayload,
+  nextInvoiceNumber,
+  subtotal,
+  total,
+  type BillCustomer,
+  type BillMode,
+  type Draft,
+  type Line,
+} from './draft';
+import { ItemsStep } from './items-step';
+import { BottomBar, RollingText, StepBar } from './parts';
+import {
+  blankService,
+  DateSheet,
+  LineSheet,
+  parseRupees,
+  TextSheet,
+} from './sheets';
+
+type Step = 0 | 1 | 2;
+type Failure = { title: string; message: string };
+type ApiError = { status: unknown; message: string };
+export type PriceChangeInput = Omit<PriceChange, 'state'>;
+
+function rupeesText(paise: number) {
+  return paise
+    ? paise % 100
+      ? (paise / 100).toFixed(2)
+      : String(paise / 100)
+    : '';
+}
+
+function useInvoiceNumber(draft: Draft, mode: BillMode) {
+  const last = api.useLastInvoiceQuery(undefined, {
+    skip: mode.kind === 'edit' || draft.invoiceNumber !== null,
+  });
+  if (draft.invoiceNumber !== null)
+    return { number: draft.invoiceNumber, last: undefined };
+  const lastNumber = last.currentData?.invoiceNumber;
+  const number =
+    last.currentData !== undefined ? nextInvoiceNumber(lastNumber) : null;
+  return {
+    number,
+    last: lastNumber,
+    loading: last.isFetching,
+    error: last.error,
+  };
+}
+
+export function BillFlow({
+  draft,
+  mode,
+  update,
+  initialStep,
+  onCreated,
+  onEdited,
+  onReload,
+}: {
+  draft: Draft;
+  mode: BillMode;
+  update: (change: (draft: Draft) => Draft) => void;
+  initialStep: Step;
+  onCreated?: (invoice: Sale, changes: PriceChangeInput[]) => void;
+  onEdited?: (invoice: Sale, changes: PriceChangeInput[]) => void;
+  onReload?: () => void;
+}) {
+  const editing = mode.kind === 'edit';
+  const [step, setStep] = useState<Step>(initialStep);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [line, setLine] = useState<{ line: Line; isNew?: boolean } | null>(
+    null
+  );
+  const [itemSheet, setItemSheet] = useState(false);
+  const [customerSheet, setCustomerSheet] = useState(false);
+  const [detail, setDetail] = useState<DetailSheet | 'number' | null>(null);
+  const [problem, setProblem] = useState<string>();
+  const [failure, setFailure] = useState<Failure>();
+  const [stale, setStale] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const [create, created] = api.useCreateInvoiceMutation();
+  const [save, saved] = api.useUpdateInvoiceMutation();
+  const busy = created.isLoading || saved.isLoading;
+  const invoiceNumber = useInvoiceNumber(draft, mode);
+
+  function go(next: Step) {
+    setDirection(next > step ? 1 : -1);
+    setStep(next);
+    setProblem(undefined);
+    void Haptics.selectionAsync();
+  }
+
+  const back = useCallback(() => {
+    if (busy) return true;
+    if (editing && step !== 2) {
+      setDirection(-1);
+      setStep(2);
+      return true;
+    }
+    if (!editing && step > 0) {
+      setDirection(-1);
+      setStep((step - 1) as Step);
+      return true;
+    }
+    return false;
+  }, [busy, editing, step]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        'hardwareBackPress',
+        back
+      );
+      return () => subscription.remove();
+    }, [back])
+  );
+
+  function leave() {
+    if (!back()) router.back();
+  }
+
+  function pickCustomer(customer: BillCustomer) {
+    update((current) => ({ ...current, customer }));
+    go(2);
+  }
+
+  function saveLine(changed: Line) {
+    update((current) => {
+      const exists = current.lines.some(
+        (candidate) => candidate.key === changed.key
+      );
+      return {
+        ...current,
+        lines: exists
+          ? current.lines.map((candidate) =>
+              candidate.key === changed.key ? changed : candidate
+            )
+          : [...current.lines, changed],
+      };
+    });
+  }
+
+  function check(): string | undefined {
+    if (draft.lines.length === 0) {
+      go(0);
+      return 'Add at least one item or service.';
+    }
+    if (
+      draft.lines.some(
+        (candidate) => candidate.kind === 'stock' && candidate.removedFromStock
+      )
+    ) {
+      go(0);
+      return 'Remove or replace the items that were removed from stock.';
+    }
+    if (!draft.customer) {
+      go(1);
+      return 'Choose a customer for this bill.';
+    }
+    if (draft.discount > subtotal(draft.lines))
+      return 'The discount is more than the subtotal.';
+    if (
+      mode.kind === 'edit' &&
+      total(draft) < Math.round(mode.customerPaid * 100)
+    ) {
+      return `This bill already has ${money(
+        mode.customerPaid
+      )} paid, so the total cannot be less than that.`;
+    }
+    if (!invoiceNumber.number) {
+      setDetail('number');
+      return 'Set the invoice number.';
+    }
+  }
+
+  function explain(error: ApiError): Failure | null {
+    const title = editing ? 'Changes not saved' : 'Invoice not made';
+    if (error.status === 409) {
+      const removed = draft.lines.find(
+        (candidate) =>
+          candidate.kind === 'stock' &&
+          error.message.startsWith(candidate.name + ' was removed from stock')
+      );
+      if (removed) {
+        update((current) => ({
+          ...current,
+          lines: current.lines.map((candidate) =>
+            candidate.key === removed.key
+              ? { ...candidate, removedFromStock: error.message }
+              : candidate
+          ),
+        }));
+        go(0);
+        return null;
+      }
+      if (error.message === conflict) {
+        setStale(true);
+        scroll.current?.scrollTo({ y: 0 });
+        return null;
+      }
+    }
+    if (error.status === 'FETCH_ERROR' || error.status === 'TIMEOUT_ERROR') {
+      return {
+        title,
+        message: `${error.message} Your bill is still here. Trying again never saves it twice.`,
+      };
+    }
+    if (error.status === 503) {
+      return {
+        title,
+        message: `${error.message} Nothing was saved and stock did not change. Your bill is still here.`,
+      };
+    }
+    return { title, message: error.message };
+  }
+
+  async function submit() {
+    if (busy) return;
+    setFailure(undefined);
+    const issue = check();
+    setProblem(issue);
+    if (issue) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      requestAnimationFrame(() => scroll.current?.scrollToEnd());
+      return;
+    }
+    const changes = priceChanges(draft.lines);
+    const number = invoiceNumber.number!;
+    const result =
+      mode.kind === 'new'
+        ? await create(createPayload(draft, number, mode.clientRequestId))
+        : await save(editPayload(draft, number, mode));
+    if (result.error) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      const error = result.error;
+      setFailure(
+        explain(
+          'status' in error
+            ? error
+            : {
+                status: 'CUSTOM_ERROR',
+                message: error.message ?? 'The request failed.',
+              }
+        ) ?? undefined
+      );
+      return;
+    }
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (mode.kind === 'new') onCreated?.(result.data, changes);
+    else onEdited?.(result.data, changes);
+  }
+
+  const leftIcon = (editing ? step === 2 : step === 0) ? X : ArrowLeft;
+  const count = draft.lines.length;
+  const amount = money(total(draft) / 100);
+  const Entering = direction > 0 ? SlideInRight : SlideInLeft;
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={ui.screen}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 8, gap: 14 }}>
+        <View style={ui.spread}>
+          <IconButton
+            label={leftIcon === X ? 'Close' : 'Back'}
+            icon={leftIcon}
+            onPress={leave}
+          />
+          <Text style={[ui.label, { fontSize: 18 }]}>
+            {editing ? 'Edit bill' : 'New bill'}
+          </Text>
+          <Pressable
+            accessibilityRole='button'
+            accessibilityLabel='Change invoice number'
+            onPress={() => setDetail('number')}
+            style={[
+              ui.row,
+              ui.card,
+              {
+                gap: 6,
+                paddingHorizontal: 12,
+                minHeight: 46,
+                borderRadius: 14,
+                borderColor: color.border,
+              },
+            ]}
+          >
+            <Text style={[ui.label, { fontVariant: ['tabular-nums'] }]}>
+              {invoiceNumber.number
+                ? '#' + invoiceNumber.number
+                : invoiceNumber.loading
+                ? '#…'
+                : 'No.'}
+            </Text>
+            {step === 2 && <Pencil size={16} color={color.ink} />}
+          </Pressable>
+        </View>
+        <StepBar step={step} />
+      </View>
+      <ScrollView
+        ref={scroll}
+        keyboardShouldPersistTaps='handled'
+        contentContainerStyle={[ui.content, { paddingBottom: 32 }]}
+      >
+        <Animated.View key={step} entering={Entering.duration(motion.progress)}>
+          {step === 0 && (
+            <ItemsStep
+              draft={draft}
+              mode={mode}
+              update={update}
+              openLine={(target) => setLine({ line: target })}
+              openService={() => setLine({ line: blankService(), isNew: true })}
+              openNewItem={() => setItemSheet(true)}
+            />
+          )}
+          {step === 1 && (
+            <CustomerStep
+              draft={draft}
+              onPick={pickCustomer}
+              onNewCustomer={() => setCustomerSheet(true)}
+              onShowItems={() => go(0)}
+            />
+          )}
+          {step === 2 && (
+            <CheckStep
+              draft={draft}
+              mode={mode}
+              onCustomer={() => go(1)}
+              onItems={() => go(0)}
+              onLine={(target) => setLine({ line: target })}
+              onDetail={setDetail}
+              error={
+                stale ? (
+                  <View
+                    style={[
+                      ui.row,
+                      {
+                        padding: 14,
+                        backgroundColor: color.rose,
+                        borderRadius: 16,
+                      },
+                    ]}
+                  >
+                    <Text style={[ui.body, { flex: 1, color: color.red }]}>
+                      {conflict}
+                    </Text>
+                    <Button
+                      label='Reload'
+                      variant='secondary'
+                      style={{ minHeight: 44 }}
+                      onPress={() => {
+                        setStale(false);
+                        onReload?.();
+                      }}
+                    />
+                  </View>
+                ) : undefined
+              }
+            />
+          )}
+        </Animated.View>
+        {problem && (
+          <View style={[ui.row, { gap: 8, alignItems: 'flex-start' }]}>
+            <TriangleAlert
+              size={18}
+              color={color.red}
+              style={{ marginTop: 2 }}
+            />
+            <Text
+              accessibilityLiveRegion='polite'
+              style={[ui.body, { color: color.red, flex: 1 }]}
+            >
+              {problem}
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+      {step === 0 && (
+        <BottomBar>
+          <View style={[ui.row, { gap: 16 }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.hint}>
+                {count} {count === 1 ? 'line' : 'lines'}
+              </Text>
+              <RollingText
+                value={amount}
+                style={[ui.title, { fontSize: 24 }]}
+              />
+            </View>
+            <Button
+              label={editing ? 'Done' : 'Next: customer'}
+              disabled={count === 0}
+              onPress={() => go(editing ? 2 : 1)}
+              style={{ flex: 1.3 }}
+            />
+          </View>
+        </BottomBar>
+      )}
+      {step === 2 && (
+        <BottomBar>
+          <Button
+            icon={FileText}
+            busy={busy}
+            label={
+              (editing ? 'Save changes · ' : 'Generate invoice · ') + amount
+            }
+            onPress={submit}
+          />
+          <Text style={[ui.hint, { textAlign: 'center', fontSize: 13 }]}>
+            {editing
+              ? 'Stock moves only if you changed the items.'
+              : 'Stock goes down now. You can take payment next, or later.'}
+          </Text>
+        </BottomBar>
+      )}
+
+      <LineSheet
+        line={line?.line ?? null}
+        isNew={line?.isNew}
+        onClose={() => setLine(null)}
+        onSave={saveLine}
+        onRemove={(target) =>
+          update((current) => ({
+            ...current,
+            lines: current.lines.filter(
+              (candidate) => candidate.key !== target.key
+            ),
+          }))
+        }
+      />
+      <ItemSheet
+        open={itemSheet}
+        saveLabel='Add to stock and bill'
+        onClose={() => setItemSheet(false)}
+        onSaved={(item) =>
+          update((current) => ({
+            ...current,
+            lines: addStockItem(current.lines, item),
+          }))
+        }
+      />
+      <CustomerSheet
+        open={customerSheet}
+        saveLabel='Save and use on this bill'
+        onClose={() => setCustomerSheet(false)}
+        onSaved={(customer) => pickCustomer(customerFromRecord(customer))}
+      />
+      <TextSheet
+        open={detail === 'number'}
+        title='Invoice number'
+        label='Invoice number'
+        initial={invoiceNumber.number ?? ''}
+        help={
+          invoiceNumber.last
+            ? `The last bill was #${invoiceNumber.last}.`
+            : invoiceNumber.error
+            ? `Could not load the last bill number: ${invoiceNumber.error.message}`
+            : undefined
+        }
+        validate={(value) =>
+          value.trim() ? undefined : 'Enter an invoice number.'
+        }
+        onClose={() => setDetail(null)}
+        onSave={(value) =>
+          update((current) => ({ ...current, invoiceNumber: value.trim() }))
+        }
+      />
+      <TextSheet
+        open={detail === 'discount'}
+        title='Discount'
+        label='Discount on this bill'
+        keyboard='decimal-pad'
+        initial={rupeesText(draft.discount)}
+        help={'Subtotal is ' + money(subtotal(draft.lines) / 100) + '.'}
+        validate={(value) => {
+          const paise = value.trim() ? parseRupees(value) : 0;
+          if (paise === null)
+            return 'Enter an amount with up to two decimal places.';
+          if (paise > subtotal(draft.lines))
+            return 'The discount cannot be more than the subtotal.';
+        }}
+        onClose={() => setDetail(null)}
+        onSave={(value) =>
+          update((current) => ({
+            ...current,
+            discount: value.trim() ? parseRupees(value)! : 0,
+          }))
+        }
+      />
+      <TextSheet
+        open={detail === 'vehicle'}
+        title='Vehicle number'
+        label='Vehicle number'
+        initial={draft.vehicleNumber}
+        onClose={() => setDetail(null)}
+        onSave={(value) =>
+          update((current) => ({
+            ...current,
+            vehicleNumber: value.trim().toUpperCase(),
+          }))
+        }
+      />
+      <TextSheet
+        open={detail === 'note'}
+        title='Note'
+        label='Note'
+        help='Kept with the bill. Not printed.'
+        multiline
+        initial={draft.notes}
+        onClose={() => setDetail(null)}
+        onSave={(value) => update((current) => ({ ...current, notes: value }))}
+      />
+      <DateSheet
+        open={detail === 'date'}
+        value={draft.invoiceDate}
+        onClose={() => setDetail(null)}
+        onSave={(invoiceDate) =>
+          update((current) => ({ ...current, invoiceDate }))
+        }
+      />
+      <Sheet
+        open={!!failure}
+        title={failure?.title ?? ''}
+        onClose={() => setFailure(undefined)}
+      >
+        <View
+          style={[ui.tile, { backgroundColor: color.rose, borderRadius: 21 }]}
+        >
+          <TriangleAlert size={22} color={color.red} />
+        </View>
+        <Text accessibilityLiveRegion='polite' style={ui.body}>
+          {failure?.message}
+        </Text>
+        <Button
+          icon={RotateCw}
+          label='Try again'
+          busy={busy}
+          onPress={submit}
+        />
+        <Button
+          variant='secondary'
+          label='Back to bill'
+          onPress={() => setFailure(undefined)}
+        />
+      </Sheet>
+    </SafeAreaView>
+  );
+}

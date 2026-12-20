@@ -27,6 +27,15 @@ export default function RootLayout() {
               <Stack.Screen name='more' />
               <Stack.Screen name='guide' />
               <Stack.Screen name='stores' />
+              <Stack.Screen name='bill/new' />
+              <Stack.Screen
+                name='bill/saved'
+                options={{ gestureEnabled: false }}
+              />
+              <Stack.Screen name='bill/collect' />
+              <Stack.Screen name='bills/[id]/edit' />
+              <Stack.Screen name='bills/[id]/pay' />
+              <Stack.Screen name='bills/[id]/send' />
             </Stack.Protected>
             <Stack.Protected guard={!!session && !session.store}>
               <Stack.Screen name='pick-store' />
