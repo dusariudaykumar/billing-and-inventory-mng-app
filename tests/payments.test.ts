@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createStoreClient,
@@ -33,10 +34,15 @@ const createInvoiceFor = async (sellingPrice: number) => {
   return created.body.data;
 };
 
-const pay = (invoiceId: string, amount: number) =>
+const pay = (
+  invoiceId: string,
+  amount: number,
+  clientRequestId = new mongoose.Types.ObjectId().toString()
+) =>
   store.call('PATCH', `/api/sales?id=${invoiceId}`, {
     amount,
     paymentMethod: 'UPI',
+    clientRequestId,
   });
 
 describe('adding a payment', () => {
@@ -100,16 +106,137 @@ describe('adding a payment', () => {
       store.call('PATCH', `/api/sales?id=${invoice._id}`, {
         amount: '10',
         paymentMethod: 'Cash',
+        clientRequestId: 'pay-text-amount',
       }),
       store.call('PATCH', `/api/sales?id=${invoice._id}`, {
         amount: 10,
         paymentMethod: 'Cheque',
+        clientRequestId: 'pay-cheque',
       }),
     ]);
 
     expect(results.map((result) => result.status)).toEqual([
       400, 400, 400, 400,
     ]);
+  });
+});
+
+describe('retrying a payment', () => {
+  it('refuses a payment without a request key', async () => {
+    const invoice = await createInvoiceFor(100);
+
+    const response = await store.call('PATCH', `/api/sales?id=${invoice._id}`, {
+      amount: 30,
+      paymentMethod: 'UPI',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(
+      'clientRequestId must be text of 1 to 100 characters.'
+    );
+    expect((await store.getInvoice(invoice._id))?.customerPaid).toBe(0);
+  });
+
+  it('records the same key once when it is sent twice, one after the other', async () => {
+    const invoice = await createInvoiceFor(100);
+
+    const first = await pay(invoice._id, 30, 'pay-once');
+    const repeat = await pay(invoice._id, 30, 'pay-once');
+
+    expect([first.status, repeat.status]).toEqual([200, 200]);
+    expect(repeat.body.data).toMatchObject({ customerPaid: 30, dueAmount: 70 });
+    expect(await store.getInvoice(invoice._id)).toMatchObject({
+      customerPaid: 30,
+      dueAmount: 70,
+    });
+  });
+
+  it('records the same key once when both arrive together', async () => {
+    const invoice = await createInvoiceFor(100);
+
+    const results = await Promise.all([
+      pay(invoice._id, 30, 'pay-together'),
+      pay(invoice._id, 30, 'pay-together'),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual([200, 200]);
+    expect(await store.getInvoice(invoice._id)).toMatchObject({
+      customerPaid: 30,
+      dueAmount: 70,
+    });
+  });
+
+  it('refuses the same key with a different amount or method, and keeps the first payment', async () => {
+    const invoice = await createInvoiceFor(100);
+    await pay(invoice._id, 30, 'pay-changed');
+
+    const otherAmount = await pay(invoice._id, 40, 'pay-changed');
+    const otherMethod = await store.call(
+      'PATCH',
+      `/api/sales?id=${invoice._id}`,
+      { amount: 30, paymentMethod: 'Cash', clientRequestId: 'pay-changed' }
+    );
+
+    for (const response of [otherAmount, otherMethod]) {
+      expect(response.status).toBe(409);
+      expect(response.body.message).toBe(
+        'This payment was already recorded with a different amount. Reload the bill to see it.'
+      );
+    }
+    expect(await store.getInvoice(invoice._id)).toMatchObject({
+      customerPaid: 30,
+      dueAmount: 70,
+      paymentMethod: 'UPI',
+    });
+  });
+
+  it('records one of two payments with the same key and different amounts that arrive together', async () => {
+    const invoice = await createInvoiceFor(100);
+
+    const results = await Promise.all([
+      pay(invoice._id, 30, 'pay-race'),
+      pay(invoice._id, 40, 'pay-race'),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+    const paid = (await store.getInvoice(invoice._id))?.customerPaid;
+    expect([30, 40]).toContain(paid);
+  });
+
+  it('replays a key saved before payments kept their details', async () => {
+    const invoice = await createInvoiceFor(100);
+    await mongoose.connection.db
+      .collection('sales')
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(invoice._id) },
+        {
+          $set: {
+            customerPaid: 30,
+            dueAmount: 70,
+            paymentRequestIds: ['pay-old'],
+          },
+        }
+      );
+
+    const repeat = await pay(invoice._id, 50, 'pay-old');
+
+    expect(repeat.status).toBe(200);
+    expect((await store.getInvoice(invoice._id))?.customerPaid).toBe(30);
+  });
+
+  it('records two payments that have different keys', async () => {
+    const invoice = await createInvoiceFor(100);
+
+    const results = await Promise.all([
+      pay(invoice._id, 30, 'pay-first'),
+      pay(invoice._id, 30, 'pay-second'),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual([200, 200]);
+    expect(await store.getInvoice(invoice._id)).toMatchObject({
+      customerPaid: 60,
+      dueAmount: 40,
+    });
   });
 });
 

@@ -9,7 +9,7 @@ export const CHANGED_ON_ANOTHER_DEVICE_MESSAGE =
 
 /** A refusal the caller can act on, sent with its own status instead of 500. */
 export class ApiRequestError extends Error {
-  constructor(readonly status: 400 | 404 | 409, message: string) {
+  constructor(readonly status: 400 | 404 | 409 | 503, message: string) {
     super(message);
     this.name = 'ApiRequestError';
   }

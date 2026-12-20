@@ -1,4 +1,8 @@
 import { ApiRequestError, sendErrorResponse } from '@/lib/api-error';
+import {
+  CLIENT_REQUEST_ID_MESSAGE,
+  isClientRequestId,
+} from '@/lib/client-request-id';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { PaymentMethods } from '@/models/sales/interface';
 import { isNonNegativeAmount, toPaise } from '@/models/sales/invoice-money';
@@ -22,13 +26,21 @@ export const handleGetSales = async (
       });
     }
 
-    const { page = 1, limit = 10, search } = req.query;
+    const { page = 1, limit = 10, search, sort } = req.query;
+    if (sort !== undefined && sort !== 'invoiceDate') {
+      return res.status(400).json({
+        success: false,
+        message:
+          'sort must be invoiceDate, or left out for the newest bills first.',
+      });
+    }
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
     const salesData = await salesService.getAllSales(storeObjectId, {
       search: typeof search === 'string' ? search : undefined,
       page: Number(page),
       limit: Number(limit),
+      sort: sort ?? 'createdAt',
     });
     return res.status(200).json({ success: true, data: salesData });
   } catch (error) {
@@ -76,10 +88,6 @@ export const handleGetInvoice = async (
   }
 };
 
-const isClientRequestIdValid = (value: unknown) =>
-  value === undefined ||
-  (typeof value === 'string' && value.length > 0 && value.length <= 100);
-
 /**
  * Handles creating an invoice.
  */
@@ -102,11 +110,13 @@ export const handleCreateInvoice = async (
         .status(400)
         .json({ success: false, message: 'Required fields are missing.' });
     }
-    if (!isClientRequestIdValid(payload.clientRequestId)) {
-      return res.status(400).json({
-        success: false,
-        message: 'clientRequestId must be text of 1 to 100 characters.',
-      });
+    if (
+      payload.clientRequestId !== undefined &&
+      !isClientRequestId(payload.clientRequestId)
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, message: CLIENT_REQUEST_ID_MESSAGE });
     }
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
@@ -157,6 +167,12 @@ export const handleUpdateInvoice = async (
         message: 'updatedAt of the loaded invoice is required.',
       });
     }
+    if (req.body.items !== undefined && req.body.totalAmount === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'Send the new totalAmount with the new items.',
+      });
+    }
 
     const updatedInvoice = await salesService.updateInvoice(
       storeObjectId,
@@ -179,7 +195,12 @@ export const handleAddPayment = async (
 ) => {
   try {
     const { storeObjectId, invoiceId } = readInvoiceTarget(req);
-    const { amount, paymentMethod } = req.body ?? {};
+    const { amount, paymentMethod, clientRequestId } = req.body ?? {};
+    if (!isClientRequestId(clientRequestId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: CLIENT_REQUEST_ID_MESSAGE });
+    }
     if (!isNonNegativeAmount(amount) || toPaise(amount) < 1) {
       return res.status(400).json({
         success: false,
@@ -199,7 +220,8 @@ export const handleAddPayment = async (
       storeObjectId,
       invoiceId,
       amount,
-      paymentMethod
+      paymentMethod,
+      clientRequestId
     );
     return res.status(200).json({
       success: true,
@@ -211,9 +233,6 @@ export const handleAddPayment = async (
   }
 };
 
-/**
- * Handles deleting an invoice by ID. Its stock goes back to the inventory.
- */
 export const handleDeleteInvoiceById = async (
   req: NextApiRequest,
   res: NextApiResponse

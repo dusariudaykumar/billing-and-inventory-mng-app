@@ -71,6 +71,16 @@ const salesSchema = new mongoose.Schema<ISalesDoc, ISalesModel>(
       type: String,
       required: false,
     },
+    // A hash of the details first sent with clientRequestId, so a retry with other details is refused.
+    clientRequestFingerprint: {
+      type: String,
+      required: false,
+    },
+    // The clientRequestId of each payment added with PATCH, so a retried payment is applied once.
+    paymentRequestIds: {
+      type: [String],
+      default: [],
+    },
   },
   {
     timestamps: true,

@@ -32,6 +32,14 @@ import {
 import { ArrowLeft, Minus, Plus, Save, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useState } from 'react';
+
+// A service line's saved amount is its total: the create form counts its price once, whatever the quantity.
+const getLineTotal = (line: {
+  isCustomService?: boolean;
+  amount: number;
+  sellingPrice: number;
+  quantity: number;
+}) => (line.isCustomService ? line.amount : line.sellingPrice * line.quantity);
 import { toast } from 'sonner';
 
 const EditInvoice = () => {
@@ -149,7 +157,7 @@ const EditInvoice = () => {
     let beforeDiscountTotalAmount = 0;
 
     selectedProducts.forEach((product) => {
-      beforeDiscountTotalAmount += product.sellingPrice * product.quantity;
+      beforeDiscountTotalAmount += getLineTotal(product);
     });
 
     setCalculations((prev) => ({
@@ -509,7 +517,7 @@ const EditInvoice = () => {
                         ₹{product.sellingPrice.toFixed(2)}
                       </td>
                       <td className='px-4 py-3'>
-                        ₹{(product.quantity * product.sellingPrice).toFixed(2)}
+                        ₹{getLineTotal(product).toFixed(2)}
                       </td>
                       <td className='px-4 py-3'>
                         <Button

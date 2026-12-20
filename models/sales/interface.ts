@@ -16,6 +16,8 @@ export interface ISales {
   storeId: mongoose.Types.ObjectId;
   isActive: boolean;
   clientRequestId?: string;
+  clientRequestFingerprint?: string;
+  paymentRequestIds?: string[];
 }
 
 export interface Item {

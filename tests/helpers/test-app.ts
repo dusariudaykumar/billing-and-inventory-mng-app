@@ -10,6 +10,7 @@ const ROUTE_LOADERS = {
   '/api/customers': () => import('@/pages/api/customers'),
   '/api/dashboard': () => import('@/pages/api/dashboard'),
   '/api/inventory': () => import('@/pages/api/inventory'),
+  '/api/invoice/share-link': () => import('@/pages/api/invoice/share-link'),
   '/api/sales': () => import('@/pages/api/sales'),
 };
 
@@ -38,6 +39,30 @@ export const startReplicaSet = () =>
       args: ['--setParameter', 'enableTestCommands=1'],
     },
   });
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A request answered by its deadline keeps running; closing the client under it aborts its transaction twice. */
+const waitForDatabaseWorkToFinish = async () => {
+  const client = mongoose.connection.getClient() as unknown as {
+    s?: { activeSessions?: Set<unknown> };
+  };
+  const activeSessions = client?.s?.activeSessions;
+  if (!activeSessions) {
+    throw new Error(
+      'The MongoDB driver no longer exposes its active sessions; update this test helper.'
+    );
+  }
+  const giveUpAt = Date.now() + 30_000;
+  while (activeSessions.size > 0) {
+    if (Date.now() > giveUpAt) {
+      throw new Error(
+        `${activeSessions.size} MongoDB sessions were still running 30 s after the test.`
+      );
+    }
+    await sleep(100);
+  }
+};
 
 /** Serves the real API routes through Next's own resolver, so tests see the status, cookies and body parsing a client sees. */
 export const startTestApp = async (mongoUri: string) => {
@@ -90,7 +115,8 @@ export const startTestApp = async (mongoUri: string) => {
 
   const stop = async () => {
     await new Promise((resolve) => server.close(resolve));
-    await mongoose.disconnect();
+    await waitForDatabaseWorkToFinish();
+    await mongoose.connection.close();
   };
 
   return { baseUrl, request, stop };
@@ -130,6 +156,8 @@ export const setUpTestApp = async () => {
 /** One store's view of the API, called as the phone calls it: Bearer token and storeId on every request. */
 export const createStoreClient = (app: TestApp, token: string) => {
   const storeId = new mongoose.Types.ObjectId().toString();
+  // A retry resends the same body, so the invoice date must not change between two calls.
+  const invoiceDate = new Date().toISOString();
   const withStore = (path: string) =>
     `${path}${path.includes('?') ? '&' : '?'}storeId=${storeId}`;
   const call = (method: string, path: string, body?: unknown) =>
@@ -163,6 +191,16 @@ export const createStoreClient = (app: TestApp, token: string) => {
     return response.body.data;
   };
 
+  const changeStock = (
+    itemId: string,
+    addQuantity: unknown,
+    clientRequestId = new mongoose.Types.ObjectId().toString()
+  ) =>
+    call('PATCH', `/api/inventory?id=${itemId}`, {
+      addQuantity,
+      clientRequestId,
+    });
+
   const getStock = async (itemId: string) => {
     const Inventory = (await import('@/models/inventory/inventory.model'))
       .default;
@@ -192,7 +230,7 @@ export const createStoreClient = (app: TestApp, token: string) => {
     const totalAmount = lines.reduce((sum, line) => sum + line.amount, 0);
     return {
       invoiceNumber: '101',
-      invoiceDate: new Date().toISOString(),
+      invoiceDate,
       customerId: customer._id,
       items: lines,
       totalAmount,
@@ -211,6 +249,7 @@ export const createStoreClient = (app: TestApp, token: string) => {
     call,
     addItem,
     addCustomer,
+    changeStock,
     getStock,
     getInvoice,
     invoiceBody,

@@ -2,6 +2,18 @@ import {
   ApiRequestError,
   CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
 } from '@/lib/api-error';
+import {
+  fingerprintOf,
+  keptEntriesOf,
+  matchKeptRequest,
+  toKeptRequestId,
+} from '@/lib/client-request-id';
+import {
+  gramsOf,
+  quantityAfterAdding,
+  roundStockQuantity,
+  toGrams,
+} from '@/lib/stock-quantity';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
 import Inventory from '@/models/inventory/inventory.model';
 import pick from 'lodash/pick';
@@ -73,18 +85,73 @@ export const updateInventoryItem = async (
   throw new ApiRequestError(409, CHANGED_ON_ANOTHER_DEVICE_MESSAGE);
 };
 
+const KEPT_STOCK_REQUEST_IDS = 50;
+
+const CHANGED_STOCK_REQUEST_MESSAGE =
+  'This stock change was already applied with a different amount. Reload the item to see it.';
+
+/** Adds stock, or removes it when addQuantity is below 0, never below 0; a repeated key changes nothing. */
 export const addStock = async (
   storeId: mongoose.Types.ObjectId,
   id: mongoose.Types.ObjectId,
-  addQuantity: number
+  addQuantity: number,
+  clientRequestId: string
 ) => {
+  const removeQuantity = -addQuantity;
+  const enoughToRemove =
+    removeQuantity > 0
+      ? { $expr: { $gte: [gramsOf('$quantity'), toGrams(removeQuantity)] } }
+      : {};
+  const fingerprint = fingerprintOf({ addQuantity });
+  const keptRequestIds = {
+    $slice: [
+      {
+        $concatArrays: [
+          { $ifNull: ['$stockRequestIds', []] },
+          [{ $literal: toKeptRequestId(clientRequestId, fingerprint) }],
+        ],
+      },
+      -KEPT_STOCK_REQUEST_IDS,
+    ],
+  };
   const item = await Inventory.findOneAndUpdate(
-    { _id: id, storeId, isActive: true },
-    { $inc: { quantity: addQuantity } },
+    {
+      _id: id,
+      storeId,
+      isActive: true,
+      stockRequestIds: { $nin: keptEntriesOf(clientRequestId) },
+      ...enoughToRemove,
+    },
+    [
+      {
+        $set: {
+          quantity: quantityAfterAdding(addQuantity),
+          stockRequestIds: keptRequestIds,
+        },
+      },
+    ],
     { new: true }
   );
-  if (!item) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
-  return item;
+  if (item) return item;
+
+  const current = await Inventory.findOne({ _id: id, storeId, isActive: true });
+  if (!current) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
+  const kept = await Inventory.findById(id, { stockRequestIds: 1 }).lean();
+  const keptMatch = matchKeptRequest(
+    kept?.stockRequestIds,
+    clientRequestId,
+    fingerprint
+  );
+  if (keptMatch === 'same') return current;
+  if (keptMatch === 'different') {
+    throw new ApiRequestError(409, CHANGED_STOCK_REQUEST_MESSAGE);
+  }
+  throw new ApiRequestError(
+    409,
+    `Only ${roundStockQuantity(
+      current.quantity
+    )} in stock. Cannot remove ${removeQuantity}.`
+  );
 };
 
 export const deleteInventoryItemById = async (
