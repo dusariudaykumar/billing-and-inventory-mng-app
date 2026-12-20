@@ -147,6 +147,26 @@ describe('editing an invoice', () => {
     expect(await store.getStock(item._id)).toBe(7);
   });
 
+  it('refuses new items without the new total, and changes nothing', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoice = created.body.data;
+
+    const saved = await store.call('PUT', `/api/sales?id=${invoice._id}`, {
+      items: store.invoiceBody(customer, [{ item, quantity: 3 }]).items,
+      updatedAt: invoice.updatedAt,
+    });
+
+    expect(saved.status).toBe(400);
+    expect(saved.body.message).toBe(
+      'Send the new totalAmount with the new items.'
+    );
+    expect(await store.getStock(item._id)).toBe(8);
+    expect(await store.getInvoice(invoice._id)).toMatchObject({
+      totalAmount: 100,
+      dueAmount: 100,
+    });
+  });
+
   it('refuses to edit, pay or delete a deleted bill with 404, and moves no stock', async () => {
     const created = await store.call('POST', '/api/sales', sellTwo());
     const invoice = created.body.data;

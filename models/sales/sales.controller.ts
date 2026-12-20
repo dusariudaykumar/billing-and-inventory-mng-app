@@ -157,6 +157,12 @@ export const handleUpdateInvoice = async (
         message: 'updatedAt of the loaded invoice is required.',
       });
     }
+    if (req.body.items !== undefined && req.body.totalAmount === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'Send the new totalAmount with the new items.',
+      });
+    }
 
     const updatedInvoice = await salesService.updateInvoice(
       storeObjectId,
