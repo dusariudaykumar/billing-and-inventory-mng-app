@@ -8,6 +8,7 @@ import { apiResolver } from 'next/dist/server/api-utils/node';
 const ROUTE_LOADERS = {
   '/api/auth': () => import('@/pages/api/auth'),
   '/api/customers': () => import('@/pages/api/customers'),
+  '/api/dashboard': () => import('@/pages/api/dashboard'),
   '/api/inventory': () => import('@/pages/api/inventory'),
   '/api/invoice/share-link': () => import('@/pages/api/invoice/share-link'),
   '/api/sales': () => import('@/pages/api/sales'),
