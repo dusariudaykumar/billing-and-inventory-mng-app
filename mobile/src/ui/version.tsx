@@ -62,7 +62,7 @@ export function Version() {
         <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
           <Text style={ui.body}>
             Download version {data.versionName}. Allow installation if Android
-            asks, then tap Install.
+            asks, then tap Install or Update.
           </Text>
           {failure ? (
             <ErrorCard error={failure} retry={install} />

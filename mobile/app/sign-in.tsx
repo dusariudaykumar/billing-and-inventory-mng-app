@@ -85,8 +85,8 @@ export default function SignIn() {
         <Image
           source={require('../assets/mark.png')}
           style={{
-            width: compact ? 54 : 72,
-            height: compact ? 54 : 72,
+            width: compact ? 46 : 72,
+            height: compact ? 46 : 72,
             borderRadius: 20,
             borderWidth: 1,
             borderColor: '#10141829',
@@ -100,14 +100,26 @@ export default function SignIn() {
         <Text
           style={[
             ui.body,
-            { fontSize: 17, marginTop: 8, maxWidth: 260, color: '#3A3000' },
+            {
+              fontSize: compact ? 14 : 17,
+              marginTop: 8,
+              maxWidth: compact ? undefined : 260,
+              color: '#3A3000',
+            },
           ]}
         >
           Bills, stock and dues for every SRD store.
         </Text>
       </View>
       <View
-        style={[ui.content, { paddingTop: compact ? 16 : 28, flexGrow: 1 }]}
+        style={[
+          ui.content,
+          {
+            paddingTop: compact ? 12 : 28,
+            gap: compact ? 12 : 16,
+            flexGrow: 1,
+          },
+        ]}
       >
         {register && (
           <Field

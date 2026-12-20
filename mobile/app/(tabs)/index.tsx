@@ -129,7 +129,7 @@ export default function Home() {
         {today.currentData && (
           <View style={[ui.card, { padding: 16, gap: 6 }]}>
             <View style={ui.spread}>
-              <Text style={ui.label}>Sales today</Text>
+              <Text style={ui.label}>Bills created today</Text>
               <Text style={ui.hint}>
                 {today.currentData.count}{' '}
                 {today.currentData.count === 1 ? 'bill' : 'bills'}
