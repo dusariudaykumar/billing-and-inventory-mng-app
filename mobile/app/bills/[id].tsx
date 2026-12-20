@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useDispatch } from 'react-redux';
 import { ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,7 +12,7 @@ import Printer from 'lucide-react-native/icons/printer';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import Truck from 'lucide-react-native/icons/truck';
 import { BillSummary } from '@/bills/summary';
-import { api } from '@/data/api';
+import { api, invoiceTags } from '@/data/api';
 import { money } from '@/format';
 import { Button, IconButton } from '@/ui/controls';
 import { ErrorCard, SkeletonRows, useSnackbar } from '@/ui/feedback';
@@ -35,6 +36,7 @@ export default function BillDetail() {
   const [confirm, setConfirm] = useState(false);
   const [remove, deletion] = api.useDeleteInvoiceMutation();
   const notify = useSnackbar();
+  const dispatch = useDispatch();
   const missing = error && 'status' in error && error.status === 404;
   const alreadyDeleted =
     deletion.error &&
@@ -53,8 +55,16 @@ export default function BillDetail() {
             : 'This bill was deleted.',
         });
         goBack();
+        if (deletion.isUninitialized)
+          dispatch(api.util.invalidateTags([...invoiceTags]));
       }
-    }, [deleted, deletion.isSuccess, notify])
+    }, [
+      deleted,
+      deletion.isSuccess,
+      deletion.isUninitialized,
+      dispatch,
+      notify,
+    ])
   );
 
   function closeSheet() {

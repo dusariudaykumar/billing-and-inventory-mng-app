@@ -112,7 +112,7 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
 };
 
 const saleTags = ['Sales', 'Dashboard', 'Customers'] as const;
-const invoiceTags = [...saleTags, 'Inventory'] as const;
+export const invoiceTags = [...saleTags, 'Inventory'] as const;
 const itemTags = ['Inventory', 'Dashboard'] as const;
 type Update<T> = { id: string; updatedAt: string } & Partial<T>;
 
