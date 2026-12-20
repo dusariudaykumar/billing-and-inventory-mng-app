@@ -2,10 +2,10 @@ import { sendErrorResponse } from '@/lib/api-error';
 import { InvoiceStatus } from '@/interfaces/response.interface';
 import { generateCustomerId } from '@/lib/generateCustomerId';
 import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
+import { toPhoneConditions } from '@/lib/phone-search';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import Sales from '@/models/sales/sales.modal';
 import { getUnpaidInvoicesByCustomerId } from '@/models/sales/sales.service';
-import _ from 'lodash';
 import {
   createCustomer,
   deleteCustomer,
@@ -46,15 +46,13 @@ export const getCustomersHandler = async (
       filter = 'all',
     } = req.query;
 
-    const searchProps = ['name', 'companyName', 'contactDetails.phone'];
-
     if (typeof search === 'string') {
-      const searchQuery = _.chain(searchProps)
-        .map((prop) => textToMongoRegExpStatements(prop, search))
-        .flatten()
-        .filter(Boolean)
-        .value();
-      baseQuery = { $or: searchQuery };
+      const searchQuery = [
+        ...textToMongoRegExpStatements('name', search),
+        ...textToMongoRegExpStatements('companyName', search),
+        ...toPhoneConditions(search),
+      ];
+      if (searchQuery.length > 0) baseQuery = { $or: searchQuery };
     }
 
     if (withDues === 'true') {

@@ -180,6 +180,44 @@ describe('listing customers with their dues', () => {
   });
 });
 
+describe('searching customers by phone', () => {
+  const companiesFound = async (search: string, withDues: boolean) => {
+    const query = `search=${encodeURIComponent(search)}`;
+    const response = await store.call(
+      'GET',
+      withDues
+        ? `/api/customers?withDues=true&filter=all&${query}`
+        : `/api/customers?${query}`
+    );
+    expect(response.status).toBe(200);
+    return response.body.data.customers
+      .map((row: any) => row.companyName)
+      .sort();
+  };
+
+  beforeEach(async () => {
+    await addCustomer('Durga Drilling', '98765 30303');
+    await addCustomer('Lakshmi Rigs', '98765 11111');
+    await addCustomer('Anand Rigs', '98765-22222');
+  });
+
+  it.each(['9876530303', '98765 30303', '98765-30303', '+91 98765 30303'])(
+    'finds only the customer whose whole phone is "%s"',
+    async (search) => {
+      expect(await companiesFound(search, true)).toEqual(['Durga Drilling']);
+      expect(await companiesFound(search, false)).toEqual(['Durga Drilling']);
+    }
+  );
+
+  it('still finds customers by name and business name', async () => {
+    expect(await companiesFound('Durga', true)).toEqual(['Durga Drilling']);
+    expect(await companiesFound('Rigs', false)).toEqual([
+      'Anand Rigs',
+      'Lakshmi Rigs',
+    ]);
+  });
+});
+
 describe('the dashboard', () => {
   it('counts the active customers who owe money', async () => {
     await addShop();
