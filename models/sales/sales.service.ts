@@ -1,61 +1,74 @@
+import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
+import Customer from '@/models/customers/customer.model';
 import Inventory from '@/models/inventory/inventory.model';
-import { InvoiceStatus, ISales } from '@/models/sales/interface';
+import { InvoiceStatus, ISales, ISalesDoc } from '@/models/sales/interface';
 import Sales from '@/models/sales/sales.modal';
 import mongoose from 'mongoose';
 
+interface SalesListOptions {
+  search: string | undefined;
+  page: number;
+  limit: number;
+}
+
 /**
- * Fetch paginated sales records with working search filter.
+ * Fetch one page of sales, newest first, with each invoice's customer.
  */
 export const getAllSales = async (
   storeId: mongoose.Types.ObjectId,
-  query: any,
-  limit: number,
-  page: number
+  { search, page, limit }: SalesListOptions
 ) => {
   try {
-    const skip = (page - 1) * limit;
-
-    const pipeline: mongoose.PipelineStage[] = [
-      { $match: { isActive: true, storeId } },
-      {
-        $lookup: {
-          from: 'customers',
-          localField: 'customerId',
-          foreignField: '_id',
-          as: 'customerInfo',
-        },
-      },
-      { $unwind: { path: '$customerInfo', preserveNullAndEmptyArrays: true } },
-      { $match: query },
-      {
-        $facet: {
-          data: [
-            { $sort: { createdAt: -1 } },
-            { $skip: skip },
-            { $limit: limit },
-          ],
-          metadata: [{ $count: 'totalResults' }],
-        },
-      },
-      {
-        $addFields: {
-          totalResults: {
-            $ifNull: [{ $arrayElemAt: ['$metadata.totalResults', 0] }, 0],
+    const filter = await buildSalesListFilter(storeId, search);
+    const [sales, totalResults] = await Promise.all([
+      Sales.aggregate([
+        { $match: filter },
+        { $sort: { createdAt: -1 } },
+        { $skip: (page - 1) * limit },
+        { $limit: limit },
+        {
+          $lookup: {
+            from: 'customers',
+            localField: 'customerId',
+            foreignField: '_id',
+            as: 'customerInfo',
           },
         },
-      },
-    ];
-
-    const result = await Sales.aggregate(pipeline);
+        {
+          $unwind: { path: '$customerInfo', preserveNullAndEmptyArrays: true },
+        },
+      ]),
+      Sales.countDocuments(filter),
+    ]);
     return {
-      sales: result[0]?.data || [],
-      totalPages: Math.ceil((result[0]?.totalResults || 0) / limit),
+      sales,
+      totalPages: Math.ceil(totalResults / limit),
       current: page,
-      totalResults: result[0]?.totalResults || 0,
+      totalResults,
     };
   } catch (error: any) {
     throw new Error(`Error fetching sales data: ${error?.message}`);
   }
+};
+
+const buildSalesListFilter = async (
+  storeId: mongoose.Types.ObjectId,
+  search: string | undefined
+): Promise<mongoose.FilterQuery<ISalesDoc>> => {
+  const activeStoreSales = { isActive: true, storeId };
+  const customerNameConditions = textToMongoRegExpStatements('name', search);
+  if (customerNameConditions.length === 0) return activeStoreSales;
+
+  const matchingCustomerIds = await Customer.distinct('_id', {
+    $or: customerNameConditions,
+  });
+  return {
+    ...activeStoreSales,
+    $or: [
+      { customerId: { $in: matchingCustomerIds } },
+      ...textToMongoRegExpStatements('invoiceNumber', search),
+    ],
+  };
 };
 
 /**

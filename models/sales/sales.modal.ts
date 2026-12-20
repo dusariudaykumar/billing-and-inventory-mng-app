@@ -74,7 +74,7 @@ const salesSchema = new mongoose.Schema<ISalesDoc, ISalesModel>(
 );
 
 // Compound index for efficient filtering
-salesSchema.index({ storeId: 1, isActive: 1 });
+salesSchema.index({ storeId: 1, isActive: 1, createdAt: -1 });
 
 const Sales =
   (mongoose.models.Sales as ISalesModel) ||

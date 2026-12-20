@@ -1,9 +1,7 @@
 import logger from '@/lib/logger';
-import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import Inventory from '@/models/inventory/inventory.model';
 import { ISales } from '@/models/sales/interface';
-import _ from 'lodash';
 import mongoose from 'mongoose';
 import { NextApiRequest, NextApiResponse } from 'next';
 import * as salesService from './sales.service';
@@ -24,33 +22,14 @@ export const handleGetSales = async (
       });
     }
 
-    let baseQuery: object = {};
     const { page = 1, limit = 10, search } = req.query;
 
-    const searchProps = [
-      'customerInfo.name',
-      'customerInfo.email',
-      'customerInfo.phone',
-      'invoiceNumber',
-    ];
-
-    if (typeof search === 'string') {
-      baseQuery = {
-        $or: _.chain(searchProps)
-          .map((props) => textToMongoRegExpStatements(props, search))
-          .flatten()
-          .filter(Boolean)
-          .value(),
-      };
-    }
-
     const storeObjectId = convertStoreIdToObjectId(storeId);
-    const salesData = await salesService.getAllSales(
-      storeObjectId,
-      baseQuery,
-      Number(limit),
-      Number(page)
-    );
+    const salesData = await salesService.getAllSales(storeObjectId, {
+      search: typeof search === 'string' ? search : undefined,
+      page: Number(page),
+      limit: Number(limit),
+    });
     return res.status(200).json({ success: true, data: salesData });
   } catch (error) {
     logger(error, 'Sales API Error:');
