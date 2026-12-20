@@ -11,6 +11,16 @@ import { IconButton } from '@/ui/controls';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { color, ui } from '@/ui/theme';
 
+function storeCity(address?: string) {
+  if (!address) return '';
+  const parts = address.split(',').map((part) => part.trim());
+  const city = parts.length > 1 ? parts[parts.length - 2] : parts[0];
+  return city
+    .replace(/^Dist:\s*/i, '')
+    .replace(/\s*-?\s*\d{3}\s?\d{3}\.?$/, '')
+    .trim();
+}
+
 export default function Stores() {
   const session = useSession();
   const { data, isLoading, isFetching, error, refetch } = api.useStoresQuery();
@@ -47,6 +57,7 @@ export default function Stores() {
           </View>
         }
         renderItem={({ item }) => {
+          const city = storeCity(item.address);
           const selected = session?.store?._id === item._id;
           return (
             <Pressable
@@ -68,9 +79,11 @@ export default function Stores() {
                 <Shop color={color.ink} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={ui.label}>{item.name}</Text>
-                <Text style={ui.hint}>
-                  {item.address ? item.address + ' · ' : ''}Code {item.code}
+                <Text style={ui.label} numberOfLines={1} adjustsFontSizeToFit>
+                  {item.name}
+                </Text>
+                <Text style={ui.hint} numberOfLines={1} adjustsFontSizeToFit>
+                  {city ? city + ' · ' : ''}Code {item.code}
                 </Text>
               </View>
               {selected ? (
