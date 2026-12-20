@@ -332,7 +332,8 @@ export function BillFlow({
     else onEdited?.(result.data, changes);
   }
 
-  const leftIcon = (editing ? step === 2 : step === 0) ? X : ArrowLeft;
+  const leftIcon =
+    locked || (editing ? step === 2 : step === 0) ? X : ArrowLeft;
   const count = draft.lines.length;
   const amount = money(
     attempt ? attempt.payload.totalAmount : total(draft) / 100
