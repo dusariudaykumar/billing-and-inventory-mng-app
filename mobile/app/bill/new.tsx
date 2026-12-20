@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDispatch } from 'react-redux';
 import { api } from '@/data/api';
-import { toPaise } from '@/format';
 import { useSession } from '@/data/session';
 import { useSnackbar } from '@/ui/feedback';
 import { runAfterSave } from '@/bill/after-save';
@@ -10,8 +9,8 @@ import {
   clearNewBill,
   customerFromDetails,
   hasUnsavedBill,
+  setCreateAttempt,
   startNewBill,
-  total,
   updateNewBill,
   useNewBill,
   type Draft,
@@ -40,15 +39,16 @@ export default function NewBill() {
     });
   }, [bill, notify, storeId]);
 
+  const sending = bill?.attempt != null;
   useEffect(() => {
     const details = preset.currentData;
-    if (details) {
+    if (details && !sending) {
       updateNewBill(storeId, (draft) => ({
         ...draft,
         customer: customerFromDetails(details),
       }));
     }
-  }, [preset.currentData, storeId]);
+  }, [preset.currentData, sending, storeId]);
 
   useEffect(() => {
     if (preset.error)
@@ -60,13 +60,15 @@ export default function NewBill() {
   if (!bill) return null;
   return (
     <BillFlow
-      key={bill.clientRequestId}
+      key={bill.id}
       draft={bill.draft}
-      mode={{ kind: 'new', clientRequestId: bill.clientRequestId }}
+      mode={{ kind: 'new' }}
       update={(change: (draft: Draft) => Draft) =>
         updateNewBill(storeId, change)
       }
-      initialStep={0}
+      initialStep={bill.attempt ? 2 : 0}
+      attempt={bill.attempt}
+      setAttempt={(attempt) => setCreateAttempt(storeId, attempt)}
       onCreated={(invoice, changes) => {
         const savedItems = new Set(
           invoice.items.map((item) => String(item.itemId))
@@ -77,17 +79,7 @@ export default function NewBill() {
           invoice.items,
           changes.filter((change) => savedItems.has(change.itemId))
         );
-        // A retry after a lost reply returns the bill saved by the first try, without later edits.
-        if (
-          toPaise(invoice.totalAmount) !== total(bill.draft) ||
-          invoice.items.length !== bill.draft.lines.length
-        ) {
-          notify({
-            message:
-              'This bill was saved before the connection dropped, so it does not have your later changes. Edit the bill to add them.',
-          });
-        }
-        clearNewBill();
+        clearNewBill(storeId);
         router.replace({
           pathname: '/bill/saved',
           params: { id: invoice._id },

@@ -8,6 +8,7 @@ import type {
   InvoiceLine,
   Item,
 } from '@/data/types';
+import type { PriceChangeInput } from './after-save';
 
 // Money in the draft is whole paise, so totals never drift by a rounding step.
 export type StockSnapshot = Pick<
@@ -51,7 +52,7 @@ export type Draft = {
 };
 
 export type BillMode =
-  | { kind: 'new'; clientRequestId: string }
+  | { kind: 'new' }
   | {
       kind: 'edit';
       invoiceId: string;
@@ -78,10 +79,14 @@ export function emptyDraft(): Draft {
   };
 }
 
+export function isKg(units: string) {
+  return units.trim().toLowerCase() === 'kg';
+}
+
+// Whole paise times whole grams (or thousandths of a piece), so ₹399 × 0.205 is ₹81.80, not ₹81.79.
 export function lineAmount(line: Line) {
-  return line.saved
-    ? toPaise(line.saved.amount)
-    : Math.round(line.price * line.quantity);
+  if (line.saved) return toPaise(line.saved.amount);
+  return Math.round((line.price * Math.round(line.quantity * 1000)) / 1000);
 }
 
 export function subtotal(lines: Line[]) {
@@ -174,13 +179,14 @@ export function nextInvoiceNumber(last: string | undefined) {
   return prefix + String(Number(digits) + 1).padStart(digits.length, '0');
 }
 
+export type CreatePayload = InvoiceInput & { clientRequestId: string };
+
 export function createPayload(
   draft: Draft,
-  invoiceNumber: string,
-  clientRequestId: string
-): InvoiceInput & { clientRequestId: string } {
+  invoiceNumber: string
+): CreatePayload {
   return {
-    clientRequestId,
+    clientRequestId: newKey(),
     invoiceNumber,
     invoiceDate: draft.invoiceDate,
     customerId: draft.customer!.id,
@@ -302,8 +308,18 @@ export function draftFromInvoice(invoice: Invoice): {
 }
 
 // The unsaved new bill lives here, so leaving the screen or a failed Generate never loses it.
-type NewBill = { storeId: string; clientRequestId: string; draft: Draft };
-let newBill: NewBill | null = null;
+// One clientRequestId belongs to one send of these exact details. While its result is
+// unknown the details stay frozen; a later save with other details gets a new key.
+export type CreateAttempt = {
+  payload: CreatePayload;
+  changes: PriceChangeInput[];
+};
+export type NewBill = {
+  id: string;
+  draft: Draft;
+  attempt: CreateAttempt | null;
+};
+const newBills = new Map<string, NewBill>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -311,35 +327,50 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-function publish(next: NewBill | null) {
-  newBill = next;
+function publish(storeId: string, next: NewBill | null) {
+  if (next) newBills.set(storeId, next);
+  else newBills.delete(storeId);
   listeners.forEach((listener) => listener());
 }
 
 export function useNewBill(storeId: string) {
-  const current = useSyncExternalStore(subscribe, () => newBill);
-  return current?.storeId === storeId ? current : null;
+  return useSyncExternalStore(subscribe, () => newBills.get(storeId) ?? null);
 }
 
 export function hasUnsavedBill(storeId: string) {
+  const bill = newBills.get(storeId);
   return (
-    newBill?.storeId === storeId &&
-    (newBill.draft.lines.length > 0 || newBill.draft.customer !== null)
+    !!bill &&
+    (bill.attempt !== null ||
+      bill.draft.lines.length > 0 ||
+      bill.draft.customer !== null)
   );
 }
 
 export function startNewBill(storeId: string) {
-  publish({ storeId, clientRequestId: newKey(), draft: emptyDraft() });
+  publish(storeId, { id: newKey(), draft: emptyDraft(), attempt: null });
 }
 
 export function updateNewBill(
   storeId: string,
   update: (draft: Draft) => Draft
 ) {
-  if (newBill?.storeId !== storeId) return;
-  publish({ ...newBill, draft: update(newBill.draft) });
+  const bill = newBills.get(storeId);
+  if (!bill) throw new Error('There is no new bill for this store.');
+  if (bill.attempt)
+    throw new Error('This bill is being saved and cannot change now.');
+  publish(storeId, { ...bill, draft: update(bill.draft) });
 }
 
-export function clearNewBill() {
-  publish(null);
+export function setCreateAttempt(
+  storeId: string,
+  attempt: CreateAttempt | null
+) {
+  const bill = newBills.get(storeId);
+  if (!bill) throw new Error('There is no new bill for this store.');
+  publish(storeId, { ...bill, attempt });
+}
+
+export function clearNewBill(storeId: string) {
+  publish(storeId, null);
 }

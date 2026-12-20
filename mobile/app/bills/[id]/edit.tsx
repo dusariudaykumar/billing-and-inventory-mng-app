@@ -58,9 +58,16 @@ export default function EditBill() {
         )
       }
       initialStep={2}
-      onReload={async () => {
+      onReload={async (reason) => {
+        notify({ message: reason });
         const fresh = await invoice.refetch();
         if (fresh.data) load(fresh.data);
+        else
+          notify({
+            message:
+              'Could not load the newer bill: ' +
+              (fresh.error?.message ?? 'no reply.'),
+          });
       }}
       onEdited={async (_saved, changes) => {
         router.back();

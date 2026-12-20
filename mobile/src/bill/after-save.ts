@@ -45,16 +45,23 @@ export function useAfterSave(invoiceId: string) {
   );
 }
 
+// The stock list has no get-by-ID, and a name search misses an item renamed since the bill.
+export const allItemsQuery = { page: 1, limit: 1000 };
+
 async function findItem(dispatch: Dispatch, itemId: string, name: string) {
   const inventory = await dispatch(
-    api.endpoints.inventory.initiate(
-      { search: name, limit: 50 },
-      { subscribe: false, forceRefetch: true }
-    )
+    api.endpoints.inventory.initiate(allItemsQuery, {
+      subscribe: false,
+      forceRefetch: true,
+    })
   ).unwrap();
   const item = inventory.items.find((candidate) => candidate._id === itemId);
-  if (!item) throw new Error(`${name} is no longer in stock.`);
-  return item;
+  if (item) return item;
+  if (inventory.totalResults > inventory.items.length)
+    throw new Error(
+      `Could not find ${name}: the store has more than ${inventory.items.length} items.`
+    );
+  throw new Error(`${name} is no longer in stock.`);
 }
 
 function soldByItem(items: InvoiceLine[]) {
@@ -81,9 +88,11 @@ export function priceChanges(lines: Line[]) {
   });
 }
 
+export type PriceChangeInput = Omit<PriceChange, 'state'>;
+
 export async function applyPrice(
   dispatch: Dispatch,
-  change: Omit<PriceChange, 'state'>
+  change: PriceChangeInput
 ): Promise<PriceChange['state']> {
   try {
     const item = await findItem(dispatch, change.itemId, change.name);

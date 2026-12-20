@@ -4,28 +4,31 @@ import Trash2 from 'lucide-react-native/icons/trash-2';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { api } from '@/data/api';
+import { allItemsQuery } from './after-save';
 import { money } from '@/format';
 import { Button, Field, IconButton } from '@/ui/controls';
 import { Sheet } from '@/ui/sheet';
 import { color, ui } from '@/ui/theme';
 import {
   changeLine,
+  isKg,
   lineAmount,
   newKey,
   type Line,
   type StockSnapshot,
 } from './draft';
-import { countText, Stepper } from './parts';
+import { countText } from './parts';
 
 const pricePattern = /^\d+(\.\d{1,2})?$/;
 export function parseRupees(text: string) {
   const value = text.replace(/,/g, '').trim();
   return pricePattern.test(value) ? Math.round(Number(value) * 100) : null;
 }
-function rupeesText(paise: number) {
+export function rupeesText(paise: number) {
   return paise % 100 ? (paise / 100).toFixed(2) : String(paise / 100);
 }
 const quantityPattern = /^\d+(\.\d{1,3})?$/;
+const wholePattern = /^\d+$/;
 
 export function blankService(): Line {
   return {
@@ -38,16 +41,15 @@ export function blankService(): Line {
   };
 }
 
-// Lines from a saved bill carry no stock record; look the item up only when its sheet opens.
+// Lines from a saved bill carry no stock record; look the item up by ID when its sheet opens.
 function useStock(line: Line | null) {
   const itemId = line?.kind === 'stock' && !line.stock ? line.itemId : null;
-  const lookup = api.useInventoryQuery(
-    { search: line?.name ?? '', limit: 50 },
-    { skip: !itemId }
-  );
+  const lookup = api.useInventoryQuery(allItemsQuery, { skip: !itemId });
   if (line?.kind !== 'stock') return { stock: undefined, lookup: null };
   if (line.stock) return { stock: line.stock, lookup: null };
-  const found = lookup.data?.items.find((item) => item._id === itemId);
+  const items = lookup.data?.items ?? [];
+  const found = items.find((item) => item._id === itemId);
+  const listCut = !!lookup.data && lookup.data.totalResults > items.length;
   return {
     stock: found as StockSnapshot | undefined,
     lookup: lookup.isFetching
@@ -56,6 +58,8 @@ function useStock(line: Line | null) {
       ? lookup.error
       : found
       ? null
+      : listCut
+      ? { message: `The store has more than ${items.length} items.` }
       : 'missing',
   } as const;
 }
@@ -90,13 +94,20 @@ export function LineSheet({
 
   const service = line?.kind === 'service';
   const pricePaise = parseRupees(price);
-  const count = quantityPattern.test(quantity.trim()) ? Number(quantity) : null;
+  const kg = isKg(line?.units ?? '');
+  const count = (kg ? quantityPattern : wholePattern).test(quantity.trim())
+    ? Number(quantity)
+    : null;
   const usual = stock ? Math.round(stock.sellingPrice * 100) : null;
   const errors = {
     name: service && !name.trim() ? 'Enter what the service is.' : '',
     price:
       pricePaise === null ? 'Enter a price with up to two decimal places.' : '',
-    quantity: !count ? 'Enter a quantity above zero.' : '',
+    quantity: count
+      ? ''
+      : kg
+      ? 'Enter a quantity above zero, with up to three decimal places.'
+      : 'Enter a whole number above zero.',
   };
   const preview =
     line && pricePaise !== null && count
@@ -157,7 +168,7 @@ export function LineSheet({
       )}
       <Field
         sheet
-        label='Price on this bill'
+        label={service ? 'Price' : 'Price on this bill'}
         prefix='₹'
         keyboardType='decimal-pad'
         selectTextOnFocus
@@ -177,25 +188,15 @@ export function LineSheet({
           style={{ alignSelf: 'flex-start', minHeight: 44 }}
         />
       )}
-      {line?.units === 'KG' ? (
-        <Field
-          sheet
-          label='How many KG'
-          keyboardType='decimal-pad'
-          value={quantity}
-          onChangeText={setQuantity}
-          error={submitted ? errors.quantity : undefined}
-        />
-      ) : (
-        <View style={ui.spread}>
-          <Text style={ui.label}>How many</Text>
-          <Stepper
-            label={line?.name ?? ''}
-            value={count ?? 1}
-            onChange={(value) => setQuantity(String(value))}
-          />
-        </View>
-      )}
+      <Field
+        sheet
+        label={kg ? 'How many KG' : 'How many'}
+        keyboardType={kg ? 'decimal-pad' : 'number-pad'}
+        selectTextOnFocus
+        value={quantity}
+        onChangeText={setQuantity}
+        error={submitted ? errors.quantity : undefined}
+      />
       {line?.kind === 'stock' &&
         usual !== null &&
         pricePaise !== null &&
@@ -316,7 +317,7 @@ export function TextSheet({
             : undefined
         }
       />
-      <Button label='Save' onPress={save} />
+      <Button label='Done' onPress={save} />
     </Sheet>
   );
 }

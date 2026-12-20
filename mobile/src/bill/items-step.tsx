@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
-  FadeOut,
-  LinearTransition,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -14,6 +12,7 @@ import Search from 'lucide-react-native/icons/search';
 import Plus from 'lucide-react-native/icons/plus';
 import Wrench from 'lucide-react-native/icons/wrench';
 import Pencil from 'lucide-react-native/icons/pencil';
+import Trash2 from 'lucide-react-native/icons/trash-2';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
@@ -30,6 +29,7 @@ import { color, motion, ui } from '@/ui/theme';
 import {
   addStockItem,
   changeLine,
+  isKg,
   lineAmount,
   stockAfter,
   type BillMode,
@@ -80,15 +80,16 @@ function LineRow({
       onSwipeableOpen={onRemove}
       renderRightActions={() => (
         <View
+          accessibilityLabel='Swipe to remove'
           style={{
             backgroundColor: color.red,
             justifyContent: 'center',
-            paddingHorizontal: 20,
+            paddingHorizontal: 24,
             flex: 1,
             alignItems: 'flex-end',
           }}
         >
-          <Text style={[ui.label, { color: color.white }]}>Remove</Text>
+          <Trash2 size={22} color={color.white} />
         </View>
       )}
     >
@@ -106,13 +107,9 @@ function LineRow({
               {line.kind === 'service' && <Chip label='Service' />}
             </View>
             <View style={[ui.row, { gap: 6 }]}>
-              <Text style={ui.hint}>
-                {rateText(line)} ={' '}
-                <Text
-                  style={[ui.hint, { color: color.ink, fontWeight: '700' }]}
-                >
-                  {money(lineAmount(line) / 100)}
-                </Text>
+              <Text style={ui.hint}>{rateText(line)} =</Text>
+              <Text style={[ui.hint, { color: color.ink, fontWeight: '700' }]}>
+                {money(lineAmount(line) / 100)}
               </Text>
               <Pencil size={15} color={color.blue} />
             </View>
@@ -137,7 +134,7 @@ function LineRow({
                 <View style={[ui.row, { gap: 8 }]}>
                   <Button
                     variant='danger'
-                    label='Remove line'
+                    label='Remove'
                     onPress={onRemove}
                     style={{ minHeight: 44, flex: 1 }}
                   />
@@ -151,7 +148,7 @@ function LineRow({
               </View>
             )}
           </View>
-          {line.units === 'KG' ? (
+          {isKg(line.units) ? (
             <Text style={[ui.label, { paddingTop: 2 }]}>
               {countText(line.quantity)} KG
             </Text>
@@ -242,6 +239,7 @@ export function ItemsStep({
       ...current,
       lines: addStockItem(current.lines, item),
     }));
+    setSearch('');
     void Haptics.selectionAsync();
   }
 
@@ -289,8 +287,6 @@ export function ItemsStep({
             <Animated.View
               key={line.key}
               entering={FadeIn.duration(motion.insert)}
-              exiting={FadeOut.duration(motion.collapse)}
-              layout={LinearTransition.duration(motion.collapse)}
             >
               {index > 0 && <Divider />}
               <LineRow

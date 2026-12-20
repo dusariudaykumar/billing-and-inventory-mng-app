@@ -5,6 +5,7 @@ import Plus from 'lucide-react-native/icons/plus';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Check from 'lucide-react-native/icons/check';
 import { api } from '@/data/api';
+import type { Sales } from '@/data/types';
 import { money } from '@/format';
 import { Field } from '@/ui/controls';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
@@ -32,34 +33,15 @@ export function CustomerStep({
 }) {
   const [search, setSearch] = useState('');
   const query = useDebounced(search.trim());
-  const customers = api.useCustomersQuery({
-    page: 1,
-    limit: 20,
-    ...(query ? { search: query } : {}),
-  });
-  const dashboard = api.useDashboardQuery();
-  const dues = new Map(
-    dashboard.currentData?.customersWithDues.map((customer) => [
-      customer.id,
-      customer.dueAmount,
-    ])
+  const found = api.useCustomersQuery(
+    { page: 1, limit: 20, search: query },
+    { skip: !query }
   );
-  const withDues = query ? [] : dashboard.currentData?.customersWithDues ?? [];
-  const rows: (BillCustomer & { due?: number })[] = [
-    ...withDues.map((customer) => ({
-      id: customer.id,
-      name: customer.name,
-      companyName: customer.companyName,
-      phone: customer.contactInfo.phone ?? '',
-      due: customer.dueAmount,
-    })),
-    ...(customers.currentData?.customers ?? [])
-      .filter((customer) => !withDues.some((due) => due.id === customer._id))
-      .map((customer) => ({
-        ...customerFromRecord(customer),
-        due: dues.get(customer._id),
-      })),
-  ];
+  const recent = api.useSalesQuery(recentBills, { skip: !!query });
+  const list = query ? found : recent;
+  const rows: BillCustomer[] = query
+    ? (found.currentData?.customers ?? []).map(customerFromRecord)
+    : lastBilledCustomers(recent.currentData?.sales ?? []);
   const count = draft.lines.length;
 
   return (
@@ -83,7 +65,7 @@ export function CustomerStep({
       </Pressable>
       <Field
         label='Find a customer'
-        placeholder='Customer or business name'
+        placeholder='Name or phone number'
         value={search}
         onChangeText={setSearch}
         autoCorrect={false}
@@ -108,18 +90,16 @@ export function CustomerStep({
         />
       </View>
       <Text style={ui.label}>
-        {query ? 'Customers matching “' + query + '”' : 'Customers'}
+        {query ? 'Customers matching “' + query + '”' : 'Recent customers'}
       </Text>
-      {customers.error && (
-        <ErrorCard error={customers.error} retry={customers.refetch} />
-      )}
-      {customers.isFetching && !customers.currentData && (
-        <SkeletonRows count={4} />
-      )}
-      {customers.currentData && rows.length === 0 && (
+      {list.error && <ErrorCard error={list.error} retry={list.refetch} />}
+      {list.isFetching && !list.currentData && <SkeletonRows count={4} />}
+      {list.currentData && rows.length === 0 && (
         <EmptyState
           message={
-            query ? `No customer matches “${query}”.` : 'No customers yet.'
+            query
+              ? `No customer matches “${query}”.`
+              : 'No bills yet, so no recent customers. Search, or add a new customer.'
           }
           label='New customer'
           onPress={onNewCustomer}
@@ -127,35 +107,62 @@ export function CustomerStep({
       )}
       {rows.length > 0 && (
         <View style={ui.card}>
-          {rows.map((customer, index) => {
-            const chosen = draft.customer?.id === customer.id;
-            return (
-              <View key={customer.id}>
-                {index > 0 && <Divider />}
-                <ListRow
-                  title={customerTitle(customer)}
-                  subtitle={
-                    formatPhone(customer.phone) +
-                    (customer.due ? ' · ' + money(customer.due) + ' due' : '')
-                  }
-                  leading={<Initials name={customerTitle(customer)} />}
-                  trailing={
-                    chosen ? <Check size={22} color={color.green} /> : undefined
-                  }
-                  onPress={() =>
-                    onPick({
-                      id: customer.id,
-                      name: customer.name,
-                      companyName: customer.companyName,
-                      phone: customer.phone,
-                    })
-                  }
-                />
-              </View>
-            );
-          })}
+          {rows.map((customer, index) => (
+            <View key={customer.id}>
+              {index > 0 && <Divider />}
+              <CustomerRow
+                customer={customer}
+                chosen={draft.customer?.id === customer.id}
+                onPick={onPick}
+              />
+            </View>
+          ))}
         </View>
       )}
     </View>
+  );
+}
+
+const recentBills = { page: 1, limit: 40 };
+const recentCount = 5;
+
+// The sales list is newest first, so the first bill of each customer is their last one.
+function lastBilledCustomers(sales: Sales['sales']) {
+  const seen = new Map<string, BillCustomer>();
+  for (const sale of sales) {
+    const customer = sale.customerInfo;
+    if (!customer || seen.has(customer._id)) continue;
+    seen.set(customer._id, customerFromRecord(customer));
+    if (seen.size === recentCount) break;
+  }
+  return Array.from(seen.values());
+}
+
+function CustomerRow({
+  customer,
+  chosen,
+  onPick,
+}: {
+  customer: BillCustomer;
+  chosen: boolean;
+  onPick: (customer: BillCustomer) => void;
+}) {
+  const details = api.useCustomerQuery(customer.id);
+  const due = details.currentData?.stats.dueAmount;
+  const dues = details.error
+    ? 'dues not loaded: ' + details.error.message
+    : due === undefined
+    ? null
+    : due > 0
+    ? money(due) + ' due'
+    : 'no dues';
+  return (
+    <ListRow
+      title={customerTitle(customer)}
+      subtitle={[formatPhone(customer.phone), dues].filter(Boolean).join(' · ')}
+      leading={<Initials name={customerTitle(customer)} />}
+      trailing={chosen ? <Check size={22} color={color.green} /> : undefined}
+      onPress={() => onPick(customer)}
+    />
   );
 }

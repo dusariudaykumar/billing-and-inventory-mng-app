@@ -25,7 +25,7 @@ import { ItemSheet } from '@/forms/item-sheet';
 import { Button, IconButton } from '@/ui/controls';
 import { Sheet } from '@/ui/sheet';
 import { color, motion, ui } from '@/ui/theme';
-import { priceChanges, type PriceChange } from './after-save';
+import { priceChanges, type PriceChangeInput } from './after-save';
 import { CheckStep, type DetailSheet } from './check-step';
 import { CustomerStep } from './customer-step';
 import {
@@ -38,6 +38,7 @@ import {
   total,
   type BillCustomer,
   type BillMode,
+  type CreateAttempt,
   type Draft,
   type Line,
 } from './draft';
@@ -48,21 +49,35 @@ import {
   DateSheet,
   LineSheet,
   parseRupees,
+  rupeesText,
   TextSheet,
 } from './sheets';
 
 type Step = 0 | 1 | 2;
 type Failure = { title: string; message: string };
 type ApiError = { status: unknown; message: string };
-export type PriceChangeInput = Omit<PriceChange, 'state'>;
 
-function rupeesText(paise: number) {
-  return paise
-    ? paise % 100
-      ? (paise / 100).toFixed(2)
-      : String(paise / 100)
-    : '';
+// The request may have been saved: no reply came, or the server's deadline answered first.
+function isResultUnknown(error: ApiError) {
+  return (
+    error.status === 'FETCH_ERROR' ||
+    error.status === 'TIMEOUT_ERROR' ||
+    error.status === 503
+  );
 }
+
+function toApiError(error: { status?: unknown; message?: string }): ApiError {
+  return {
+    status: 'status' in error ? error.status : 'CUSTOM_ERROR',
+    message: error.message ?? 'The request failed.',
+  };
+}
+
+const pendingFailure: Failure = {
+  title: 'Invoice not made',
+  message:
+    'The last Generate got no reply, so the invoice may already be made. Try again opens it, or makes it once. Your bill is still here.',
+};
 
 function useInvoiceNumber(draft: Draft, mode: BillMode) {
   const last = api.useLastInvoiceQuery(undefined, {
@@ -86,6 +101,8 @@ export function BillFlow({
   mode,
   update,
   initialStep,
+  attempt = null,
+  setAttempt,
   onCreated,
   onEdited,
   onReload,
@@ -94,9 +111,11 @@ export function BillFlow({
   mode: BillMode;
   update: (change: (draft: Draft) => Draft) => void;
   initialStep: Step;
+  attempt?: CreateAttempt | null;
+  setAttempt?: (attempt: CreateAttempt | null) => void;
   onCreated?: (invoice: Sale, changes: PriceChangeInput[]) => void;
   onEdited?: (invoice: Sale, changes: PriceChangeInput[]) => void;
-  onReload?: () => void;
+  onReload?: (reason: string) => void;
 }) {
   const editing = mode.kind === 'edit';
   const [step, setStep] = useState<Step>(initialStep);
@@ -106,17 +125,33 @@ export function BillFlow({
   );
   const [itemSheet, setItemSheet] = useState(false);
   const [customerSheet, setCustomerSheet] = useState(false);
-  const [detail, setDetail] = useState<DetailSheet | 'number' | null>(null);
+  const [detail, setDetail] = useState<DetailSheet | null>(null);
   const [problem, setProblem] = useState<string>();
-  const [failure, setFailure] = useState<Failure>();
-  const [stale, setStale] = useState(false);
+  const [failure, setFailure] = useState<Failure | undefined>(
+    attempt ? pendingFailure : undefined
+  );
+  const sending = useRef(false);
+  const locked = attempt !== null;
   const scroll = useRef<ScrollViewInstance>(null);
   const [create, created] = api.useCreateInvoiceMutation();
   const [save, saved] = api.useUpdateInvoiceMutation();
   const busy = created.isLoading || saved.isLoading;
   const invoiceNumber = useInvoiceNumber(draft, mode);
+  const shownNumber = attempt?.payload.invoiceNumber ?? invoiceNumber.number;
+
+  // While a Generate has no answer, the bill stays exactly as sent: only Try again or close.
+  function unlessLocked<T extends unknown[]>(action: (...args: T) => void) {
+    return (...args: T) => {
+      if (locked) setFailure(pendingFailure);
+      else action(...args);
+    };
+  }
 
   function go(next: Step) {
+    if (locked && next !== 2) {
+      setFailure(pendingFailure);
+      return;
+    }
     setDirection(next > step ? 1 : -1);
     setStep(next);
     setProblem(undefined);
@@ -125,6 +160,7 @@ export function BillFlow({
 
   const back = useCallback(() => {
     if (busy) return true;
+    if (locked) return false;
     if (editing && step !== 2) {
       setDirection(-1);
       setStep(2);
@@ -136,7 +172,7 @@ export function BillFlow({
       return true;
     }
     return false;
-  }, [busy, editing, step]);
+  }, [busy, editing, locked, step]);
 
   useFocusEffect(
     useCallback(() => {
@@ -200,7 +236,7 @@ export function BillFlow({
         mode.customerPaid
       )} paid, so the total cannot be less than that.`;
     }
-    if (!invoiceNumber.number) {
+    if (!shownNumber) {
       setDetail('number');
       return 'Set the invoice number.';
     }
@@ -226,30 +262,36 @@ export function BillFlow({
         go(0);
         return null;
       }
-      if (error.message === conflict) {
-        setStale(true);
-        scroll.current?.scrollTo({ y: 0 });
+      if (editing && error.message === conflict) {
+        onReload?.(error.message);
         return null;
       }
-    }
-    if (error.status === 'FETCH_ERROR' || error.status === 'TIMEOUT_ERROR') {
-      return {
-        title,
-        message: `${error.message} Your bill is still here. Trying again never saves it twice.`,
-      };
     }
     if (error.status === 503) {
       return {
         title,
-        message: `${error.message} Nothing was saved and stock did not change. Your bill is still here.`,
+        message:
+          'The server is unavailable. Your bill is still here. Trying again is safe.',
+      };
+    }
+    if (isResultUnknown(error)) {
+      return {
+        title,
+        message: editing
+          ? `${error.message} Your changes are still here.`
+          : `${error.message} If the invoice was made before the connection dropped, Try again opens it and never makes a second one. Your bill is still here.`,
       };
     }
     return { title, message: error.message };
   }
 
-  async function submit() {
-    if (busy) return;
+  function submit() {
+    if (sending.current) return;
     setFailure(undefined);
+    if (mode.kind === 'new' && attempt) {
+      void send(attempt.changes, () => create(attempt.payload));
+      return;
+    }
     const issue = check();
     setProblem(issue);
     if (issue) {
@@ -258,24 +300,31 @@ export function BillFlow({
       return;
     }
     const changes = priceChanges(draft.lines);
-    const number = invoiceNumber.number!;
-    const result =
-      mode.kind === 'new'
-        ? await create(createPayload(draft, number, mode.clientRequestId))
-        : await save(editPayload(draft, number, mode));
+    const number = shownNumber!;
+    if (mode.kind === 'edit') {
+      void send(changes, () => save(editPayload(draft, number, mode)));
+      return;
+    }
+    const next = { payload: createPayload(draft, number), changes };
+    setAttempt!(next);
+    void send(changes, () => create(next.payload));
+  }
+
+  async function send(
+    changes: PriceChangeInput[],
+    request: () => Promise<
+      | { data: Sale; error?: undefined }
+      | { data?: undefined; error: { status?: unknown; message?: string } }
+    >
+  ) {
+    sending.current = true;
+    const result = await request();
+    sending.current = false;
     if (result.error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const error = result.error;
-      setFailure(
-        explain(
-          'status' in error
-            ? error
-            : {
-                status: 'CUSTOM_ERROR',
-                message: error.message ?? 'The request failed.',
-              }
-        ) ?? undefined
-      );
+      const error = toApiError(result.error);
+      if (!editing && !isResultUnknown(error)) setAttempt!(null);
+      setFailure(explain(error) ?? undefined);
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -285,7 +334,9 @@ export function BillFlow({
 
   const leftIcon = (editing ? step === 2 : step === 0) ? X : ArrowLeft;
   const count = draft.lines.length;
-  const amount = money(total(draft) / 100);
+  const amount = money(
+    attempt ? attempt.payload.totalAmount : total(draft) / 100
+  );
   const Entering = direction > 0 ? SlideInRight : SlideInLeft;
 
   return (
@@ -298,33 +349,37 @@ export function BillFlow({
             onPress={leave}
           />
           <Text style={[ui.label, { fontSize: 18 }]}>
-            {editing ? 'Edit bill' : 'New bill'}
+            {editing ? `Edit bill #${shownNumber}` : 'New bill'}
           </Text>
-          <Pressable
-            accessibilityRole='button'
-            accessibilityLabel='Change invoice number'
-            onPress={() => setDetail('number')}
-            style={[
-              ui.row,
-              ui.card,
-              {
-                gap: 6,
-                paddingHorizontal: 12,
-                minHeight: 46,
-                borderRadius: 14,
-                borderColor: color.border,
-              },
-            ]}
-          >
-            <Text style={[ui.label, { fontVariant: ['tabular-nums'] }]}>
-              {invoiceNumber.number
-                ? '#' + invoiceNumber.number
-                : invoiceNumber.loading
-                ? '#…'
-                : 'No.'}
-            </Text>
-            {step === 2 && <Pencil size={16} color={color.ink} />}
-          </Pressable>
+          {editing ? (
+            <View style={{ width: 46 }} />
+          ) : (
+            <Pressable
+              accessibilityRole='button'
+              accessibilityLabel='Change invoice number'
+              onPress={unlessLocked(() => setDetail('number'))}
+              style={[
+                ui.row,
+                ui.card,
+                {
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  minHeight: 46,
+                  borderRadius: 14,
+                  borderColor: color.border,
+                },
+              ]}
+            >
+              <Text style={[ui.label, { fontVariant: ['tabular-nums'] }]}>
+                {shownNumber
+                  ? '#' + shownNumber
+                  : invoiceNumber.loading
+                  ? '#…'
+                  : 'No.'}
+              </Text>
+              {step === 2 && <Pencil size={16} color={color.ink} />}
+            </Pressable>
+          )}
         </View>
         <StepBar step={step} />
       </View>
@@ -358,35 +413,9 @@ export function BillFlow({
               mode={mode}
               onCustomer={() => go(1)}
               onItems={() => go(0)}
-              onLine={(target) => setLine({ line: target })}
-              onDetail={setDetail}
-              error={
-                stale ? (
-                  <View
-                    style={[
-                      ui.row,
-                      {
-                        padding: 14,
-                        backgroundColor: color.rose,
-                        borderRadius: 16,
-                      },
-                    ]}
-                  >
-                    <Text style={[ui.body, { flex: 1, color: color.red }]}>
-                      {conflict}
-                    </Text>
-                    <Button
-                      label='Reload'
-                      variant='secondary'
-                      style={{ minHeight: 44 }}
-                      onPress={() => {
-                        setStale(false);
-                        onReload?.();
-                      }}
-                    />
-                  </View>
-                ) : undefined
-              }
+              onLine={unlessLocked((target: Line) => setLine({ line: target }))}
+              onDetail={unlessLocked(setDetail)}
+              invoiceNumber={shownNumber}
             />
           )}
         </Animated.View>
@@ -462,6 +491,7 @@ export function BillFlow({
       <ItemSheet
         open={itemSheet}
         saveLabel='Add to stock and bill'
+        note='Goes into stock and onto this bill.'
         onClose={() => setItemSheet(false)}
         onSaved={(item) =>
           update((current) => ({
@@ -480,7 +510,7 @@ export function BillFlow({
         open={detail === 'number'}
         title='Invoice number'
         label='Invoice number'
-        initial={invoiceNumber.number ?? ''}
+        initial={shownNumber ?? ''}
         help={
           invoiceNumber.last
             ? `The last bill was #${invoiceNumber.last}.`
@@ -501,7 +531,7 @@ export function BillFlow({
         title='Discount'
         label='Discount on this bill'
         keyboard='decimal-pad'
-        initial={rupeesText(draft.discount)}
+        initial={draft.discount ? rupeesText(draft.discount) : ''}
         help={'Subtotal is ' + money(subtotal(draft.lines) / 100) + '.'}
         validate={(value) => {
           const paise = value.trim() ? parseRupees(value) : 0;

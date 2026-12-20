@@ -30,11 +30,13 @@ export function ItemSheet({
   onClose,
   onSaved,
   saveLabel = 'Save item',
+  note,
 }: {
   open: boolean;
   onClose: () => void;
   onSaved: (item: Item) => void;
   saveLabel?: string;
+  note?: string;
 }) {
   const [fields, setFields] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
@@ -92,6 +94,7 @@ export function ItemSheet({
         onClose();
       }}
     >
+      {note && <Text style={[ui.hint, { marginTop: -12 }]}>{note}</Text>}
       <Field label='Item name' {...field('name')} />
       <View style={[ui.row, { alignItems: 'flex-start' }]}>
         <View style={{ flex: 1 }}>

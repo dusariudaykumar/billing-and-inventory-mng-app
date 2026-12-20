@@ -5,6 +5,7 @@ import Pencil from 'lucide-react-native/icons/pencil';
 import Truck from 'lucide-react-native/icons/truck';
 import Calendar from 'lucide-react-native/icons/calendar';
 import NotebookPen from 'lucide-react-native/icons/notebook-pen';
+import Hash from 'lucide-react-native/icons/hash';
 import { api } from '@/data/api';
 import { money } from '@/format';
 import { Divider } from '@/ui/list';
@@ -21,7 +22,7 @@ import {
 } from './draft';
 import { Chip, formatPhone, Initials, rateText, RollingText } from './parts';
 
-export type DetailSheet = 'discount' | 'vehicle' | 'date' | 'note';
+export type DetailSheet = 'discount' | 'vehicle' | 'date' | 'note' | 'number';
 
 function dateLabel(iso: string) {
   const date = new Date(iso);
@@ -40,19 +41,6 @@ function dateLabel(iso: string) {
     month: 'short',
     year: 'numeric',
   });
-}
-
-function Link({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Text
-      accessibilityRole='button'
-      onPress={onPress}
-      suppressHighlighting
-      style={[ui.link, { paddingVertical: 10, paddingLeft: 12 }]}
-    >
-      {label}
-    </Text>
-  );
 }
 
 function DetailRow({
@@ -98,12 +86,7 @@ function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
   const due = details.currentData?.stats.dueAmount;
   if (due === undefined)
     return <Text style={ui.hint}>Loading what they owe…</Text>;
-  if (!due)
-    return (
-      <Text style={ui.hint}>
-        {mode.kind === 'edit' ? 'Owes nothing' : 'No dues'}
-      </Text>
-    );
+  if (!due) return <Text style={ui.hint}>Owes nothing</Text>;
   return (
     <Text style={[ui.hint, { color: color.orange }]}>
       {mode.kind === 'edit'
@@ -145,15 +128,15 @@ function ItemLine({ line, onPress }: { line: Line; onPress: () => void }) {
 export function CheckStep({
   draft,
   mode,
-  error,
   onCustomer,
   onItems,
   onLine,
   onDetail,
+  invoiceNumber,
 }: {
   draft: Draft;
   mode: BillMode;
-  error?: ReactNode;
+  invoiceNumber: string | null;
   onCustomer: () => void;
   onItems: () => void;
   onLine: (line: Line) => void;
@@ -163,7 +146,6 @@ export function CheckStep({
   const paid = mode.kind === 'edit' ? Math.round(mode.customerPaid * 100) : 0;
   return (
     <View style={{ gap: 14 }}>
-      {error}
       <Pressable
         accessibilityRole='button'
         onPress={onCustomer}
@@ -213,26 +195,23 @@ export function CheckStep({
           <Text style={ui.body}>Subtotal</Text>
           <Text style={ui.body}>{money(subtotal(draft.lines) / 100)}</Text>
         </View>
-        <View style={ui.spread}>
+        <Pressable
+          accessibilityRole='button'
+          onPress={() => onDetail('discount')}
+          style={[ui.spread, { minHeight: 44 }]}
+        >
           <Text style={ui.body}>Discount</Text>
-          <Pressable
-            accessibilityRole='button'
-            accessibilityLabel='Change discount'
-            onPress={() => onDetail('discount')}
-            style={[ui.row, { gap: 8 }]}
-          >
-            {draft.discount ? (
-              <>
-                <Text style={[ui.body, { color: color.green }]}>
-                  − {money(draft.discount / 100)}
-                </Text>
-                <Pencil size={17} color={color.blue} />
-              </>
-            ) : (
-              <Link label='Add' onPress={() => onDetail('discount')} />
-            )}
-          </Pressable>
-        </View>
+          {draft.discount ? (
+            <View style={[ui.row, { gap: 8 }]}>
+              <Text style={[ui.body, { color: color.green }]}>
+                − {money(draft.discount / 100)}
+              </Text>
+              <Pencil size={17} color={color.blue} />
+            </View>
+          ) : (
+            <Text style={ui.link}>Add</Text>
+          )}
+        </Pressable>
         <Divider />
         <View style={ui.spread}>
           <Text style={[ui.heading, { fontSize: 19 }]}>Total</Text>
@@ -281,6 +260,14 @@ export function CheckStep({
           value={draft.notes || 'Optional, kept with the bill'}
           action={draft.notes ? 'Edit' : 'Add'}
           onPress={() => onDetail('note')}
+        />
+        <Divider />
+        <DetailRow
+          icon={<Hash size={21} color={color.text} />}
+          title='Invoice number'
+          value={invoiceNumber ? '#' + invoiceNumber : 'Not set'}
+          action='Change'
+          onPress={() => onDetail('number')}
         />
       </View>
     </View>
