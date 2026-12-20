@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
-import Box from 'lucide-react-native/icons/box';
+import { LowBadge } from '@/stock/low-badge';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import UserRound from 'lucide-react-native/icons/user-round';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
@@ -146,7 +146,10 @@ export default function Home() {
             />
             <View style={ui.spread}>
               <Text style={ui.label}>Running low</Text>
-              <Text style={ui.link} onPress={() => router.navigate('/stock')}>
+              <Text
+                style={ui.link}
+                onPress={() => router.navigate('/stock?filter=low')}
+              >
                 All stock
               </Text>
             </View>
@@ -160,28 +163,14 @@ export default function Home() {
                   <ListRow
                     title={item.name}
                     subtitle={money(item.sellingPrice) + ' / ' + item.units}
-                    leading={
-                      <View style={ui.tile}>
-                        <Box color={color.text} size={21} />
-                      </View>
+                    onPress={() =>
+                      router.push('/stock/' + item._id + '/adjust')
                     }
                     trailing={
-                      <Text
-                        style={[
-                          ui.label,
-                          {
-                            fontSize: 13,
-                            paddingVertical: 4,
-                            paddingHorizontal: 9,
-                            borderRadius: 16,
-                            color: item.quantity > 0 ? color.amber : color.red,
-                            backgroundColor:
-                              item.quantity > 0 ? color.cream : color.rose,
-                          },
-                        ]}
-                      >
-                        {item.quantity} left
-                      </Text>
+                      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                        <LowBadge quantity={item.quantity} units={item.units} />
+                        <Text style={ui.link}>Add stock</Text>
+                      </View>
                     }
                   />
                 </Fragment>
