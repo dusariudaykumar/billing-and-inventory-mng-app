@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { nativeApplicationVersion } from 'expo-application';
 import Info from 'lucide-react-native/icons/info';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { api } from '@/data/api';
-import { updateUrl, openInstaller } from '@/data/update';
-import { color, ui } from './theme';
-import { ListRow } from './list';
-import { Button } from './controls';
+import {
+  openInstaller,
+  UpdateDownloadError,
+  updateUrl,
+} from '@/data/update';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { ListRow, Tile } from './list';
 import { ErrorCard } from './feedback';
 
 export function Version() {
@@ -35,6 +40,8 @@ export function Version() {
         new Error(
           controller.signal.aborted
             ? 'The update download timed out.'
+            : cause instanceof UpdateDownloadError
+            ? message
             : 'Could not install the update. ' + message
         )
       );
@@ -58,22 +65,24 @@ export function Version() {
             : undefined
         }
         leading={
-          <View style={ui.tile}>
-            <Info color={color.text} />
-          </View>
+          <Tile>
+            <Icon as={Info} className='text-body' />
+          </Tile>
         }
       />
       {error && <ErrorCard error={error} retry={refetch} />}
       {available && (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
-          <Text style={ui.body}>
+        <View className='gap-3 px-4 pb-4'>
+          <Text>
             Download version {available.versionName}. Allow installation if
             Android asks, then tap Install or Update.
           </Text>
           {failure ? (
             <ErrorCard error={failure} retry={install} />
           ) : (
-            <Button label='Download update' onPress={install} busy={busy} />
+            <Button onPress={install} busy={busy}>
+              <Text>Download update</Text>
+            </Button>
           )}
         </View>
       )}

@@ -11,6 +11,9 @@ export type UpdateInfo = {
   apkUrl: string;
 };
 
+// A failure the download itself reported; its message is already a full sentence for the user.
+export class UpdateDownloadError extends Error {}
+
 const check = fetchBaseQuery({
   timeout: 10000,
   credentials: 'omit',
@@ -66,17 +69,17 @@ export async function openInstaller(update: UpdateInfo, signal: AbortSignal) {
     signal,
     credentials: 'omit',
   });
-  if (response.status === 404)
-    throw new Error('The update file was not found (HTTP 404).');
   if (!response.ok)
-    throw new Error(
+    throw new UpdateDownloadError(
       'The update download failed (HTTP ' + response.status + ').'
     );
-  if (!response.body) throw new Error('The server sent an empty update file.');
+  if (!response.body)
+    throw new UpdateDownloadError('The server sent an empty update file.');
   const apk = new File(Paths.cache, 'srd-update.apk');
   apk.create({ overwrite: true });
   await response.body.pipeTo(apk.writableStream(), { signal });
-  if (!apk.size) throw new Error('The server sent an empty update file.');
+  if (!apk.size)
+    throw new UpdateDownloadError('The server sent an empty update file.');
   if (signal.aborted) return;
   const grantReadPermission = 1;
   await startActivityAsync('android.intent.action.VIEW', {

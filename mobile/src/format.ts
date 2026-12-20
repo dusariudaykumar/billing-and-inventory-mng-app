@@ -36,3 +36,23 @@ export const statusLabel: Record<InvoiceStatus, string> = {
   'Partially Paid': 'Partly paid',
   Unpaid: 'Not paid',
 };
+
+const amount = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 });
+
+export function isKg(units: string) {
+  return units.toLowerCase() === 'kg';
+}
+
+export function unitLabel(units: string) {
+  if (isKg(units)) return 'KG';
+  return /^(piece|pcs)$/i.test(units) ? 'pcs' : units;
+}
+
+export function quantity(value: number) {
+  return amount.format(Number(value.toFixed(3)));
+}
+
+export function pricePer(price: number, units: string) {
+  const label = unitLabel(units);
+  return money(price) + (label === 'pcs' ? ' each' : ' per ' + label);
+}

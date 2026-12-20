@@ -1,12 +1,11 @@
 import { useState } from 'react';
+import { toast } from 'sonner-native';
 import { api } from '@/data/api';
 import { CustomerSheet } from '@/forms/customer-sheet';
-import { useSnackbar } from '@/ui/feedback';
 import { RecentList } from '@/ui/recent-list';
 
 export default function Customers() {
   const [open, setOpen] = useState(false);
-  const notify = useSnackbar();
   const query = api.useCustomersQuery({});
   return (
     <>
@@ -24,9 +23,7 @@ export default function Customers() {
       <CustomerSheet
         open={open}
         onClose={() => setOpen(false)}
-        onSaved={(customer) =>
-          notify({ message: customer.companyName + ' saved.' })
-        }
+        onSaved={(customer) => toast(customer.companyName + ' saved.')}
       />
     </>
   );

@@ -1,10 +1,20 @@
 import { Fragment } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import type { Dashboard } from '@/data/types';
 import { money, toPaise, statusLabel } from '@/format';
-import { color, ui } from '@/ui/theme';
-import { Divider, ListRow } from '@/ui/list';
+import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
+import { ListRow, Tile } from '@/ui/list';
+
+function fullMonth(date: number, month: number) {
+  const day = new Date(date);
+  return new Date(day.getFullYear(), month, 1).toLocaleDateString('en-IN', {
+    month: 'long',
+  });
+}
 
 export function MonthlySales({
   months,
@@ -21,54 +31,51 @@ export function MonthlySales({
   const difference = previous
     ? toPaise(month.revenue) - toPaise(previous.revenue)
     : null;
-  const monthName = new Date(date).toLocaleDateString('en-IN', {
-    month: 'long',
-  });
+  const monthName = fullMonth(date, current);
+  const previousName = fullMonth(date, current - 1);
   return (
-    <View style={[ui.card, { padding: 16, gap: 6 }]}>
-      <View style={ui.spread}>
-        <Text style={ui.label}>Sales in {monthName}</Text>
-        <Text style={ui.hint}>
+    <Card className='gap-1.5 p-4'>
+      <View className='flex-row items-center justify-between gap-2'>
+        <Text variant='label'>Sales in {monthName}</Text>
+        <Text variant='hint'>
           {month.sales} {month.sales === 1 ? 'bill' : 'bills'}
         </Text>
       </View>
-      <Text style={ui.title}>{money(month.revenue)}</Text>
+      <Text variant='title'>{money(month.revenue)}</Text>
       {difference !== null && (
         <Text
-          style={[
-            ui.hint,
-            { color: difference >= 0 ? color.green : color.orange },
-          ]}
+          variant='hint'
+          className={difference >= 0 ? 'text-green' : 'text-orange'}
         >
           {difference === 0
             ? 'Same as'
             : money(Math.abs(difference) / 100) +
               (difference > 0 ? ' more than' : ' less than')}{' '}
-          {previous.month}
+          {previousName}
         </Text>
       )}
-      <View style={[ui.row, { alignItems: 'flex-end', gap: 8, marginTop: 8 }]}>
+      <View className='mt-2 flex-row items-end gap-2'>
         {chart.map((point) => (
           <View
             key={point.month}
             accessible
             accessibilityLabel={point.month + ' ' + money(point.revenue)}
-            style={{ flex: 1, gap: 6 }}
+            className='flex-1 gap-1.5'
           >
             <View
-              style={{
-                height: Math.max(2, (76 * point.revenue) / peak),
-                borderRadius: 6,
-                backgroundColor: point === month ? color.ink : color.border,
-              }}
+              className={cn(
+                'rounded-md',
+                point === month ? 'bg-foreground' : 'bg-input'
+              )}
+              style={{ height: Math.max(2, (76 * point.revenue) / peak) }}
             />
-            <Text style={[ui.hint, { textAlign: 'center' }]}>
+            <Text variant='hint' className='text-center'>
               {point.month}
             </Text>
           </View>
         ))}
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -79,25 +86,25 @@ export function CollectFrom({
 }) {
   return (
     <>
-      <View style={ui.spread}>
-        <Text style={ui.label}>Collect from</Text>
+      <View className='flex-row items-center justify-between gap-2'>
+        <Text variant='label'>Collect from</Text>
         <Text
-          style={ui.link}
+          variant='link'
           onPress={() => router.navigate('/customers?filter=due')}
         >
           All dues
         </Text>
       </View>
-      <View style={ui.card}>
+      <Card>
         {!customers.length && <ListRow title='No customers with dues.' />}
         {customers.map((customer, index) => (
           <Fragment key={customer.id}>
-            {index > 0 && <Divider />}
+            {index > 0 && <Separator />}
             <ListRow
               title={customer.companyName || customer.name}
               leading={
-                <View style={[ui.tile, { borderRadius: 21 }]}>
-                  <Text style={ui.label}>
+                <Tile className='rounded-full'>
+                  <Text variant='label'>
                     {(customer.companyName || customer.name)
                       .split(' ')
                       .map((word) => word[0])
@@ -105,21 +112,21 @@ export function CollectFrom({
                       .slice(0, 2)
                       .toUpperCase()}
                   </Text>
-                </View>
+                </Tile>
               }
               subtitle={
                 customer.invoiceCount +
                 (customer.invoiceCount === 1 ? ' bill' : ' bills')
               }
               trailing={
-                <Text style={[ui.amount, { color: color.orange }]}>
+                <Text variant='amount' className='text-orange'>
                   {money(customer.dueAmount)}
                 </Text>
               }
             />
           </Fragment>
         ))}
-      </View>
+      </Card>
     </>
   );
 }
@@ -139,19 +146,19 @@ export function Totals({ data }: { data: Dashboard }) {
   ];
   return (
     <>
-      <Text style={ui.label}>All time</Text>
-      <View style={ui.card}>
+      <Text variant='label'>All time</Text>
+      <Card>
         {rows.map((row, index) => (
           <Fragment key={index}>
-            {index > 0 && <Divider />}
-            <View style={[ui.row, { padding: 14, gap: 8 }]}>
+            {index > 0 && <Separator />}
+            <View className='flex-row items-center gap-2 p-3.5'>
               {row.map((cell) => (
-                <View key={cell.name} style={{ flex: 1, gap: 4 }}>
-                  <Text style={ui.hint} adjustsFontSizeToFit numberOfLines={1}>
+                <View key={cell.name} className='flex-1 gap-1'>
+                  <Text variant='hint' adjustsFontSizeToFit numberOfLines={1}>
                     {cell.name}
                   </Text>
                   <Text
-                    style={ui.amount}
+                    variant='amount'
                     adjustsFontSizeToFit
                     numberOfLines={1}
                   >
@@ -162,7 +169,7 @@ export function Totals({ data }: { data: Dashboard }) {
             </View>
           </Fragment>
         ))}
-      </View>
+      </Card>
     </>
   );
 }

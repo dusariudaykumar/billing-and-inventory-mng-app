@@ -1,29 +1,73 @@
-import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Keyboard, View } from 'react-native';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { money, toPaise } from '@/format';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
-import { Button, Field } from '@/ui/controls';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Text } from '@/components/ui/text';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ErrorCard } from '@/ui/feedback';
+import { FormField } from '@/ui/form-field';
 import { Sheet } from '@/ui/sheet';
-import { color, ui } from '@/ui/theme';
 
-const initial = {
+const price = z
+  .string()
+  .trim()
+  .refine(
+    (value) =>
+      /^\d+(\.\d{1,2})?$/.test(value) &&
+      Number(value) > 0 &&
+      Number.isSafeInteger(toPaise(Number(value))),
+    'Enter a price above zero with up to two decimal places.'
+  );
+
+const quantityRules = {
+  Piece: {
+    pattern: /^\d+$/,
+    message: 'Enter a whole number of pieces.',
+  },
+  KG: {
+    pattern: /^\d+(\.\d{1,3})?$/,
+    message: 'Enter a quantity with up to three decimal places.',
+  },
+};
+
+const schema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter an item name.'),
+    sellingPrice: price,
+    purchasePrice: price,
+    units: z.enum(['Piece', 'KG']),
+    quantity: z.string().trim(),
+  })
+  .superRefine(({ quantity, units }, context) => {
+    const rule = quantityRules[units];
+    if (
+      quantity &&
+      (!rule.pattern.test(quantity) ||
+        Number(quantity) > Number.MAX_SAFE_INTEGER)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['quantity'],
+        message: rule.message,
+      });
+    }
+  });
+type ItemForm = z.input<typeof schema>;
+type SubmitValues = z.output<typeof schema>;
+
+const empty: ItemForm = {
   name: '',
   sellingPrice: '',
   purchasePrice: '',
   units: 'Piece',
   quantity: '',
 };
-function priceError(value: string) {
-  if (
-    !/^\d+(\.\d{1,2})?$/.test(value) ||
-    Number(value) <= 0 ||
-    !Number.isSafeInteger(Math.round(Number(value) * 100))
-  ) {
-    return 'Enter a price above zero with up to two decimal places.';
-  }
-}
 
 export function ItemSheet({
   open,
@@ -40,53 +84,41 @@ export function ItemSheet({
   useEffect(() => {
     if (!open) saving.current = false;
   }, [open]);
-  const [fields, setFields] = useState(initial);
-  const [submitted, setSubmitted] = useState(false);
+  const form = useForm<ItemForm>({
+    resolver: zodResolver(schema),
+    defaultValues: empty,
+  });
   const [create, { isLoading, error, reset }] = api.useCreateItemMutation();
-  const errors = {
-    name: fields.name.trim() ? '' : 'Enter an item name.',
-    sellingPrice: priceError(fields.sellingPrice),
-    purchasePrice: priceError(fields.purchasePrice),
-    quantity:
-      !fields.quantity ||
-      (/^\d+(\.\d+)?$/.test(fields.quantity) &&
-        Number(fields.quantity) <= Number.MAX_SAFE_INTEGER)
-        ? ''
-        : 'Enter zero or a positive quantity.',
-  };
+  const [sellingPrice, purchasePrice, units] = useWatch({
+    control: form.control,
+    name: ['sellingPrice', 'purchasePrice', 'units'],
+  });
+  const pricesValid =
+    price.safeParse(sellingPrice).success &&
+    price.safeParse(purchasePrice).success;
+  const selling = toPaise(Number(sellingPrice));
+  const profit = selling - toPaise(Number(purchasePrice));
 
-  const price = toPaise(Number(fields.sellingPrice));
-  const profit = price - toPaise(Number(fields.purchasePrice));
-  function field(key: keyof typeof errors) {
-    return {
-      sheet: true,
-      value: fields[key],
-      error: submitted ? errors[key] : undefined,
-      onChangeText: (value: string) =>
-        setFields((previous) => ({ ...previous, [key]: value })),
-    };
-  }
-
-  async function save() {
-    Keyboard.dismiss();
-    setSubmitted(true);
-    if (saving.current || Object.values(errors).some(Boolean)) return;
+  async function submitValues(values: SubmitValues) {
+    if (saving.current) return;
     saving.current = true;
     const result = await create({
-      name: fields.name.trim(),
-      units: fields.units,
-      quantity: Number(fields.quantity),
-      sellingPrice: Number(fields.sellingPrice),
-      purchasePrice: Number(fields.purchasePrice),
+      name: values.name.trim(),
+      units: values.units,
+      quantity: Number(values.quantity || 0),
+      sellingPrice: Number(values.sellingPrice),
+      purchasePrice: Number(values.purchasePrice),
     });
     if (!result.data) {
       saving.current = false;
       return;
     }
-    setFields(initial);
-    setSubmitted(false);
+    form.reset(empty);
     onSaved(result.data);
     onClose();
+  }
+  function save() {
+    void form.handleSubmit(submitValues)();
   }
 
   return (
@@ -94,83 +126,88 @@ export function ItemSheet({
       open={open}
       title='New item'
       busy={isLoading}
-      footer={<Button label={saveLabel} onPress={save} busy={isLoading} />}
+      footer={
+        <Button
+          busy={isLoading}
+          onPress={() => {
+            Keyboard.dismiss();
+            save();
+          }}
+        >
+          <Text>{saveLabel}</Text>
+        </Button>
+      }
       onClose={() => {
         reset();
         onClose();
       }}
     >
-      <Field label='Item name' {...field('name')} />
-      <View style={[ui.row, { alignItems: 'flex-start' }]}>
-        <View style={{ flex: 1 }}>
-          <Field
+      <FormField control={form.control} name='name' label='Item name' sheet />
+      <View className='flex-row items-start gap-3'>
+        <View className='flex-1'>
+          <FormField
+            control={form.control}
+            name='sellingPrice'
             label='Selling price'
             prefix='₹'
             keyboardType='decimal-pad'
-            {...field('sellingPrice')}
+            sheet
           />
         </View>
-        <View style={{ flex: 1 }}>
-          <Field
+        <View className='flex-1'>
+          <FormField
+            control={form.control}
+            name='purchasePrice'
             label='Buying price'
             prefix='₹'
             keyboardType='decimal-pad'
-            {...field('purchasePrice')}
+            sheet
           />
         </View>
       </View>
-      {!errors.sellingPrice && !errors.purchasePrice ? (
+      {pricesValid ? (
         <Text
-          style={[ui.hint, { color: profit < 0 ? color.red : color.green }]}
+          variant='hint'
+          className={profit < 0 ? 'text-destructive' : 'text-green'}
         >
-          Profit {money(profit / 100)} per {fields.units.toLowerCase()} (
-          {Math.round((profit * 100) / price)}%)
+          Profit {money(profit / 100)} per{' '}
+          {units === 'KG' ? 'KG' : 'piece'} (
+          {Math.round((profit * 100) / selling)}%)
         </Text>
       ) : (
-        <Text style={ui.hint}>Buying price is not printed on bills.</Text>
+        <Text variant='hint'>Buying price is not printed on bills.</Text>
       )}
-      <Text style={ui.label}>Sold by</Text>
-      <View style={[ui.row, { gap: 6, flexWrap: 'wrap' }]}>
-        {['Piece', 'KG'].map((units) => {
-          const selected = fields.units === units;
-          return (
-            <Pressable
-              key={units}
-              accessibilityRole='radio'
-              accessibilityState={{ checked: selected }}
-              onPress={() => setFields({ ...fields, units })}
-              style={[
-                ui.card,
-                {
-                  backgroundColor: selected ? color.ink : color.white,
-                  minHeight: 44,
-                  borderRadius: 12,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  paddingHorizontal: 10,
-                  flexGrow: 1,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  ui.label,
-                  { fontSize: 14, color: selected ? color.white : color.ink },
-                ]}
-              >
-                {units}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <Field
-        label={
-          fields.units === 'Piece' ? 'Pieces in stock now' : 'KG in stock now'
-        }
+      <Label className='text-foreground text-base'>Sold by</Label>
+      <ToggleGroup
+        type='single'
+        variant='outline'
+        value={units}
+        onValueChange={(value) => {
+          if (value === 'Piece' || value === 'KG') {
+            form.setValue('units', value);
+            if (form.formState.isSubmitted) void form.trigger('quantity');
+          }
+        }}
+        className='gap-1.5'
+      >
+        {(['Piece', 'KG'] as const).map((option) => (
+          <ToggleGroupItem
+            key={option}
+            value={option}
+            accessibilityLabel={option}
+            className='flex-1 rounded-xl border'
+          >
+            <Text>{option}</Text>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <FormField
+        control={form.control}
+        name='quantity'
+        label={units === 'KG' ? 'KG in stock now' : 'Pieces in stock now'}
         placeholder='0'
-        keyboardType='decimal-pad'
-        {...field('quantity')}
+        keyboardType={units === 'KG' ? 'decimal-pad' : 'number-pad'}
+        sheet
       />
       {error && <ErrorCard error={error} retry={save} />}
     </Sheet>

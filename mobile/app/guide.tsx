@@ -1,9 +1,11 @@
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { IconButton } from '@/ui/controls';
-import { color, ui } from '@/ui/theme';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { Tile } from '@/ui/list';
+import { SafeAreaView } from '@/ui/tab-screen';
 
 const steps = [
   [
@@ -30,23 +32,25 @@ const steps = [
 
 export default function Guide() {
   return (
-    <SafeAreaView style={ui.screen}>
-      <ScrollView contentContainerStyle={ui.content}>
-        <IconButton icon={ArrowLeft} label='Back' onPress={router.back} />
-        <Text style={ui.title}>How to make a bill</Text>
+    <SafeAreaView className='bg-background flex-1'>
+      <ScrollView contentContainerClassName='gap-4 p-5'>
+        <Button
+          size='icon'
+          variant='outline'
+          accessibilityLabel='Back'
+          onPress={() => router.back()}
+        >
+          <Icon as={ArrowLeft} size={22} />
+        </Button>
+        <Text variant='title'>How to make a bill</Text>
         {steps.map(([title, body], index) => (
-          <View key={title} style={[ui.row, { alignItems: 'flex-start' }]}>
-            <View
-              style={[
-                ui.tile,
-                { backgroundColor: color.yellow, borderRadius: 21 },
-              ]}
-            >
-              <Text style={ui.heading}>{index + 1}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={ui.label}>{title}</Text>
-              <Text style={ui.body}>{body}</Text>
+          <View key={title} className='flex-row items-start gap-3'>
+            <Tile className='bg-yellow rounded-full'>
+              <Text variant='heading'>{index + 1}</Text>
+            </Tile>
+            <View className='flex-1 gap-1'>
+              <Text variant='label'>{title}</Text>
+              <Text>{body}</Text>
             </View>
           </View>
         ))}
