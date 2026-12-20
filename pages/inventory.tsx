@@ -1,12 +1,17 @@
 import InventoryTable from '@/components/inventory/inventory-table';
 import Layout from 'components/layout';
+import type { NextPageWithLayout } from '@/types/page-layout';
 import Seo from 'components/seo';
 
-export default function Page() {
+const Page: NextPageWithLayout = () => {
   return (
-    <Layout>
+    <>
       <Seo />
       <InventoryTable />
-    </Layout>
+    </>
   );
-}
+};
+
+Page.getLayout = (page) => <Layout>{page}</Layout>;
+
+export default Page;
