@@ -43,7 +43,6 @@ export const conflict = 'Changed on another device. Reload.';
 function describeError(error: FetchBaseQueryError): ApiError {
   const status =
     error.status === 'PARSING_ERROR' ? error.originalStatus : error.status;
-  if (status === 409) return { status, message: conflict };
   if (status === 503)
     return { status, message: 'The server is unavailable. Please try again.' };
   if (typeof status !== 'number')
@@ -58,6 +57,8 @@ function describeError(error: FetchBaseQueryError): ApiError {
     'message' in data &&
     typeof data.message === 'string'
       ? data.message
+      : status === 409
+      ? conflict
       : `The request failed (HTTP ${status}).`;
   return { status, message };
 }

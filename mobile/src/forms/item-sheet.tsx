@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, Text, View } from 'react-native';
 import { money, toPaise } from '@/format';
-import { api } from '@/data/api';
+import { api, conflict } from '@/data/api';
 import type { Item } from '@/data/types';
 import { Button, Field } from '@/ui/controls';
 import { ErrorCard } from '@/ui/feedback';
@@ -15,6 +15,18 @@ const initial = {
   units: 'Piece',
   quantity: '',
 };
+const editDrafts = new WeakMap<Item, typeof initial>();
+
+function fieldsFor(item: Item) {
+  return {
+    name: item.name,
+    sellingPrice: String(item.sellingPrice),
+    purchasePrice: String(item.purchasePrice),
+    units: item.units,
+    quantity: '',
+  };
+}
+
 function priceError(value: string) {
   if (
     !/^\d+(\.\d{1,2})?$/.test(value) ||
@@ -30,19 +42,39 @@ export function ItemSheet({
   onClose,
   onSaved,
   saveLabel = 'Save item',
+  item,
+  loadError,
 }: {
   open: boolean;
   onClose: () => void;
   onSaved: (item: Item) => void;
   saveLabel?: string;
+  item?: Item;
+  loadError?: React.ReactNode;
 }) {
   const saving = useRef(false);
   useEffect(() => {
     if (!open) saving.current = false;
   }, [open]);
-  const [fields, setFields] = useState(initial);
+  const [fields, setFields] = useState(() =>
+    item ? editDrafts.get(item) ?? fieldsFor(item) : initial
+  );
+  const [loaded, setLoaded] = useState(item);
+  const [reloaded, setReloaded] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [create, { isLoading, error, reset }] = api.useCreateItemMutation();
+  const [create, creating] = api.useCreateItemMutation();
+  const [update, updating] = api.useUpdateItemMutation();
+  const { isLoading, error, reset } = item ? updating : creating;
+  const stale = error?.message === conflict;
+  useEffect(() => {
+    if (item && stale && loaded?.updatedAt !== item.updatedAt) {
+      setFields(fieldsFor(item));
+      setLoaded(item);
+      setReloaded(true);
+      reset();
+      setSubmitted(false);
+    }
+  }, [item, stale, loaded, reset]);
   const errors = {
     name: fields.name.trim() ? '' : 'Enter an item name.',
     sellingPrice: priceError(fields.sellingPrice),
@@ -72,18 +104,26 @@ export function ItemSheet({
     setSubmitted(true);
     if (saving.current || Object.values(errors).some(Boolean)) return;
     saving.current = true;
-    const result = await create({
+    setReloaded(false);
+    const details = {
       name: fields.name.trim(),
       units: fields.units,
-      quantity: Number(fields.quantity),
       sellingPrice: Number(fields.sellingPrice),
       purchasePrice: Number(fields.purchasePrice),
-    });
+    };
+    const result = loaded
+      ? await update({
+          id: loaded._id,
+          updatedAt: loaded.updatedAt,
+          ...details,
+        })
+      : await create({ ...details, quantity: Number(fields.quantity) });
     if (!result.data) {
       saving.current = false;
       return;
     }
-    setFields(initial);
+    if (loaded) editDrafts.delete(loaded);
+    else setFields(initial);
     setSubmitted(false);
     onSaved(result.data);
     onClose();
@@ -92,14 +132,25 @@ export function ItemSheet({
   return (
     <Sheet
       open={open}
-      title='New item'
+      title={item ? 'Edit item' : 'New item'}
       busy={isLoading}
       footer={<Button label={saveLabel} onPress={save} busy={isLoading} />}
       onClose={() => {
+        if (loaded) editDrafts.set(loaded, fields);
         reset();
         onClose();
       }}
     >
+      {loadError}
+      {reloaded && (
+        <Text
+          style={[ui.body, { color: color.red }]}
+          accessibilityLiveRegion='polite'
+        >
+          {conflict}
+        </Text>
+      )}
+      {error && <ErrorCard error={error} retry={save} />}
       <Field label='Item name' {...field('name')} />
       <View style={[ui.row, { alignItems: 'flex-start' }]}>
         <View style={{ flex: 1 }}>
@@ -132,7 +183,10 @@ export function ItemSheet({
       <Text style={ui.label}>Sold by</Text>
       <View style={[ui.row, { gap: 6, flexWrap: 'wrap' }]}>
         {['Piece', 'KG'].map((units) => {
-          const selected = fields.units === units;
+          const selected =
+            units === 'KG'
+              ? fields.units.toLowerCase() === 'kg'
+              : /^(pcs?|pieces?)$/i.test(fields.units);
           return (
             <Pressable
               key={units}
@@ -164,15 +218,18 @@ export function ItemSheet({
           );
         })}
       </View>
-      <Field
-        label={
-          fields.units === 'Piece' ? 'Pieces in stock now' : 'KG in stock now'
-        }
-        placeholder='0'
-        keyboardType='decimal-pad'
-        {...field('quantity')}
-      />
-      {error && <ErrorCard error={error} retry={save} />}
+      {item ? (
+        <Text style={ui.hint}>Old bills keep their names and prices.</Text>
+      ) : (
+        <Field
+          label={
+            fields.units === 'Piece' ? 'Pieces in stock now' : 'KG in stock now'
+          }
+          placeholder='0'
+          keyboardType='decimal-pad'
+          {...field('quantity')}
+        />
+      )}
     </Sheet>
   );
 }

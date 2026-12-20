@@ -27,6 +27,23 @@ export default function RootLayout() {
               <Stack.Screen name='more' />
               <Stack.Screen name='guide' />
               <Stack.Screen name='stores' />
+              <Stack.Screen name='stock/[id]/index' />
+              <Stack.Screen
+                name='stock/[id]/adjust'
+                options={{
+                  presentation: 'transparentModal',
+                  animation: 'none',
+                  contentStyle: { backgroundColor: 'transparent' },
+                }}
+              />
+              <Stack.Screen
+                name='stock/[id]/edit'
+                options={{
+                  presentation: 'transparentModal',
+                  animation: 'none',
+                  contentStyle: { backgroundColor: 'transparent' },
+                }}
+              />
             </Stack.Protected>
             <Stack.Protected guard={!!session && !session.store}>
               <Stack.Screen name='pick-store' />

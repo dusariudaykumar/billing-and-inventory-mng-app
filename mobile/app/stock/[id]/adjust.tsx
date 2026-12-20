@@ -1,0 +1,203 @@
+import { useState } from 'react';
+import { Keyboard, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Minus from 'lucide-react-native/icons/minus';
+import Plus from 'lucide-react-native/icons/plus';
+import { api } from '@/data/api';
+import type { Item } from '@/data/types';
+import { stockUnit } from '@/stock/inventory';
+import { ItemRoute } from '@/stock/item-route';
+import { Button, IconButton } from '@/ui/controls';
+import { ErrorCard, useSnackbar } from '@/ui/feedback';
+import { Sheet } from '@/ui/sheet';
+import { color, motion, ui } from '@/ui/theme';
+
+const drafts = new WeakMap<Item, { action: string; amount: string }>();
+
+function Adjustment({
+  item,
+  loadError,
+}: {
+  item: Item;
+  loadError: React.ReactNode;
+}) {
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const [action, setAction] = useState(mode === 'remove' ? 'Remove' : 'Add');
+  const [amount, setAmount] = useState(() => {
+    const draft = drafts.get(item);
+    return draft?.action === action ? draft.amount : '';
+  });
+  const [adjust, { isLoading, error, reset }] = api.useAddStockMutation();
+  const notify = useSnackbar();
+  const unit = stockUnit(item.units);
+  const value = Number(amount);
+  const valid =
+    /^\d+(\.\d+)?$/.test(amount) &&
+    value > 0 &&
+    value <= Number.MAX_SAFE_INTEGER;
+  const change = action === 'Remove' ? -value : value;
+  const after = Number((item.quantity + change).toFixed(10));
+  const ink = after < 0 ? color.red : color.green;
+
+  function select(next: string) {
+    reset();
+    setAmount(next);
+  }
+  function step(by: number) {
+    void Haptics.selectionAsync();
+    select(String(Math.max(0, Number(((valid ? value : 0) + by).toFixed(10)))));
+  }
+  async function save() {
+    if (!valid || isLoading) return;
+    Keyboard.dismiss();
+    const result = await adjust({ id: item._id, addQuantity: change });
+    if (result.data) {
+      drafts.delete(item);
+      router.back();
+      notify({
+        message:
+          item.name + ' · ' + result.data.quantity + ' ' + unit + ' in stock.',
+      });
+    }
+  }
+
+  return (
+    <Sheet
+      open
+      title='Change stock'
+      busy={isLoading}
+      onClose={() => {
+        drafts.set(item, { action, amount });
+        router.back();
+      }}
+    >
+      {loadError}
+      <Text style={ui.body}>
+        {item.name} · {item.quantity} {unit} now
+      </Text>
+      <View pointerEvents={isLoading ? 'none' : 'auto'} style={{ gap: 20 }}>
+        <View
+          style={[
+            ui.row,
+            {
+              gap: 4,
+              padding: 4,
+              borderRadius: 16,
+              backgroundColor: color.tile,
+            },
+          ]}
+        >
+          {['Add', 'Remove'].map((label) => (
+            <Button
+              key={label}
+              label={label}
+              variant='secondary'
+              style={{
+                flex: 1,
+                minHeight: 46,
+                borderWidth: 0,
+                backgroundColor: action === label ? color.white : color.tile,
+              }}
+              onPress={() => {
+                reset();
+                setAction(label);
+                void Haptics.selectionAsync();
+              }}
+            />
+          ))}
+        </View>
+        <View style={[ui.row, { justifyContent: 'center' }]}>
+          <IconButton label='Less' icon={Minus} onPress={() => step(-1)} />
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <BottomSheetTextInput
+              accessibilityLabel='Quantity'
+              keyboardType='decimal-pad'
+              selectTextOnFocus
+              value={amount}
+              onChangeText={select}
+              placeholder='0'
+              placeholderTextColor={color.subtle}
+              style={[
+                ui.title,
+                {
+                  width: '100%',
+                  fontSize: 46,
+                  padding: 0,
+                  textAlign: 'center',
+                },
+              ]}
+            />
+            <Text style={ui.hint}>{unit}</Text>
+          </View>
+          <IconButton label='More' icon={Plus} onPress={() => step(1)} />
+        </View>
+        <View style={[ui.row, { gap: 8, justifyContent: 'center' }]}>
+          {[5, 10, 20, 50].map((by) => (
+            <Button
+              key={by}
+              label={'+' + by}
+              onPress={() => step(by)}
+              variant={value === by ? 'primary' : 'secondary'}
+              style={{
+                minHeight: 44,
+                flex: 1,
+                paddingHorizontal: 4,
+                borderRadius: 12,
+              }}
+            />
+          ))}
+        </View>
+        {amount && !valid ? (
+          <Text style={[ui.hint, { color: color.red }]}>
+            Enter a quantity above zero.
+          </Text>
+        ) : (
+          <View
+            style={[
+              ui.row,
+              {
+                padding: 14,
+                justifyContent: 'center',
+                backgroundColor: after < 0 ? color.rose : color.mint,
+                borderRadius: 16,
+              },
+            ]}
+          >
+            <Text style={ui.heading}>{item.quantity}</Text>
+            <ChevronRight size={20} color={ink} />
+            <Animated.Text
+              key={after}
+              entering={FadeInDown.duration(motion.step)}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[ui.heading, { color: ink, flexShrink: 1 }]}
+            >
+              {after} {unit}
+            </Animated.Text>
+            <Text style={[ui.hint, { color: ink }]}>after saving</Text>
+          </View>
+        )}
+      </View>
+      {error && <ErrorCard error={error} retry={save} />}
+      <Button
+        label='Save'
+        style={{ marginTop: 'auto' }}
+        disabled={!valid}
+        busy={isLoading}
+        onPress={save}
+      />
+    </Sheet>
+  );
+}
+
+export default function AdjustStock() {
+  return (
+    <ItemRoute>
+      {(item, loadError) => <Adjustment item={item} loadError={loadError} />}
+    </ItemRoute>
+  );
+}
