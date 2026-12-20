@@ -14,23 +14,29 @@ export function Version() {
   const { data, error, isLoading, refetch } = api.useVersionQuery(
     updateUrl || skipToken
   );
+  const available = error ? null : data;
   const download = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Error>();
   useEffect(() => () => download.current?.abort(), []);
 
   async function install() {
-    if (!data || download.current) return;
+    if (!available || download.current) return;
     const controller = new AbortController();
     download.current = controller;
     setBusy(true);
     setFailure(undefined);
     const timeout = setTimeout(() => controller.abort(), 180000);
     try {
-      await openInstaller(data, controller.signal);
-    } catch {
+      await openInstaller(available, controller.signal);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
       setFailure(
-        new Error('Could not download or open the update. Please try again.')
+        new Error(
+          controller.signal.aborted
+            ? 'The update download timed out.'
+            : 'Could not install the update. ' + message
+        )
       );
     } finally {
       clearTimeout(timeout);
@@ -45,9 +51,9 @@ export function Version() {
         subtitle={
           isLoading
             ? 'Checking for updates…'
-            : data
+            : available
             ? 'Update available'
-            : data === null
+            : !error && data === null
             ? 'Up to date.'
             : undefined
         }
@@ -58,11 +64,11 @@ export function Version() {
         }
       />
       {error && <ErrorCard error={error} retry={refetch} />}
-      {data && (
+      {available && (
         <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
           <Text style={ui.body}>
-            Download version {data.versionName}. Allow installation if Android
-            asks, then tap Install or Update.
+            Download version {available.versionName}. Allow installation if
+            Android asks, then tap Install or Update.
           </Text>
           {failure ? (
             <ErrorCard error={failure} retry={install} />
