@@ -4,7 +4,11 @@ import {
   isDatabaseUnavailable,
 } from '@/lib/api-error';
 import logger from '@/lib/logger';
-import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
+import {
+  stripQuotes,
+  textToMongoRegExpStatements,
+  tokenizeString,
+} from '@/lib/mongo-funs';
 import { runInTransaction } from '@/lib/transaction';
 import Customer from '@/models/customers/customer.model';
 import Inventory from '@/models/inventory/inventory.model';
@@ -72,16 +76,31 @@ export const getAllSales = async (
   }
 };
 
+// A phone is stored as typed, such as "98765 43210", so spaces and dashes between the searched digits are optional.
+const toPhoneConditions = (search: string | undefined) =>
+  tokenizeString(search)
+    .map(stripQuotes)
+    .filter((token) => /^[+\d\s-]*\d[+\d\s-]*$/.test(token))
+    .map((token) => ({
+      'contactDetails.phone': {
+        $regex: new RegExp(token.replace(/\D/g, '').split('').join('[\\s-]*')),
+      },
+    }));
+
 const buildSalesListFilter = async (
   storeId: mongoose.Types.ObjectId,
   search: string | undefined
 ): Promise<mongoose.FilterQuery<ISalesDoc>> => {
   const activeStoreSales = { isActive: true, storeId };
-  const customerNameConditions = textToMongoRegExpStatements('name', search);
-  if (customerNameConditions.length === 0) return activeStoreSales;
+  const customerConditions = [
+    ...textToMongoRegExpStatements('name', search),
+    ...textToMongoRegExpStatements('companyName', search),
+    ...toPhoneConditions(search),
+  ];
+  if (customerConditions.length === 0) return activeStoreSales;
 
   const matchingCustomerIds = await Customer.distinct('_id', {
-    $or: customerNameConditions,
+    $or: customerConditions,
   });
   return {
     ...activeStoreSales,
