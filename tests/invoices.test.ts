@@ -1,0 +1,264 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createStoreClient,
+  failNextCommand,
+  setUpTestApp,
+  StoreClient,
+} from './helpers/test-app';
+
+let setup: Awaited<ReturnType<typeof setUpTestApp>>;
+let store: StoreClient;
+let customer: any;
+let item: any;
+
+beforeAll(async () => {
+  setup = await setUpTestApp();
+});
+
+afterAll(async () => {
+  await setup.tearDown();
+});
+
+beforeEach(async () => {
+  store = createStoreClient(setup.app, setup.token);
+  customer = await store.addCustomer();
+  item = await store.addItem({ quantity: 10 });
+});
+
+const sellTwo = (overrides: Record<string, unknown> = {}) =>
+  store.invoiceBody(customer, [{ item, quantity: 2 }], overrides);
+
+describe('creating an invoice', () => {
+  it('changes nothing when a failure happens after the stock step, and a retry saves it once', async () => {
+    await failNextCommand('insert');
+    const failed = await store.call(
+      'POST',
+      '/api/sales',
+      sellTwo({ clientRequestId: 'phone-1' })
+    );
+    expect(failed.status).toBe(500);
+    expect(await store.getStock(item._id)).toBe(10);
+    const list = await store.call('GET', '/api/sales');
+    expect(list.body.data.totalResults).toBe(0);
+
+    const retry = await store.call(
+      'POST',
+      '/api/sales',
+      sellTwo({ clientRequestId: 'phone-1' })
+    );
+    expect(retry.status).toBe(201);
+    expect(await store.getStock(item._id)).toBe(8);
+  });
+
+  it('saves the same request key once, one after the other', async () => {
+    const first = await store.call(
+      'POST',
+      '/api/sales',
+      sellTwo({ clientRequestId: 'phone-2' })
+    );
+    const repeat = await store.call(
+      'POST',
+      '/api/sales',
+      sellTwo({ clientRequestId: 'phone-2' })
+    );
+
+    expect(first.status).toBe(201);
+    expect(repeat.status).toBe(200);
+    expect(repeat.body.data._id).toBe(first.body.data._id);
+    expect(await store.getStock(item._id)).toBe(8);
+    const list = await store.call('GET', '/api/sales');
+    expect(list.body.data.totalResults).toBe(1);
+  });
+
+  it('saves the same request key once when both arrive together', async () => {
+    const results = await Promise.all([
+      store.call('POST', '/api/sales', sellTwo({ clientRequestId: 'phone-3' })),
+      store.call('POST', '/api/sales', sellTwo({ clientRequestId: 'phone-3' })),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([200, 201]);
+    expect(results[0].body.data._id).toBe(results[1].body.data._id);
+    expect(await store.getStock(item._id)).toBe(8);
+  });
+
+  it('saves many web invoices that have no request key', async () => {
+    const first = await store.call('POST', '/api/sales', sellTwo());
+    const second = await store.call('POST', '/api/sales', sellTwo());
+
+    expect([first.status, second.status]).toEqual([201, 201]);
+    expect(first.body.data._id).not.toBe(second.body.data._id);
+    expect(await store.getStock(item._id)).toBe(6);
+  });
+});
+
+describe('editing an invoice', () => {
+  it('refuses a save made from a stale copy with 409', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoiceId = created.body.data._id;
+    const loaded = (await store.call('GET', `/api/sales?id=${invoiceId}`)).body
+      .data;
+
+    const phonePayment = await store.call(
+      'PATCH',
+      `/api/sales?id=${invoiceId}`,
+      { amount: 60, paymentMethod: 'Cash' }
+    );
+    expect(phonePayment.status).toBe(200);
+
+    const webSave = await store.call('PUT', `/api/sales?id=${invoiceId}`, {
+      notes: 'Pick up Tuesday',
+      customerPaid: loaded.customerPaid,
+      updatedAt: loaded.updatedAt,
+    });
+
+    expect(webSave.status).toBe(409);
+    expect(webSave.body.message).toBe('Changed on another device. Reload.');
+    const stored = await store.getInvoice(invoiceId);
+    expect(stored?.customerPaid).toBe(60);
+    expect(stored?.notes).toBe('');
+  });
+
+  it('moves no stock when the save has no items', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoice = created.body.data;
+
+    const saved = await store.call('PUT', `/api/sales?id=${invoice._id}`, {
+      notes: 'Paid at the site',
+      updatedAt: invoice.updatedAt,
+    });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.notes).toBe('Paid at the site');
+    expect(await store.getStock(item._id)).toBe(8);
+  });
+
+  it('moves stock by the difference when the items change', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoice = created.body.data;
+
+    const saved = await store.call('PUT', `/api/sales?id=${invoice._id}`, {
+      items: store.invoiceBody(customer, [{ item, quantity: 3 }]).items,
+      totalAmount: 150,
+      updatedAt: invoice.updatedAt,
+    });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.dueAmount).toBe(150);
+    expect(await store.getStock(item._id)).toBe(7);
+  });
+
+  it('refuses to edit, pay or delete a deleted bill with 404, and moves no stock', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoice = created.body.data;
+    const deleted = await store.call('DELETE', `/api/sales?id=${invoice._id}`);
+    expect(deleted.status).toBe(200);
+    const stockAfterDelete = await store.getStock(item._id);
+
+    const edit = await store.call('PUT', `/api/sales?id=${invoice._id}`, {
+      items: store.invoiceBody(customer, [{ item, quantity: 3 }]).items,
+      totalAmount: 150,
+      updatedAt: invoice.updatedAt,
+    });
+    const payment = await store.call('PATCH', `/api/sales?id=${invoice._id}`, {
+      amount: 10,
+      paymentMethod: 'Cash',
+    });
+    const secondDelete = await store.call(
+      'DELETE',
+      `/api/sales?id=${invoice._id}`
+    );
+
+    expect([edit.status, payment.status, secondDelete.status]).toEqual([
+      404, 404, 404,
+    ]);
+    expect(await store.getStock(item._id)).toBe(stockAfterDelete);
+    expect((await store.getInvoice(invoice._id))?.customerPaid).toBe(0);
+  });
+});
+
+describe('deleting an invoice', () => {
+  it('returns the stock once when deleted twice', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoiceId = created.body.data._id;
+    expect(await store.getStock(item._id)).toBe(8);
+
+    const first = await store.call('DELETE', `/api/sales?id=${invoiceId}`);
+    const second = await store.call('DELETE', `/api/sales?id=${invoiceId}`);
+
+    expect([first.status, second.status]).toEqual([200, 404]);
+    expect(await store.getStock(item._id)).toBe(10);
+  });
+
+  it('returns the stock once when two deletes arrive together', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoiceId = created.body.data._id;
+
+    const results = await Promise.all([
+      store.call('DELETE', `/api/sales?id=${invoiceId}`),
+      store.call('DELETE', `/api/sales?id=${invoiceId}`),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([200, 404]);
+    expect(await store.getStock(item._id)).toBe(10);
+  });
+
+  it('does not return stock for a custom service line', async () => {
+    const service = {
+      itemId: 'custom-1',
+      name: 'Drilling labour',
+      quantity: 1,
+      sellingPrice: 500,
+      amount: 500,
+      discount: 0,
+      units: 'Piece',
+      isCustomService: true,
+    };
+    const body = sellTwo();
+    const created = await store.call('POST', '/api/sales', {
+      ...body,
+      items: [...body.items, service],
+      totalAmount: body.totalAmount + 500,
+    });
+    expect(created.status).toBe(201);
+
+    const deleted = await store.call(
+      'DELETE',
+      `/api/sales?id=${created.body.data._id}`
+    );
+
+    expect(deleted.status).toBe(200);
+    expect(await store.getStock(item._id)).toBe(10);
+  });
+});
+
+describe('stock edits and saved invoices', () => {
+  it('leaves old invoices unchanged when the item is renamed, repriced or restocked', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoiceId = created.body.data._id;
+    const current = (await store.call('GET', '/api/inventory')).body.data
+      .items[0];
+
+    const rename = await store.call('PUT', `/api/inventory?id=${item._id}`, {
+      name: 'Renamed bit',
+      sellingPrice: 75,
+      purchasePrice: 30,
+      quantity: current.quantity,
+      units: 'Piece',
+      updatedAt: current.updatedAt,
+    });
+    const restock = await store.call('PATCH', `/api/inventory?id=${item._id}`, {
+      addQuantity: 5,
+    });
+    expect([rename.status, restock.status]).toEqual([200, 200]);
+
+    const invoice = (await store.call('GET', `/api/sales?id=${invoiceId}`)).body
+      .data;
+    expect(invoice.items[0]).toMatchObject({
+      name: item.name,
+      sellingPrice: 50,
+      quantity: 2,
+      amount: 100,
+    });
+    expect(invoice.totalAmount).toBe(100);
+  });
+});

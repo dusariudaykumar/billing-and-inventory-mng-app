@@ -15,9 +15,10 @@ export interface ISales {
   notes: string;
   storeId: mongoose.Types.ObjectId;
   isActive: boolean;
+  clientRequestId?: string;
 }
 
-interface Item {
+export interface Item {
   itemId: mongoose.Types.ObjectId;
   name: string;
   quantity: number;
@@ -40,6 +41,9 @@ export enum InvoiceStatus {
   UNPAID = 'Unpaid',
 }
 
-export interface ISalesDoc extends ISales, Document {}
+export interface ISalesDoc extends ISales, Document {
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 export type ISalesModel = Model<ISalesDoc>;

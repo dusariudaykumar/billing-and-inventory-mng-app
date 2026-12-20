@@ -1,7 +1,7 @@
-import logger from '@/lib/logger';
+import { ApiRequestError, sendErrorResponse } from '@/lib/api-error';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
-import Inventory from '@/models/inventory/inventory.model';
-import { ISales } from '@/models/sales/interface';
+import { PaymentMethods } from '@/models/sales/interface';
+import { isNonNegativeAmount, toPaise } from '@/models/sales/invoice-money';
 import mongoose from 'mongoose';
 import { NextApiRequest, NextApiResponse } from 'next';
 import * as salesService from './sales.service';
@@ -32,11 +32,7 @@ export const handleGetSales = async (
     });
     return res.status(200).json({ success: true, data: salesData });
   } catch (error) {
-    logger(error, 'Sales API Error:');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Sales API Error:');
   }
 };
 
@@ -76,13 +72,13 @@ export const handleGetInvoice = async (
 
     return res.status(200).json({ success: true, data: sales });
   } catch (error) {
-    logger(error, 'Sales API Error:');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Sales API Error:');
   }
 };
+
+const isClientRequestIdValid = (value: unknown) =>
+  value === undefined ||
+  (typeof value === 'string' && value.length > 0 && value.length <= 100);
 
 /**
  * Handles creating an invoice.
@@ -100,101 +96,72 @@ export const handleCreateInvoice = async (
       });
     }
 
-    const payload = req.body as ISales;
+    const payload = req.body as salesService.CreateInvoiceInput;
     if (!payload || !payload.items?.length || !payload.customerId) {
       return res
         .status(400)
         .json({ success: false, message: 'Required fields are missing.' });
     }
+    if (!isClientRequestIdValid(payload.clientRequestId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'clientRequestId must be text of 1 to 100 characters.',
+      });
+    }
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
-    const invoice = await salesService.createInvoice(storeObjectId, payload);
-    return res.status(201).json({
+    const { invoice, isRepeat } = await salesService.createInvoice(
+      storeObjectId,
+      payload
+    );
+    return res.status(isRepeat ? 200 : 201).json({
       success: true,
       data: invoice,
-      message: 'Invoice created successfully.',
+      message: isRepeat
+        ? 'Invoice already saved.'
+        : 'Invoice created successfully.',
     });
   } catch (error) {
-    logger(error, 'Error while creating invoice');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Error while creating invoice');
   }
 };
 
+const readInvoiceTarget = (req: NextApiRequest) => {
+  const storeId = req.query.storeId as string;
+  const { id } = req.query;
+  if (!storeId) {
+    throw new ApiRequestError(400, 'Store ID is required');
+  }
+  if (!id || typeof id !== 'string' || !mongoose.isValidObjectId(id)) {
+    throw new ApiRequestError(400, 'Invalid ID provided.');
+  }
+  return {
+    storeObjectId: convertStoreIdToObjectId(storeId),
+    invoiceId: new mongoose.Types.ObjectId(id),
+  };
+};
+
 /**
- * Handles updating an invoice.
+ * Handles updating an invoice. The caller sends the `updatedAt` of the copy it loaded.
  */
 export const handleUpdateInvoice = async (
   req: NextApiRequest,
   res: NextApiResponse
 ) => {
   try {
-    const storeId = req.query.storeId as string;
-    const { id } = req.query;
-    const payload = req.body as Partial<ISales>;
-
-    if (!storeId) {
+    const { storeObjectId, invoiceId } = readInvoiceTarget(req);
+    const loadedUpdatedAt = new Date(req.body?.updatedAt);
+    if (!req.body?.updatedAt || Number.isNaN(loadedUpdatedAt.getTime())) {
       return res.status(400).json({
         success: false,
-        message: 'Store ID is required',
+        message: 'updatedAt of the loaded invoice is required.',
       });
     }
 
-    if (!id || typeof id !== 'string') {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Invalid ID provided.' });
-    }
-
-    const storeObjectId = convertStoreIdToObjectId(storeId);
-    const objId = new mongoose.Types.ObjectId(id);
-
-    // Fetch the existing invoice
-    const existingInvoice = await salesService.getSalesById(
+    const updatedInvoice = await salesService.updateInvoice(
       storeObjectId,
-      objId
-    );
-    if (!existingInvoice) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Invoice not found.' });
-    }
-
-    // Reverse inventory changes from the old invoice
-    const revertInventoryUpdates = existingInvoice.items
-      .filter((item) => !item.isCustomService)
-      .map((item) => ({
-        updateOne: {
-          filter: { _id: item.itemId },
-          update: { $inc: { quantity: item.quantity } },
-        },
-      }));
-
-    if (revertInventoryUpdates.length > 0) {
-      await Inventory.bulkWrite(revertInventoryUpdates);
-    }
-
-    // Apply new inventory updates
-    const newInventoryUpdates = payload.items
-      ?.filter((item: any) => !item.isCustomService)
-      ?.map((item: any) => ({
-        updateOne: {
-          filter: { _id: new mongoose.Types.ObjectId(item.itemId) },
-          update: { $inc: { quantity: -item.quantity } }, // Deduct new quantity
-        },
-      }));
-
-    if (newInventoryUpdates && newInventoryUpdates.length > 0) {
-      await Inventory.bulkWrite(newInventoryUpdates);
-    }
-
-    // Update the invoice
-    const updatedInvoice = await salesService.updateInvoiceById(
-      storeObjectId,
-      objId,
-      payload
+      invoiceId,
+      { ...req.body, updatedAt: loadedUpdatedAt }
     );
     return res.status(200).json({
       success: true,
@@ -202,58 +169,62 @@ export const handleUpdateInvoice = async (
       message: 'Invoice updated successfully.',
     });
   } catch (error) {
-    logger(error, 'Error while updating invoice');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Error while updating invoice');
   }
 };
+
+export const handleAddPayment = async (
+  req: NextApiRequest,
+  res: NextApiResponse
+) => {
+  try {
+    const { storeObjectId, invoiceId } = readInvoiceTarget(req);
+    const { amount, paymentMethod } = req.body ?? {};
+    if (!isNonNegativeAmount(amount) || toPaise(amount) < 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'The amount must be a number above 0.',
+      });
+    }
+    if (!Object.values(PaymentMethods).includes(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: `The payment method must be one of: ${Object.values(
+          PaymentMethods
+        ).join(', ')}.`,
+      });
+    }
+
+    const invoice = await salesService.addPayment(
+      storeObjectId,
+      invoiceId,
+      amount,
+      paymentMethod
+    );
+    return res.status(200).json({
+      success: true,
+      data: invoice,
+      message: 'Payment added.',
+    });
+  } catch (error) {
+    return sendErrorResponse(res, error, 'Error while adding payment');
+  }
+};
+
 /**
- * Handles deleting an invoice by ID.
+ * Handles deleting an invoice by ID. Its stock goes back to the inventory.
  */
 export const handleDeleteInvoiceById = async (
   req: NextApiRequest,
   res: NextApiResponse
 ) => {
   try {
-    const storeId = req.query.storeId as string;
-    const { id } = req.query;
-
-    if (!storeId) {
-      return res.status(400).json({
-        success: false,
-        message: 'Store ID is required',
-      });
-    }
-
-    if (!id || typeof id !== 'string') {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Invalid ID provided.' });
-    }
-
-    const storeObjectId = convertStoreIdToObjectId(storeId);
-    const objId = new mongoose.Types.ObjectId(id);
-    const deletedInvoice = await salesService.deleteInvoiceById(
-      storeObjectId,
-      objId
-    );
-
-    if (!deletedInvoice) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Invoice not found.' });
-    }
-
+    const { storeObjectId, invoiceId } = readInvoiceTarget(req);
+    await salesService.deleteInvoice(storeObjectId, invoiceId);
     return res
       .status(200)
       .json({ success: true, message: 'Invoice deleted successfully.' });
   } catch (error) {
-    logger(error, 'Error while deleting invoice');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Error while deleting invoice');
   }
 };

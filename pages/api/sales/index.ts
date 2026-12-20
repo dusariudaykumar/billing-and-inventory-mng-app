@@ -12,10 +12,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       return salesControllers.handleCreateInvoice(req, res);
     case 'PUT':
       return salesControllers.handleUpdateInvoice(req, res);
+    case 'PATCH':
+      return salesControllers.handleAddPayment(req, res);
     case 'DELETE':
       return salesControllers.handleDeleteInvoiceById(req, res);
     default:
-      res.setHeader('Allow', ['GET', 'POST', 'PUT', 'DELETE']);
+      res.setHeader('Allow', ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
       return res.status(405).json({
         success: false,
         message: `Method ${req.method} is not allowed.`,

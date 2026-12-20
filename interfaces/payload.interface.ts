@@ -27,6 +27,10 @@ export interface CreateInvoicePayload {
   notes: string;
 }
 
+export type UpdateInvoicePayload = Partial<CreateInvoicePayload> & {
+  updatedAt: string;
+};
+
 export interface Item {
   itemId: string;
   name: string;
