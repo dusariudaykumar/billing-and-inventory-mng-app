@@ -11,6 +11,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { Box, IndianRupee, LayoutDashboard, Truck, Users } from 'lucide-react';
 import * as React from 'react';
@@ -19,6 +20,7 @@ import { StoreSelector } from '@/components/store-selector';
 import { useAppSelector } from '@/store/hooks';
 import { getUserData } from '@/store/slice/authSlice';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 
 const data = {
   user: {
@@ -66,6 +68,14 @@ const data = {
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user } = useAppSelector(getUserData);
+  const { asPath } = useRouter();
+  const { setOpenMobile } = useSidebar();
+
+  // The layout persists across pages, so the phone menu must close itself after each page change.
+  React.useEffect(() => {
+    setOpenMobile(false);
+  }, [asPath, setOpenMobile]);
+
   return (
     <Sidebar variant='inset' {...props}>
       <SidebarHeader>

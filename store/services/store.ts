@@ -27,6 +27,7 @@ interface GetStoreAPIResponse {
 export const storeApi = createApi({
   reducerPath: 'storeApi',
   baseQuery: customBaseQuery,
+  refetchOnMountOrArgChange: true,
   tagTypes: ['stores'],
   endpoints: (builder) => ({
     getAllStores: builder.query<GetAllStoresAPIResponse, void>({

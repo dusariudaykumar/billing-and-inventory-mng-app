@@ -16,6 +16,7 @@ import logger from '@/lib/logger';
 export const inventoryApi = createApi({
   reducerPath: 'inventory',
   baseQuery: customBaseQuery,
+  refetchOnMountOrArgChange: true,
   tagTypes: ['items'],
   endpoints: (builder) => ({
     getAllItemsFromInventory: builder.query<

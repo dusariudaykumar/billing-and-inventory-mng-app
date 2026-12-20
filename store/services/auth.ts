@@ -5,6 +5,7 @@ import { createApi } from '@reduxjs/toolkit/query/react';
 export const authApi = createApi({
   reducerPath: 'auth',
   baseQuery: customBaseQuery,
+  refetchOnMountOrArgChange: true,
   endpoints: (builder) => ({
     login: builder.mutation<
       UserAPIResponse,
