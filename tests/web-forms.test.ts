@@ -186,4 +186,37 @@ describe('the web edit screens', { timeout: 60_000 }, () => {
     });
   });
 
+  it('keeps the total of a bill with a service line when only the notes change', async () => {
+    invoiceQueryResult.data = {
+      data: {
+        ...loadedInvoice,
+        items: [
+          ...loadedInvoice.items,
+          {
+            itemId: '65f000000000000000000041',
+            name: 'Labour',
+            quantity: 2,
+            sellingPrice: 150,
+            amount: 150,
+            discount: 0,
+            units: 'Piece',
+            isCustomService: true,
+          },
+        ],
+        totalAmount: 250,
+        dueAmount: 250,
+      },
+    };
+    const EditInvoice = (await import('@/components/sales/edit-invoice'))
+      .default;
+    await act(async () => root.render(createElement(EditInvoice)));
+
+    await typeInto('#notes', 'Will pick up on Monday');
+    await submitTheForm();
+
+    expect(sent.invoiceUpdate.payload).toMatchObject({
+      notes: 'Will pick up on Monday',
+      totalAmount: 250,
+    });
+  });
 });
