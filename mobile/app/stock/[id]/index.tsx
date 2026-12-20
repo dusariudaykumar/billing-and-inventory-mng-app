@@ -9,7 +9,8 @@ import Trash from 'lucide-react-native/icons/trash-2';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
 import { money, toPaise } from '@/format';
-import { lowThreshold, stockUnit } from '@/stock/inventory';
+import { lowThreshold } from '@/stock/inventory';
+import { stockQuantity, stockUnit } from '@/stock/quantity';
 import { ItemRoute } from '@/stock/item-route';
 import { LowBadge } from '@/stock/low-badge';
 import { Button, IconButton } from '@/ui/controls';
@@ -41,8 +42,9 @@ function Details({
   item: Item;
   loadError: React.ReactNode;
 }) {
-  const { _id, name, units, quantity, sellingPrice, purchasePrice } = item;
+  const { _id, name, units, sellingPrice, purchasePrice } = item;
   const unit = stockUnit(units);
+  const quantity = stockQuantity(item.quantity);
   const low = quantity < lowThreshold;
   const price = toPaise(sellingPrice);
   const profit = price - toPaise(purchasePrice);

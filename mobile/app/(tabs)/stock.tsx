@@ -9,7 +9,8 @@ import X from 'lucide-react-native/icons/x';
 import type { Item } from '@/data/types';
 import { ItemSheet } from '@/forms/item-sheet';
 import { money } from '@/format';
-import { lowThreshold, stockUnit, useStock } from '@/stock/inventory';
+import { lowThreshold, useStock } from '@/stock/inventory';
+import { stockQuantity, stockUnit } from '@/stock/quantity';
 import { LowBadge } from '@/stock/low-badge';
 import {
   EmptyState,
@@ -31,11 +32,11 @@ function StockRow({ item }: { item: Item }) {
         money(item.sellingPrice) + (unit === 'pcs' ? ' each' : ' / ' + unit)
       }
       trailing={
-        item.quantity < lowThreshold ? (
+        stockQuantity(item.quantity) < lowThreshold ? (
           <LowBadge quantity={item.quantity} units={unit} />
         ) : (
           <Text style={ui.amount}>
-            {item.quantity} <Text style={ui.hint}>{unit}</Text>
+            {stockQuantity(item.quantity)} <Text style={ui.hint}>{unit}</Text>
           </Text>
         )
       }
@@ -59,7 +60,7 @@ export default function Stock() {
     }
   }, [filter]);
   const low = useMemo(
-    () => items.filter((item) => item.quantity < lowThreshold),
+    () => items.filter((item) => stockQuantity(item.quantity) < lowThreshold),
     [items]
   );
   const term = search.trim().toLowerCase();

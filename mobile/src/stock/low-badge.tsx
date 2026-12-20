@@ -1,6 +1,6 @@
 import { Text } from 'react-native';
 import { color, ui } from '@/ui/theme';
-import { stockUnit } from './inventory';
+import { stockQuantity, stockUnit } from './quantity';
 
 export function LowBadge({
   quantity,
@@ -27,7 +27,7 @@ export function LowBadge({
       ]}
     >
       {unit
-        ? quantity + (unit === 'pcs' ? '' : ' ' + unit) + ' left'
+        ? stockQuantity(quantity) + (unit === 'pcs' ? '' : ' ' + unit) + ' left'
         : 'Running low'}
     </Text>
   );

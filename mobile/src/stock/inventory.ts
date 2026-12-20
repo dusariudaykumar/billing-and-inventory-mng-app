@@ -51,8 +51,3 @@ export function useStock() {
     refresh,
   };
 }
-
-export function stockUnit(units: string) {
-  if (/^(pcs?|pieces?)$/i.test(units)) return 'pcs';
-  return units.toLowerCase() === 'kg' ? 'KG' : units;
-}

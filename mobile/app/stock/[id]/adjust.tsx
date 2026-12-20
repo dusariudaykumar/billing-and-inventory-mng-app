@@ -10,7 +10,7 @@ import Minus from 'lucide-react-native/icons/minus';
 import Plus from 'lucide-react-native/icons/plus';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
-import { stockUnit } from '@/stock/inventory';
+import { quantityError, stockQuantity, stockUnit } from '@/stock/quantity';
 import { ItemRoute } from '@/stock/item-route';
 import { Button, IconButton } from '@/ui/controls';
 import { ErrorCard, useSnackbar } from '@/ui/feedback';
@@ -44,12 +44,12 @@ function Adjustment({
   const notify = useSnackbar();
   const unit = stockUnit(item.units);
   const value = Number(amount);
-  const valid =
-    /^\d+(\.\d+)?$/.test(amount) &&
-    value > 0 &&
-    value <= Number.MAX_SAFE_INTEGER;
+  const quantity = stockQuantity(item.quantity);
+  const invalid =
+    quantityError(amount, unit) ??
+    (value <= 0 ? 'Enter a quantity above zero.' : undefined);
   const change = action === 'Remove' ? -value : value;
-  const after = Number((item.quantity + change).toFixed(10));
+  const after = stockQuantity(quantity + change);
   const ink = after < 0 ? color.red : color.green;
 
   function select(next: string) {
@@ -58,10 +58,10 @@ function Adjustment({
   }
   function step(by: number) {
     void Haptics.selectionAsync();
-    select(String(Math.max(0, Number(((valid ? value : 0) + by).toFixed(10)))));
+    select(String(Math.max(0, stockQuantity((invalid ? 0 : value) + by))));
   }
   async function save() {
-    if (!valid || saving.current) return;
+    if (invalid || saving.current) return;
     saving.current = true;
     Keyboard.dismiss();
     const result = await adjust({
@@ -77,7 +77,12 @@ function Adjustment({
     router.back();
     notify({
       message:
-        item.name + ' · ' + result.data.quantity + ' ' + unit + ' in stock.',
+        item.name +
+        ' · ' +
+        stockQuantity(result.data.quantity) +
+        ' ' +
+        unit +
+        ' in stock.',
     });
   }
 
@@ -90,7 +95,7 @@ function Adjustment({
         !error && (
           <Button
             label='Save'
-            disabled={!valid}
+            disabled={!!invalid}
             busy={isLoading}
             onPress={save}
           />
@@ -105,7 +110,7 @@ function Adjustment({
     >
       {loadError}
       <Text style={ui.body}>
-        {item.name} · {item.quantity} {unit} now
+        {item.name} · {quantity} {unit} now
       </Text>
       <View pointerEvents={isLoading ? 'none' : 'auto'} style={{ gap: 20 }}>
         <View
@@ -143,7 +148,7 @@ function Adjustment({
           <View style={{ flex: 1, alignItems: 'center' }}>
             <BottomSheetTextInput
               accessibilityLabel='Quantity'
-              keyboardType='decimal-pad'
+              keyboardType={unit === 'pcs' ? 'number-pad' : 'decimal-pad'}
               selectTextOnFocus
               value={amount}
               onChangeText={select}
@@ -181,10 +186,8 @@ function Adjustment({
         </View>
         {error ? (
           <ErrorCard error={error} retry={save} />
-        ) : isLoading ? null : amount && !valid ? (
-          <Text style={[ui.hint, { color: color.red }]}>
-            Enter a quantity above zero.
-          </Text>
+        ) : isLoading ? null : amount && invalid ? (
+          <Text style={[ui.hint, { color: color.red }]}>{invalid}</Text>
         ) : (
           <View
             style={[
@@ -197,7 +200,7 @@ function Adjustment({
               },
             ]}
           >
-            <Text style={ui.heading}>{item.quantity}</Text>
+            <Text style={ui.heading}>{quantity}</Text>
             <ChevronRight size={20} color={ink} />
             <Animated.Text
               key={after}

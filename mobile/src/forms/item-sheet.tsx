@@ -3,7 +3,7 @@ import { Keyboard, Pressable, Text, View } from 'react-native';
 import { money, toPaise } from '@/format';
 import { api, conflict } from '@/data/api';
 import type { Item } from '@/data/types';
-import { stockUnit } from '@/stock/inventory';
+import { quantityError, stockUnit } from '@/stock/quantity';
 import { Button, Field } from '@/ui/controls';
 import { ErrorCard } from '@/ui/feedback';
 import { Sheet } from '@/ui/sheet';
@@ -76,19 +76,16 @@ export function ItemSheet({
       setSubmitted(false);
     }
   }, [item, stale, loaded, reset]);
+  const unit = stockUnit(fields.units);
   const errors = {
     name: fields.name.trim() ? '' : 'Enter an item name.',
     sellingPrice: priceError(fields.sellingPrice),
     purchasePrice: priceError(fields.purchasePrice),
-    quantity:
-      !fields.quantity ||
-      (/^\d+(\.\d+)?$/.test(fields.quantity) &&
-        Number(fields.quantity) <= Number.MAX_SAFE_INTEGER)
-        ? ''
-        : 'Enter zero or a positive quantity.',
+    quantity: fields.quantity
+      ? quantityError(fields.quantity, unit)
+      : undefined,
   };
 
-  const unit = stockUnit(fields.units);
   const price = toPaise(Number(fields.sellingPrice));
   const profit = price - toPaise(Number(fields.purchasePrice));
   function field(key: keyof typeof errors) {
@@ -225,7 +222,7 @@ export function ItemSheet({
             fields.units === 'Piece' ? 'Pieces in stock now' : 'KG in stock now'
           }
           placeholder='0'
-          keyboardType='decimal-pad'
+          keyboardType={unit === 'pcs' ? 'number-pad' : 'decimal-pad'}
           {...field('quantity')}
         />
       )}
