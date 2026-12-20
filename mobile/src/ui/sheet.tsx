@@ -3,6 +3,7 @@ import { Modal, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import BottomSheet, {
   BottomSheetBackdrop,
+  BottomSheetFooter,
   BottomSheetScrollView,
 } from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -61,6 +62,25 @@ export function Sheet({
             height: 5,
             backgroundColor: color.border,
           }}
+          footerComponent={
+            footer
+              ? (props) => (
+                  <BottomSheetFooter
+                    {...props}
+                    style={{
+                      paddingHorizontal: 20,
+                      paddingTop: 12,
+                      paddingBottom: insets.bottom + 12,
+                      borderTopWidth: 1,
+                      borderTopColor: color.line,
+                      backgroundColor: color.white,
+                    }}
+                  >
+                    {footer}
+                  </BottomSheetFooter>
+                )
+              : undefined
+          }
           backdropComponent={(props) => (
             <BottomSheetBackdrop
               {...props}
@@ -70,41 +90,25 @@ export function Sheet({
             />
           )}
         >
-          <View style={{ flex: 1 }}>
-            <BottomSheetScrollView
-              style={{ flex: 1 }}
-              keyboardShouldPersistTaps='handled'
-              contentContainerStyle={[
-                ui.content,
-                {
-                  flexGrow: 1,
-                  paddingTop: 0,
-                  gap: 12,
-                  paddingBottom: footer ? 16 : insets.bottom + 20,
-                },
-              ]}
-            >
-              <View style={ui.spread}>
-                <Text style={ui.heading}>{title}</Text>
-                {!busy && <IconButton label='Close' icon={X} onPress={close} />}
-              </View>
-              {children}
-            </BottomSheetScrollView>
-            {footer && (
-              <View
-                style={{
-                  paddingHorizontal: 20,
-                  paddingTop: 12,
-                  paddingBottom: insets.bottom + 12,
-                  borderTopWidth: 1,
-                  borderTopColor: color.line,
-                  backgroundColor: color.white,
-                }}
-              >
-                {footer}
-              </View>
-            )}
-          </View>
+          <BottomSheetScrollView
+            enableFooterMarginAdjustment={!!footer}
+            keyboardShouldPersistTaps='handled'
+            contentContainerStyle={[
+              ui.content,
+              {
+                flexGrow: 1,
+                paddingTop: 0,
+                gap: 12,
+                paddingBottom: footer ? 16 : insets.bottom + 20,
+              },
+            ]}
+          >
+            <View style={ui.spread}>
+              <Text style={ui.heading}>{title}</Text>
+              {!busy && <IconButton label='Close' icon={X} onPress={close} />}
+            </View>
+            {children}
+          </BottomSheetScrollView>
         </BottomSheet>
       </GestureHandlerRootView>
     </Modal>
