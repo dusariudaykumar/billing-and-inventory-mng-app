@@ -1,45 +1,40 @@
-// Stock sold in KG is kept to the gram: 3 decimal places.
-const UNITS_PER_STOCK_UNIT = 1000;
+// Stored stock is kept to the milligram (6 places): finer than any typed quantity, and it drops float noise.
+const MILLIGRAMS_PER_UNIT = 1_000_000;
+// New input is limited to the gram (3 places).
+const GRAMS_PER_UNIT = 1000;
 
 export const STOCK_DECIMALS_MESSAGE =
   'can have at most 3 decimal places (1 gram in KG).';
 
 export const hasAtMostThreeDecimals = (quantity: number) =>
-  Math.abs(
-    quantity * UNITS_PER_STOCK_UNIT -
-      Math.round(quantity * UNITS_PER_STOCK_UNIT)
-  ) < 1e-6;
-
-export const roundStockQuantity = (quantity: number) =>
-  Math.round(quantity * UNITS_PER_STOCK_UNIT) / UNITS_PER_STOCK_UNIT;
+  Math.abs(quantity * GRAMS_PER_UNIT - Math.round(quantity * GRAMS_PER_UNIT)) <
+  1e-6;
 
 export const isBelowOneGram = (quantity: number) =>
-  Math.round(Math.abs(quantity) * UNITS_PER_STOCK_UNIT) === 0;
+  Math.round(Math.abs(quantity) * GRAMS_PER_UNIT) === 0;
 
-// Summing old float quantities leaves noise such as 5e-17 where the true change is 0.
-export const isNegligibleStockChange = (quantity: number) =>
-  Math.abs(quantity) < 1e-7;
+export const roundToGrams = (quantity: number) =>
+  Math.round(quantity * GRAMS_PER_UNIT) / GRAMS_PER_UNIT;
 
-/** Whole grams of a stored quantity, so stock saved before rounding (0.19999999999999996) counts as 200 g. */
-export const gramsOf = (field: string) => ({
-  $round: { $multiply: [field, UNITS_PER_STOCK_UNIT] },
+export const toMilligrams = (quantity: number) =>
+  Math.round(quantity * MILLIGRAMS_PER_UNIT);
+
+export const roundToMilligrams = (quantity: number) =>
+  toMilligrams(quantity) / MILLIGRAMS_PER_UNIT;
+
+/** Whole milligrams of a stored quantity, in an update or $expr. */
+export const milligramsOf = (field: string) => ({
+  $round: { $multiply: [field, MILLIGRAMS_PER_UNIT] },
 });
 
-export const toGrams = (quantity: number) =>
-  Math.round(quantity * UNITS_PER_STOCK_UNIT);
-
-/** An update-pipeline value for the stock after adding `change`; rounding in the database keeps 1 - 0.8 - 0.2 at exactly 0. */
+/** An update-pipeline value for the stock after adding `change`, worked out in whole milligrams. */
 export const quantityAfterAdding = (change: number) => ({
-  // Adding 0 turns a rounded -0 into 0.
+  // Adding 0 turns a -0 result into 0.
   $add: [
     {
       $divide: [
-        {
-          $round: {
-            $multiply: [{ $add: ['$quantity', change] }, UNITS_PER_STOCK_UNIT],
-          },
-        },
-        UNITS_PER_STOCK_UNIT,
+        { $add: [milligramsOf('$quantity'), toMilligrams(change)] },
+        MILLIGRAMS_PER_UNIT,
       ],
     },
     0,

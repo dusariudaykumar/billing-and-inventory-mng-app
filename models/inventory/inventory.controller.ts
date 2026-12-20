@@ -7,7 +7,7 @@ import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
 import {
   hasAtMostThreeDecimals,
   isBelowOneGram,
-  roundStockQuantity,
+  roundToGrams,
   STOCK_DECIMALS_MESSAGE,
 } from '@/lib/stock-quantity';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
@@ -205,7 +205,7 @@ export const addStockHandler = async (
     const item = await addStock(
       storeObjectId,
       itemId,
-      roundStockQuantity(addQuantity),
+      roundToGrams(addQuantity),
       clientRequestId
     );
     return res.status(200).json({
