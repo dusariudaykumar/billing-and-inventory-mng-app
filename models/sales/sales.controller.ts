@@ -226,9 +226,6 @@ export const handleAddPayment = async (
   }
 };
 
-/**
- * Handles deleting an invoice by ID. Its stock goes back to the inventory.
- */
 export const handleDeleteInvoiceById = async (
   req: NextApiRequest,
   res: NextApiResponse
