@@ -23,7 +23,7 @@ export default function Customers() {
       <CustomerSheet
         open={open}
         onClose={() => setOpen(false)}
-        onSaved={(customer) => toast(customer.companyName + ' saved.')}
+        onSaved={() => toast('Customer saved.')}
       />
     </>
   );

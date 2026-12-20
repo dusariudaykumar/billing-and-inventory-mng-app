@@ -25,7 +25,7 @@ export default function Stock() {
       <ItemSheet
         open={open}
         onClose={() => setOpen(false)}
-        onSaved={(item) => toast(item.name + ' saved.')}
+        onSaved={() => toast('Item saved.')}
       />
     </>
   );
