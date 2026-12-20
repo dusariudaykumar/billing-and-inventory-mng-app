@@ -178,6 +178,25 @@ describe('listing customers with their dues', () => {
     expect(response.status).toBe(400);
     expect(response.body.message).toBe('filter must be "due" or "all".');
   });
+
+  it.each([
+    ['limit=0', 'limit must be a whole number from 1 to 100.'],
+    ['limit=abc', 'limit must be a whole number from 1 to 100.'],
+    ['limit=-5', 'limit must be a whole number from 1 to 100.'],
+    ['limit=101', 'limit must be a whole number from 1 to 100.'],
+    ['limit=2.5', 'limit must be a whole number from 1 to 100.'],
+    ['page=0', 'page must be a whole number of 1 or more.'],
+    ['page=-1', 'page must be a whole number of 1 or more.'],
+    ['page=abc', 'page must be a whole number of 1 or more.'],
+  ])('refuses %s with a sentence', async (paging, message) => {
+    const response = await store.call(
+      'GET',
+      `/api/customers?withDues=true&filter=all&${paging}`
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(message);
+  });
 });
 
 describe('searching customers by phone', () => {

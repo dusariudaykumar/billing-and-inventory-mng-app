@@ -62,12 +62,26 @@ export const getCustomersHandler = async (
           message: 'filter must be "due" or "all".',
         });
       }
+      const pageSize = Number(limit);
+      if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'limit must be a whole number from 1 to 100.',
+        });
+      }
+      const pageNumber = Number(page);
+      if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+        return res.status(400).json({
+          success: false,
+          message: 'page must be a whole number of 1 or more.',
+        });
+      }
       const customers = await getCustomersWithDues(
         storeObjectId,
         baseQuery,
         filter,
-        Number(limit),
-        Number(page)
+        pageSize,
+        pageNumber
       );
       return res.status(200).json({ success: true, data: customers });
     }
