@@ -110,37 +110,72 @@ export interface UpdateInvoiceInput extends Partial<ISales> {
   updatedAt: Date;
 }
 
-const toItemObjectId = (itemId: Item['itemId'] | string) => {
+// A service line has no stock item, so the web gives it a made-up id such as "custom-1".
+const toItemObjectId = (
+  itemId: Item['itemId'] | string | undefined,
+  isCustomService: boolean
+) => {
   if (typeof itemId !== 'string') return itemId;
-  return itemId.startsWith('custom-')
-    ? new mongoose.Types.ObjectId()
-    : new mongoose.Types.ObjectId(itemId);
+  if (mongoose.isObjectIdOrHexString(itemId)) {
+    return new mongoose.Types.ObjectId(itemId);
+  }
+  return isCustomService ? new mongoose.Types.ObjectId() : undefined;
 };
 
 const formatItems = (items: Item[]): Item[] =>
-  items.map(({ itemId, isCustomService, ...rest }) => ({
+  items.map(({ itemId, isCustomService = false, ...rest }) => ({
     ...rest,
-    itemId: toItemObjectId(itemId),
-    isCustomService: isCustomService || false,
+    itemId: toItemObjectId(itemId, isCustomService) as Item['itemId'],
+    isCustomService,
   }));
 
+const isPositiveNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+/** Moves the stock of every non-service line, or refuses the whole bill when a line cannot move its stock. */
 const moveStock = async (
   storeId: mongoose.Types.ObjectId,
   items: Item[],
   direction: 1 | -1,
   session: ClientSession
 ) => {
-  const updates = items
-    .filter((item) => !item.isCustomService)
-    .map((item) => ({
-      updateOne: {
-        filter: { _id: item.itemId, storeId },
-        update: { $inc: { quantity: direction * item.quantity } },
-      },
-    }));
-  if (updates.length > 0) {
-    await Inventory.bulkWrite(updates, { session });
+  const stockLines = items.filter((item) => !item.isCustomService);
+  const invalidLine = stockLines.find(
+    (line) => !line.itemId || !isPositiveNumber(line.quantity)
+  );
+  if (invalidLine) {
+    throw new ApiRequestError(
+      400,
+      `${
+        invalidLine.name || 'A line'
+      } needs an item from stock and a quantity above 0.`
+    );
   }
+  if (stockLines.length === 0) return;
+
+  const result = await Inventory.bulkWrite(
+    stockLines.map((line) => ({
+      updateOne: {
+        filter: { _id: line.itemId, storeId, isActive: true },
+        update: { $inc: { quantity: direction * line.quantity } },
+      },
+    })),
+    { session }
+  );
+  if (result.matchedCount === stockLines.length) return;
+
+  const activeItemIds = await Inventory.distinct('_id', {
+    _id: { $in: stockLines.map((line) => line.itemId) },
+    storeId,
+    isActive: true,
+  }).session(session);
+  const removedLine = stockLines.find(
+    (line) => !activeItemIds.some((id) => id.equals(line.itemId))
+  );
+  throw new ApiRequestError(
+    409,
+    `${removedLine?.name || 'An item'} was removed from stock. Reload.`
+  );
 };
 
 const isDuplicateKeyError = (error: unknown) =>

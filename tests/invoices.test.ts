@@ -251,6 +251,127 @@ describe('deleting an invoice', () => {
   });
 });
 
+describe('lines that cannot move stock', () => {
+  const billCount = async () =>
+    (await store.call('GET', '/api/sales')).body.data.totalResults;
+
+  const sellLines = (lines: Record<string, unknown>[]) => {
+    const body = sellTwo();
+    return { ...body, items: [...body.items, ...lines], totalAmount: 200 };
+  };
+
+  it('refuses a stock line without an item or with a quantity of 0 or less, and saves nothing', async () => {
+    const [line] = sellTwo().items;
+    const { itemId: _itemId, ...lineWithoutItem } = line;
+
+    const results = await Promise.all(
+      [
+        lineWithoutItem,
+        { ...line, quantity: 0 },
+        { ...line, quantity: -1 },
+      ].map((badLine) => store.call('POST', '/api/sales', sellLines([badLine])))
+    );
+
+    expect(results.map((result) => result.status)).toEqual([400, 400, 400]);
+    expect(results[0].body.message).toBe(
+      `${item.name} needs an item from stock and a quantity above 0.`
+    );
+    expect(await store.getStock(item._id)).toBe(10);
+    expect(await billCount()).toBe(0);
+  });
+
+  it('refuses an item of another store, and saves nothing', async () => {
+    const otherStore = createStoreClient(setup.app, setup.token);
+    const otherItem = await otherStore.addItem({ quantity: 10 });
+    const otherLines = store.invoiceBody(customer, [
+      { item: otherItem, quantity: 2 },
+    ]).items;
+
+    const response = await store.call(
+      'POST',
+      '/api/sales',
+      sellLines(otherLines)
+    );
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe(
+      `${otherItem.name} was removed from stock. Reload.`
+    );
+    expect(await store.getStock(item._id)).toBe(10);
+    expect(await otherStore.getStock(otherItem._id)).toBe(10);
+    expect(await billCount()).toBe(0);
+  });
+
+  it('refuses an item that was removed, and saves nothing', async () => {
+    const removed = await store.addItem({ quantity: 10 });
+    const removal = await store.call(
+      'DELETE',
+      `/api/inventory?id=${removed._id}`
+    );
+    expect(removal.status).toBe(200);
+
+    const response = await store.call(
+      'POST',
+      '/api/sales',
+      store.invoiceBody(customer, [{ item: removed, quantity: 2 }])
+    );
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe(
+      `${removed.name} was removed from stock. Reload.`
+    );
+    expect(await store.getStock(removed._id)).toBe(10);
+    expect(await billCount()).toBe(0);
+  });
+
+  it('still sells more than is in stock', async () => {
+    const response = await store.call(
+      'POST',
+      '/api/sales',
+      store.invoiceBody(customer, [{ item, quantity: 12 }])
+    );
+
+    expect(response.status).toBe(201);
+    expect(await store.getStock(item._id)).toBe(-2);
+  });
+
+  it('refuses an edit to an item of another store, and changes nothing', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoice = created.body.data;
+    const otherStore = createStoreClient(setup.app, setup.token);
+    const otherItem = await otherStore.addItem({ quantity: 10 });
+
+    const saved = await store.call('PUT', `/api/sales?id=${invoice._id}`, {
+      items: store.invoiceBody(customer, [{ item: otherItem, quantity: 2 }])
+        .items,
+      totalAmount: 100,
+      updatedAt: invoice.updatedAt,
+    });
+
+    expect(saved.status).toBe(409);
+    expect(await store.getStock(item._id)).toBe(8);
+    expect(await otherStore.getStock(otherItem._id)).toBe(10);
+    expect(
+      (await store.getInvoice(invoice._id))?.items[0].itemId.toString()
+    ).toBe(item._id);
+  });
+
+  it('refuses to delete a bill whose item was removed, and keeps the bill', async () => {
+    const created = await store.call('POST', '/api/sales', sellTwo());
+    const invoiceId = created.body.data._id;
+    await store.call('DELETE', `/api/inventory?id=${item._id}`);
+
+    const deleted = await store.call('DELETE', `/api/sales?id=${invoiceId}`);
+
+    expect(deleted.status).toBe(409);
+    expect(deleted.body.message).toBe(
+      `${item.name} was removed from stock. Reload.`
+    );
+    expect((await store.getInvoice(invoiceId))?.isActive).toBe(true);
+    expect(await store.getStock(item._id)).toBe(8);
+  });
+});
+
 describe('stock edits and saved invoices', () => {
   it('leaves old invoices unchanged when the item is renamed, repriced or restocked', async () => {
     const created = await store.call('POST', '/api/sales', sellTwo());
