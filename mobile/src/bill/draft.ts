@@ -138,11 +138,16 @@ export function usualPriceChange(line: Line) {
   return from === line.price ? null : { from, to: line.price };
 }
 
+// KG quantities have up to 3 decimals; rounding drops float noise such as 0.19999.
+export function exactQuantity(quantity: number) {
+  return Math.round(quantity * 1000) / 1000;
+}
+
 export function stockAfter(line: StockLine, mode: BillMode) {
   if (!line.stock) return null;
   const returned =
     mode.kind === 'edit' ? mode.savedQuantities[line.itemId] ?? 0 : 0;
-  return line.stock.quantity + returned - line.quantity;
+  return exactQuantity(line.stock.quantity + returned - line.quantity);
 }
 
 export function toInvoiceLines(lines: Line[]): InvoiceLine[] {
@@ -262,8 +267,9 @@ export function draftFromInvoice(invoice: Invoice): {
   const savedQuantities: Record<string, number> = {};
   for (const line of lines) {
     if (line.kind === 'stock') {
-      savedQuantities[line.itemId] =
-        (savedQuantities[line.itemId] ?? 0) + line.quantity;
+      savedQuantities[line.itemId] = exactQuantity(
+        (savedQuantities[line.itemId] ?? 0) + line.quantity
+      );
     }
   }
   const customer = invoice.customerId;

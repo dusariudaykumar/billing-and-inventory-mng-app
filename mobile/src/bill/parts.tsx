@@ -11,7 +11,7 @@ import Minus from 'lucide-react-native/icons/minus';
 import Plus from 'lucide-react-native/icons/plus';
 import type { InvoiceStatus } from '@/data/types';
 import { money } from '@/format';
-import type { Line } from './draft';
+import { exactQuantity, type Line } from './draft';
 import { color, font, motion, ui } from '@/ui/theme';
 
 export const steps = ['1. Items', '2. Customer', '3. Invoice'];
@@ -275,11 +275,12 @@ export function useDebounced(value: string, delay = 250) {
 
 // Old web service lines can have a quantity of 0; their saved amount is the price.
 export function countText(count: number) {
-  return count < 0 ? '\u2212' + -count : String(count);
+  const exact = exactQuantity(count);
+  return exact < 0 ? '\u2212' + -exact : String(exact);
 }
 
 export function rateText(line: Line) {
   return line.quantity
-    ? `${money(line.price / 100)} × ${line.quantity}`
+    ? `${money(line.price / 100)} × ${countText(line.quantity)}`
     : money(line.price / 100);
 }

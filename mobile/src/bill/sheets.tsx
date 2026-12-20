@@ -83,7 +83,7 @@ export function LineSheet({
     if (!line) return;
     setName(line.name);
     setPrice(line.price || line.kind === 'stock' ? rupeesText(line.price) : '');
-    setQuantity(String(line.quantity));
+    setQuantity(countText(line.quantity));
     setMakeUsual(line.kind === 'stock' && line.makeUsual);
     setSubmitted(false);
   }, [line]);

@@ -1,4 +1,5 @@
 import type { Invoice } from '@/data/types';
+import { exactQuantity } from './draft';
 import { logo, rockdrills } from './invoice-images';
 
 // Mirrors components/sales/view-invoice/invoice-template.tsx, including its quirks, so phone copies match the web's.
@@ -61,7 +62,9 @@ export function invoiceHtml(invoice: Invoice) {
         <td class="r c">${index + 1}</td>
         <td class="r">${escape(item.name)}</td>
         <td class="r c">${
-          item.isCustomService && item.quantity === 0 ? '' : item.quantity
+          item.isCustomService && item.quantity === 0
+            ? ''
+            : exactQuantity(item.quantity)
         }</td>
         <td class="r e">${
           item.sellingPrice ? rupees(item.sellingPrice) : '---'

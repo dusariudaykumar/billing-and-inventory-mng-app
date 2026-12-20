@@ -41,7 +41,7 @@ function StockCard({ invoiceId }: { invoiceId: string }) {
           </Text>
           <Text style={[ui.body, { fontVariant: ['tabular-nums'] }]}>
             {change.after === undefined
-              ? '−' + change.sold
+              ? countText(-change.sold)
               : `${countText(change.after + change.sold)} → ${countText(
                   change.after
                 )}`}

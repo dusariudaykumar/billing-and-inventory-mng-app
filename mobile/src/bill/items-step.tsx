@@ -40,7 +40,7 @@ import { Chip, countText, rateText, Stepper, useDebounced } from './parts';
 
 function stockLabel(item: Item) {
   return item.quantity > 0 && item.quantity < 10
-    ? `${item.quantity} left`
+    ? `${countText(item.quantity)} left`
     : `${countText(item.quantity)} in stock`;
 }
 
@@ -153,7 +153,7 @@ function LineRow({
           </View>
           {line.units === 'KG' ? (
             <Text style={[ui.label, { paddingTop: 2 }]}>
-              {line.quantity} KG
+              {countText(line.quantity)} KG
             </Text>
           ) : (
             <Stepper
