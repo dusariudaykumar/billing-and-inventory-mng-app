@@ -11,6 +11,7 @@ import {
 import { router } from 'expo-router';
 import Box from 'lucide-react-native/icons/box';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import UserRound from 'lucide-react-native/icons/user-round';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
 import { api } from '@/data/api';
@@ -116,7 +117,26 @@ export default function Home() {
               gap: 6,
             }}
           >
-            <Text style={ui.label}>To collect</Text>
+            <View style={ui.spread}>
+              <Text style={ui.label}>To collect</Text>
+              <Text
+                style={[
+                  ui.label,
+                  {
+                    fontSize: 13,
+                    paddingVertical: 4,
+                    paddingHorizontal: 10,
+                    borderRadius: 14,
+                    backgroundColor: '#1014181A',
+                  },
+                ]}
+              >
+                {data.stats.customersWithDuesCount}{' '}
+                {data.stats.customersWithDuesCount === 1
+                  ? 'customer'
+                  : 'customers'}
+              </Text>
+            </View>
             <Text
               adjustsFontSizeToFit
               numberOfLines={1}
@@ -124,6 +144,15 @@ export default function Home() {
             >
               {money(data.stats.totalDue)}
             </Text>
+            <Pressable
+              accessibilityRole='link'
+              onPress={() => router.navigate('/customers?filter=due')}
+              hitSlop={8}
+              style={[ui.row, { alignSelf: 'flex-end', gap: 4, marginTop: 6 }]}
+            >
+              <Text style={ui.label}>See who owes</Text>
+              <ChevronRight color={color.ink} size={18} />
+            </Pressable>
           </View>
         )}
         {today.currentData && (

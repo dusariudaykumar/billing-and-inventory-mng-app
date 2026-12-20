@@ -95,6 +95,7 @@ export function CollectFrom({
             {index > 0 && <Divider />}
             <ListRow
               title={customer.companyName || customer.name}
+              onPress={() => router.push(`/customers/${customer.id}`)}
               leading={
                 <View style={[ui.tile, { borderRadius: 21 }]}>
                   <Text style={ui.label}>
