@@ -115,6 +115,12 @@ const invoiceTags = [...saleTags, 'Inventory'] as const;
 const itemTags = ['Inventory', 'Dashboard'] as const;
 type Update<T> = { id: string; updatedAt: string } & Partial<T>;
 
+type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> &
+  (
+    | Pick<InvoiceInput, 'items' | 'totalAmount'>
+    | { items?: never; totalAmount?: number }
+  );
+
 export const api = createApi({
   baseQuery,
   refetchOnMountOrArgChange: true,
@@ -189,7 +195,7 @@ export const api = createApi({
       query: (body) => ({ url: 'sales', method: 'POST', body }),
       invalidatesTags: invoiceTags,
     }),
-    updateInvoice: build.mutation<Sale, Update<InvoiceInput>>({
+    updateInvoice: build.mutation<Sale, InvoiceUpdate>({
       query: ({ id, ...body }) => ({
         url: 'sales',
         method: 'PUT',
