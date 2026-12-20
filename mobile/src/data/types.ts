@@ -98,6 +98,9 @@ export type Sales = Totals & {
   current: number;
   sales: (Sale & { customerInfo?: Customer })[];
 };
+export type BillPage = Sales & {
+  dayTotals: { day: string; totalAmount: number; billCount: number }[];
+};
 export type Invoice = Omit<Sale, 'customerId'> & {
   customerId: Omit<Customer, 'createdAt' | 'updatedAt'> | null;
 };

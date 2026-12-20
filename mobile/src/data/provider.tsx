@@ -10,6 +10,7 @@ const cachedQueries = [
   'dashboard',
   'today',
   'sales',
+  'billPages',
   'inventory',
   'customers',
 ] as const;
@@ -28,12 +29,15 @@ function createStore(session: Session | null) {
       !originalArgs?.search &&
       (originalArgs?.page ?? 1) === 1
     ) {
+      const value = api.endpoints.billPages.matchFulfilled(action)
+        ? { pages: [action.payload.pages[0]], pageParams: [1] }
+        : action.payload;
       cache.setItemSync(
         endpointName,
         JSON.stringify({
           endpointName,
           arg: originalArgs,
-          value: action.payload,
+          value,
         })
       );
     }

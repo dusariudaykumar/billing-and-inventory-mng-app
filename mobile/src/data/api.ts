@@ -16,6 +16,7 @@ import type {
   Dashboard,
   Page,
   Sales,
+  BillPage,
   Sale,
   Invoice,
   InvoiceInput,
@@ -182,6 +183,18 @@ export const api = createApi({
     }),
     sales: build.query<Sales, Page>({
       query: (params) => ({ url: 'sales', params }),
+      providesTags: ['Sales'],
+    }),
+    billPages: build.infiniteQuery<BillPage, { search: string }, number>({
+      infiniteQueryOptions: {
+        initialPageParam: 1,
+        getNextPageParam: ({ current, totalPages }) =>
+          current < totalPages ? current + 1 : undefined,
+      },
+      query: ({ queryArg, pageParam }) => ({
+        url: 'sales',
+        params: { ...queryArg, page: pageParam, sort: 'invoiceDate' },
+      }),
       providesTags: ['Sales'],
     }),
     invoice: build.query<Invoice, string>({
