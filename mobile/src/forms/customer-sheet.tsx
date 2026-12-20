@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import { api } from '@/data/api';
 import type { Customer } from '@/data/types';
@@ -19,6 +19,10 @@ export function CustomerSheet({
   onSaved: (customer: Customer) => void;
   saveLabel?: string;
 }) {
+  const saving = useRef(false);
+  useEffect(() => {
+    if (!open) saving.current = false;
+  }, [open]);
   const [fields, setFields] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
   const [create, { isLoading, error, reset }] = api.useCreateCustomerMutation();
@@ -47,18 +51,21 @@ export function CustomerSheet({
   async function save() {
     Keyboard.dismiss();
     setSubmitted(true);
-    if (isLoading || Object.values(errors).some(Boolean)) return;
+    if (saving.current || Object.values(errors).some(Boolean)) return;
+    saving.current = true;
     const result = await create({
       name: fields.name.trim(),
       companyName: fields.companyName.trim(),
       contactDetails: { phone, email: fields.email.trim() || null },
     });
-    if (result.data) {
-      setFields(initial);
-      setSubmitted(false);
-      onSaved(result.data);
-      onClose();
+    if (!result.data) {
+      saving.current = false;
+      return;
     }
+    setFields(initial);
+    setSubmitted(false);
+    onSaved(result.data);
+    onClose();
   }
 
   return (
@@ -66,6 +73,7 @@ export function CustomerSheet({
       open={open}
       title='New customer'
       busy={isLoading}
+      footer={<Button label={saveLabel} onPress={save} busy={isLoading} />}
       onClose={() => {
         reset();
         onClose();
@@ -91,12 +99,6 @@ export function CustomerSheet({
         {...field('email')}
       />
       {error && <ErrorCard error={error} retry={save} />}
-      <Button
-        label={saveLabel}
-        onPress={save}
-        busy={isLoading}
-        style={{ marginTop: 'auto' }}
-      />
     </Sheet>
   );
 }

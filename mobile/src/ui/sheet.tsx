@@ -17,12 +17,14 @@ export function Sheet({
   onClose,
   busy,
   children,
+  footer,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
   busy?: boolean;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
   const sheet = useRef<BottomSheet>(null);
   const insets = useSafeAreaInsets();
@@ -68,19 +70,41 @@ export function Sheet({
             />
           )}
         >
-          <BottomSheetScrollView
-            keyboardShouldPersistTaps='handled'
-            contentContainerStyle={[
-              ui.content,
-              { flexGrow: 1, paddingTop: 0, paddingBottom: insets.bottom + 20 },
-            ]}
-          >
-            <View style={ui.spread}>
-              <Text style={ui.heading}>{title}</Text>
-              {!busy && <IconButton label='Close' icon={X} onPress={close} />}
-            </View>
-            {children}
-          </BottomSheetScrollView>
+          <View style={{ flex: 1 }}>
+            <BottomSheetScrollView
+              style={{ flex: 1 }}
+              keyboardShouldPersistTaps='handled'
+              contentContainerStyle={[
+                ui.content,
+                {
+                  flexGrow: 1,
+                  paddingTop: 0,
+                  gap: 12,
+                  paddingBottom: footer ? 16 : insets.bottom + 20,
+                },
+              ]}
+            >
+              <View style={ui.spread}>
+                <Text style={ui.heading}>{title}</Text>
+                {!busy && <IconButton label='Close' icon={X} onPress={close} />}
+              </View>
+              {children}
+            </BottomSheetScrollView>
+            {footer && (
+              <View
+                style={{
+                  paddingHorizontal: 20,
+                  paddingTop: 12,
+                  paddingBottom: insets.bottom + 12,
+                  borderTopWidth: 1,
+                  borderTopColor: color.line,
+                  backgroundColor: color.white,
+                }}
+              >
+                {footer}
+              </View>
+            )}
+          </View>
         </BottomSheet>
       </GestureHandlerRootView>
     </Modal>
