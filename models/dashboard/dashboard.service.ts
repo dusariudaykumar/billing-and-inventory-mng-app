@@ -1,6 +1,7 @@
 // models/dashboard/dashboard.service.ts
 import Customer from '@/models/customers/customer.model';
 import Inventory from '@/models/inventory/inventory.model';
+import { InvoiceStatus } from '@/models/sales/interface';
 import Sales from '@/models/sales/sales.modal';
 import mongoose from 'mongoose';
 
@@ -8,55 +9,23 @@ import mongoose from 'mongoose';
  * Fetches all the data needed for the dashboard in an efficient manner
  */
 export const fetchDashboardData = async (storeId: mongoose.Types.ObjectId) => {
-  // Get current date and start of current month
-  const now = new Date();
-  const currentYear = now.getFullYear();
-
-  // Get all active sales for this store
-  const allSales = await Sales.find({ isActive: true, storeId })
-    .populate({
-      path: 'customerId',
-      select: 'name companyName contactDetails',
-    })
-    .lean();
-
-  // Calculate total revenue and due amount
-  const totalRevenue = allSales.reduce(
-    (sum, sale) => sum + sale.totalAmount,
-    0
-  );
-  const totalDue = allSales.reduce((sum, sale) => sum + sale.dueAmount, 0);
-
-  // Get total customer count for this store
-  const totalCustomers = await Customer.countDocuments({
-    isActive: true,
-    storeId,
-  });
-
-  // Get total inventory items count for this store
-  const totalItems = await Inventory.countDocuments({
-    isActive: true,
-    storeId,
-  });
-
-  // Get customers with outstanding dues
-  const customersWithDues = await getCustomersWithDues(storeId);
-
-  // Calculate monthly sales data for the current year
-  const monthlySalesData = await getMonthlySalesData(storeId, currentYear);
-
-  // Get revenue status breakdown
-  const revenueStatus = getRevenueStatus(
-    allSales as unknown as PopulatedSaleLean[]
-  );
-
-  // Get recent sales
-  const recentSales = getRecentSales(
-    allSales as unknown as PopulatedSaleLean[]
-  );
-
-  // Get low stock items
-  const lowStockItems = await getLowStockItems(storeId);
+  const [
+    { totalRevenue, totalDue, revenueStatus },
+    totalCustomers,
+    totalItems,
+    customersWithDues,
+    monthlySalesData,
+    recentSales,
+    lowStockItems,
+  ] = await Promise.all([
+    getSalesTotals(storeId),
+    Customer.countDocuments({ isActive: true, storeId }),
+    Inventory.countDocuments({ isActive: true, storeId }),
+    getCustomersWithDues(storeId),
+    getMonthlySalesData(storeId, new Date().getFullYear()),
+    getRecentSales(storeId),
+    getLowStockItems(storeId),
+  ]);
 
   return {
     totalRevenue,
@@ -68,6 +37,38 @@ export const fetchDashboardData = async (storeId: mongoose.Types.ObjectId) => {
     revenueStatus,
     recentSales,
     lowStockItems,
+  };
+};
+
+const REVENUE_CHART_STATUSES = [
+  InvoiceStatus.PAID,
+  InvoiceStatus.PARTIALLY_PAID,
+  InvoiceStatus.UNPAID,
+];
+
+const getSalesTotals = async (storeId: mongoose.Types.ObjectId) => {
+  const totalsByStatus = await Sales.aggregate<{
+    _id: string;
+    revenue: number;
+    due: number;
+  }>([
+    { $match: { isActive: true, storeId } },
+    {
+      $group: {
+        _id: '$status',
+        revenue: { $sum: '$totalAmount' },
+        due: { $sum: '$dueAmount' },
+      },
+    },
+  ]);
+
+  return {
+    totalRevenue: totalsByStatus.reduce((sum, row) => sum + row.revenue, 0),
+    totalDue: totalsByStatus.reduce((sum, row) => sum + row.due, 0),
+    revenueStatus: REVENUE_CHART_STATUSES.map((status) => ({
+      name: status,
+      value: totalsByStatus.find((row) => row._id === status)?.revenue ?? 0,
+    })),
   };
 };
 
@@ -186,88 +187,32 @@ const getMonthlySalesData = async (
   return result;
 };
 
-/**
- * Type for populated sales document (with customerId populated) from lean query
- */
-type PopulatedSaleLean = {
-  _id: mongoose.Types.ObjectId;
-  invoiceNumber: string;
-  customerId?: {
-    name?: string;
-    companyName?: string;
-    contactDetails?: {
-      phone?: string;
-      email?: string | null;
-    };
-  } | null;
-  vehicleNumber?: string | null;
-  invoiceDate: Date | string;
-  items: unknown[];
-  customerPaid: number;
-  totalAmount: number;
-  dueAmount: number;
-  discount?: number;
-  status: string;
-  paymentMethod?: string;
-  notes?: string;
-  storeId: mongoose.Types.ObjectId;
-  isActive: boolean;
-};
-
-/**
- * Get revenue status breakdown
- */
-const getRevenueStatus = (
-  sales: PopulatedSaleLean[]
-): Array<{ name: string; value: number }> => {
-  const paid = sales
-    .filter((sale) => sale.status === 'Paid')
-    .reduce((sum, sale) => sum + sale.totalAmount, 0);
-
-  const partiallyPaid = sales
-    .filter((sale) => sale.status === 'Partially Paid')
-    .reduce((sum, sale) => sum + sale.totalAmount, 0);
-
-  const unpaid = sales
-    .filter((sale) => sale.status === 'Unpaid')
-    .reduce((sum, sale) => sum + sale.totalAmount, 0);
-
-  return [
-    { name: 'Paid', value: paid },
-    { name: 'Partially Paid', value: partiallyPaid },
-    { name: 'Unpaid', value: unpaid },
-  ];
-};
+const NEWEST_DATE_THEN_ENTRY_ORDER = { invoiceDate: -1, _id: 1 } as const;
 
 /**
  * Get recent sales
  */
-const getRecentSales = (
-  sales: PopulatedSaleLean[]
-): Array<{
-  _id: mongoose.Types.ObjectId;
-  customerInfo: { name: string };
-  invoiceNumber: string;
-  totalAmount: number;
-  status: string;
-  date: Date | string;
-}> => {
-  return sales
-    .sort(
-      (a, b) =>
-        new Date(b.invoiceDate).getTime() - new Date(a.invoiceDate).getTime()
-    )
-    .slice(0, 5)
-    .map((sale) => ({
-      _id: sale._id,
-      customerInfo: {
-        name: sale.customerId?.name || 'Unknown',
-      },
-      invoiceNumber: sale.invoiceNumber,
-      totalAmount: sale.totalAmount,
-      status: sale.status,
-      date: sale.invoiceDate,
-    }));
+const getRecentSales = async (storeId: mongoose.Types.ObjectId) => {
+  const sales = await Sales.find({ isActive: true, storeId })
+    .sort(NEWEST_DATE_THEN_ENTRY_ORDER)
+    .limit(5)
+    .select('invoiceNumber totalAmount status invoiceDate customerId')
+    .populate<{ customerId: { name?: string } | null }>({
+      path: 'customerId',
+      select: 'name',
+    })
+    .lean();
+
+  return sales.map((sale) => ({
+    _id: sale._id,
+    customerInfo: {
+      name: sale.customerId?.name || 'Unknown',
+    },
+    invoiceNumber: sale.invoiceNumber,
+    totalAmount: sale.totalAmount,
+    status: sale.status,
+    date: sale.invoiceDate,
+  }));
 };
 
 /**
