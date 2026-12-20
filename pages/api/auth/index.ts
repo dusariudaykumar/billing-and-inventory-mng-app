@@ -1,3 +1,4 @@
+import { sendErrorResponse } from '@/lib/api-error';
 import dbConnect from '@/lib/dbConnect';
 import {
   handleLogin,
@@ -8,7 +9,11 @@ import {
 import { NextApiRequest, NextApiResponse } from 'next';
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
-  await dbConnect();
+  try {
+    await dbConnect();
+  } catch (error) {
+    return sendErrorResponse(res, error, 'Auth database connection error');
+  }
   switch (req.method) {
     case 'POST': // Login
       return handleLogin(req, res);

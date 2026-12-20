@@ -41,6 +41,8 @@ async function dbConnect(): Promise<typeof mongoose> {
   if (!cached.promise) {
     const opts: mongoose.ConnectOptions = {
       bufferCommands: false,
+      // An unreachable database must answer 503 within 10 s, not after the 30 s default.
+      serverSelectionTimeoutMS: 5000,
     };
 
     cached.promise = mongoose
