@@ -41,7 +41,9 @@ export const getInvoiceBalance = (
 };
 
 // The object form of $round, because Mongoose 6 tries to cast the array form to a number.
-const paiseOf = (field: string) => ({ $round: { $multiply: [field, 100] } });
+export const paiseOf = (field: string) => ({
+  $round: { $multiply: [field, 100] },
+});
 
 /** One conditional update that applies only while the payment fits in the due and its key is new, so parallel payments and retries cannot overpay. */
 export const buildAddPaymentUpdate = (

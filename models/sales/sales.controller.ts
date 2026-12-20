@@ -22,13 +22,21 @@ export const handleGetSales = async (
       });
     }
 
-    const { page = 1, limit = 10, search } = req.query;
+    const { page = 1, limit = 10, search, sort } = req.query;
+    if (sort !== undefined && sort !== 'invoiceDate') {
+      return res.status(400).json({
+        success: false,
+        message:
+          'sort must be invoiceDate, or left out for the newest bills first.',
+      });
+    }
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
     const salesData = await salesService.getAllSales(storeObjectId, {
       search: typeof search === 'string' ? search : undefined,
       page: Number(page),
       limit: Number(limit),
+      sort: sort ?? 'createdAt',
     });
     return res.status(200).json({ success: true, data: salesData });
   } catch (error) {

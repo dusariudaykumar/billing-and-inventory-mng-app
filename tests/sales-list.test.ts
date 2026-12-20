@@ -106,3 +106,123 @@ describe('searching bills', () => {
     expect(invoiceNumbersOf(data)).toEqual(expected);
   });
 });
+
+describe('listing bills by invoice date', () => {
+  beforeEach(async () => {
+    const customer = await addCustomer({
+      name: 'Ravi Kumar',
+      companyName: 'Ganga Quarry',
+      phone: '98765 43210',
+    });
+    const bills = [
+      ['D2-noon', 300, '2026-12-19T12:00:00+05:30'],
+      ['D2-morning', 200, '2026-12-19T09:00:00+05:30'],
+      // 20:00 UTC on 18 December is already 19 December in India.
+      ['D2-night', 100, '2026-12-18T20:00:00Z'],
+      ['D1-evening', 70.1, '2026-12-18T18:00:00+05:30'],
+      ['D1-morning', 50.2, '2026-12-18T10:00:00+05:30'],
+    ] as const;
+    for (const [invoiceNumber, amount, invoiceDate] of bills) {
+      await addBill(customer, { invoiceNumber, amount, invoiceDate });
+    }
+    const deleted = await addBill(customer, {
+      invoiceNumber: 'D2-deleted',
+      amount: 999,
+      invoiceDate: '2026-12-19T11:00:00+05:30',
+    });
+    expect(
+      (await store.call('DELETE', `/api/sales?id=${deleted._id}`)).status
+    ).toBe(200);
+  });
+
+  const DAY_2 = { day: '2026-12-19', totalAmount: 600, billCount: 3 };
+  const DAY_1 = { day: '2026-12-18', totalAmount: 120.3, billCount: 2 };
+
+  it('pages newest first and totals each day on the page, also when the day spans two pages', async () => {
+    const pages = await Promise.all(
+      [1, 2, 3].map((page) =>
+        listSales(`sort=invoiceDate&limit=2&page=${page}`)
+      )
+    );
+
+    expect(pages.map(invoiceNumbersOf)).toEqual([
+      ['D2-noon', 'D2-morning'],
+      ['D2-night', 'D1-evening'],
+      ['D1-morning'],
+    ]);
+    expect(pages.map((page) => page.dayTotals)).toEqual([
+      [DAY_2],
+      [DAY_2, DAY_1],
+      [DAY_1],
+    ]);
+  });
+
+  it('never repeats or skips a bill when many share one invoice date', async () => {
+    const customer = await addCustomer({
+      name: 'Same Day',
+      companyName: 'Quarry',
+      phone: '90000 00000',
+    });
+    const sameDate = '2026-12-20T00:00:00+05:30';
+    const ids: string[] = [];
+    for (const number of [1, 2, 3, 4, 5]) {
+      const bill = await addBill(customer, {
+        invoiceNumber: `SAME-${number}`,
+        amount: 10,
+        invoiceDate: sameDate,
+      });
+      ids.push(bill._id);
+    }
+
+    const pages = await Promise.all(
+      [1, 2, 3].map((page) =>
+        listSales(`sort=invoiceDate&limit=2&page=${page}`)
+      )
+    );
+
+    const listed = pages.flatMap((page) =>
+      page.sales.map((sale: { _id: string }) => sale._id)
+    );
+    expect(listed.slice(0, 5)).toEqual([...ids].reverse());
+    expect(pages[2].sales[1].invoiceNumber).toBe('D2-noon');
+    expect(pages[0].dayTotals).toEqual([
+      { day: '2026-12-20', totalAmount: 50, billCount: 5 },
+    ]);
+  });
+
+  it('combines a search with the date order, and totals the whole day', async () => {
+    const other = await addCustomer({
+      name: 'Suresh',
+      companyName: 'Hill Stones',
+      phone: '91234-56789',
+    });
+    await addBill(other, {
+      invoiceNumber: 'D2-suresh',
+      amount: 1000,
+      invoiceDate: '2026-12-19T15:00:00+05:30',
+    });
+
+    const data = await listSales('sort=invoiceDate&search=Suresh');
+
+    expect(invoiceNumbersOf(data)).toEqual(['D2-suresh']);
+    expect(data.dayTotals).toEqual([
+      { day: '2026-12-19', totalAmount: 1600, billCount: 4 },
+    ]);
+  });
+
+  it('keeps the default order and leaves out day totals without the option', async () => {
+    const data = await listSales('limit=10');
+
+    expect(invoiceNumbersOf(data)[0]).toBe('D1-morning');
+    expect(data.dayTotals).toBeUndefined();
+  });
+
+  it('refuses an unknown sort', async () => {
+    const response = await store.call('GET', '/api/sales?sort=amount');
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(
+      'sort must be invoiceDate, or left out for the newest bills first.'
+    );
+  });
+});

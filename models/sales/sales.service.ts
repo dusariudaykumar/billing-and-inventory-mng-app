@@ -22,31 +22,42 @@ import {
 import {
   buildAddPaymentUpdate,
   getInvoiceBalance,
+  paiseOf,
   toPaise,
 } from '@/models/sales/invoice-money';
 import Sales from '@/models/sales/sales.modal';
 import pick from 'lodash/pick';
 import mongoose, { ClientSession } from 'mongoose';
 
+export type SalesListSort = 'createdAt' | 'invoiceDate';
+
 interface SalesListOptions {
   search: string | undefined;
   page: number;
   limit: number;
+  sort: SalesListSort;
 }
 
+// invoiceDate repeats (the web saves the date alone), so _id keeps pages from splitting or repeating bills.
+const SALES_LIST_ORDER = {
+  createdAt: { createdAt: -1 },
+  invoiceDate: { invoiceDate: -1, _id: -1 },
+} as const;
+
 /**
- * Fetch one page of sales, newest first, with each invoice's customer.
+ * Fetch one page of sales with each invoice's customer, newest first by creation or by invoice date.
+ * By invoice date, the page also carries the totals of each of its days.
  */
 export const getAllSales = async (
   storeId: mongoose.Types.ObjectId,
-  { search, page, limit }: SalesListOptions
+  { search, page, limit, sort }: SalesListOptions
 ) => {
   try {
     const filter = await buildSalesListFilter(storeId, search);
     const [sales, totalResults] = await Promise.all([
       Sales.aggregate([
         { $match: filter },
-        { $sort: { createdAt: -1 } },
+        { $sort: SALES_LIST_ORDER[sort] },
         { $skip: (page - 1) * limit },
         { $limit: limit },
         {
@@ -68,12 +79,74 @@ export const getAllSales = async (
       totalPages: Math.ceil(totalResults / limit),
       current: page,
       totalResults,
+      ...(sort === 'invoiceDate' && {
+        dayTotals: await getDayTotals(storeId, sales),
+      }),
     };
   } catch (error: any) {
     throw new Error(`Error fetching sales data: ${error?.message}`, {
       cause: error,
     });
   }
+};
+
+const INDIA_TIME_ZONE = 'Asia/Kolkata';
+// India has no daylight saving time, so its offset is fixed.
+const INDIA_UTC_OFFSET = '+05:30';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const toIndiaDay = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: INDIA_TIME_ZONE }).format(date);
+
+/** For each India day on the page, the total and count of all the store's active bills that day, not only the page's. */
+const getDayTotals = async (
+  storeId: mongoose.Types.ObjectId,
+  sales: { invoiceDate: Date }[]
+) => {
+  const days = Array.from(
+    new Set(sales.map((sale) => toIndiaDay(sale.invoiceDate)))
+  );
+  if (days.length === 0) return [];
+
+  const startOfDay = (day: string) =>
+    new Date(`${day}T00:00:00${INDIA_UTC_OFFSET}`);
+  const totals = await Sales.aggregate<{
+    _id: string;
+    totalPaise: number;
+    billCount: number;
+  }>([
+    {
+      $match: {
+        storeId,
+        isActive: true,
+        invoiceDate: {
+          $gte: startOfDay(days[days.length - 1]),
+          $lt: new Date(startOfDay(days[0]).getTime() + DAY_MS),
+        },
+      },
+    },
+    {
+      $group: {
+        _id: {
+          $dateToString: {
+            format: '%Y-%m-%d',
+            date: '$invoiceDate',
+            timezone: INDIA_TIME_ZONE,
+          },
+        },
+        totalPaise: { $sum: paiseOf('$totalAmount') },
+        billCount: { $sum: 1 },
+      },
+    },
+  ]);
+  return days.map((day) => {
+    const total = totals.find((row) => row._id === day);
+    return {
+      day,
+      totalAmount: (total?.totalPaise ?? 0) / 100,
+      billCount: total?.billCount ?? 0,
+    };
+  });
 };
 
 // A phone is stored as typed, such as "98765 43210", so spaces and dashes between the searched digits are optional.
