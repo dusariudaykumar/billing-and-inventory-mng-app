@@ -107,6 +107,41 @@ describe('searching bills', () => {
   });
 });
 
+describe('searching bills by a phone typed with spaces or dashes', () => {
+  beforeEach(async () => {
+    const invoiceDate = '2026-12-19T10:00:00+05:30';
+    const balaji = await addCustomer({
+      name: 'Balaji Rocks',
+      companyName: 'Balaji Granites',
+      phone: '98765 99001',
+    });
+    await addBill(balaji, { invoiceNumber: '#0028', amount: 100, invoiceDate });
+    // Numbers that share one part of Balaji's number, not the whole of it.
+    const others = [
+      ['Mohan', '98765 12345', '#0031'],
+      ['Kiran', '90000 99001', '#0032'],
+      ['Arjun', '+91 98765 43210', '#0033'],
+    ];
+    for (const [name, phone, invoiceNumber] of others) {
+      const other = await addCustomer({ name, companyName: 'Other', phone });
+      await addBill(other, { invoiceNumber, amount: 100, invoiceDate });
+    }
+  });
+
+  it.each([
+    ['98765 99001', ['#0028']],
+    ['9876599001', ['#0028']],
+    ['98765-99001', ['#0028']],
+    ['+91 98765 99001', ['#0028']],
+    ['balaji', ['#0028']],
+    ['#0028', ['#0028']],
+  ])('"%s" finds only the bills it names', async (search, expected) => {
+    const data = await listSales(`search=${encodeURIComponent(search)}`);
+
+    expect(invoiceNumbersOf(data)).toEqual(expected);
+  });
+});
+
 describe('listing bills by invoice date', () => {
   beforeEach(async () => {
     const customer = await addCustomer({

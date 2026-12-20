@@ -658,6 +658,58 @@ describe('bills sold in KG', () => {
     expect(await store.getStock(kgItem._id)).toBe(1.001);
   });
 
+  it('saves an old bill whose 4-decimal KG line is unchanged, and checks only a new or changed quantity', async () => {
+    const Sales = (await import('@/models/sales/sales.modal')).default;
+    const Inventory = (await import('@/models/inventory/inventory.model'))
+      .default;
+    const kgItem = await store.addItem({ quantity: 1.001, units: 'KG' });
+    const created = await store.call(
+      'POST',
+      '/api/sales',
+      store.invoiceBody(customer, [{ item: kgItem, quantity: 0.3 }])
+    );
+    expect(created.status).toBe(201);
+    const invoiceId = created.body.data._id;
+    // An old web bill of 0.3005 KG, saved before quantities were limited to grams.
+    await Sales.updateOne(
+      { _id: invoiceId },
+      { $set: { 'items.0.quantity': 0.3005 } }
+    );
+    await Inventory.updateOne(
+      { _id: kgItem._id },
+      { $set: { quantity: 1.001 - 0.3005 } }
+    );
+    const saveLines = async (quantities: number[], notes?: string) => {
+      const invoice = (await store.call('GET', `/api/sales?id=${invoiceId}`))
+        .body.data;
+      return store.call('PUT', `/api/sales?id=${invoiceId}`, {
+        items: store.invoiceBody(
+          customer,
+          quantities.map((quantity) => ({ item: kgItem, quantity }))
+        ).items,
+        totalAmount: 300,
+        notes,
+        updatedAt: invoice.updatedAt,
+      });
+    };
+
+    const unchanged = await saveLines([0.3005], 'Vehicle number fixed');
+    expect(unchanged.status).toBe(200);
+    expect(unchanged.body.data.notes).toBe('Vehicle number fixed');
+    expect(await store.getStock(kgItem._id)).toBe(1.001 - 0.3005);
+
+    const addedLine = await saveLines([0.3005, 0.3005]);
+    expect(addedLine.status).toBe(400);
+    expect(addedLine.body.message).toBe(
+      `The quantity of ${kgItem.name} can have at most 3 decimal places (1 gram in KG).`
+    );
+    expect(await store.getStock(kgItem._id)).toBe(1.001 - 0.3005);
+
+    const changed = await saveLines([0.301]);
+    expect(changed.status).toBe(200);
+    expect(await store.getStock(kgItem._id)).toBe(0.7);
+  });
+
   it('refuses a bill line that rounds to 0 grams like a quantity of 0', async () => {
     const kgItem = await store.addItem({ quantity: 1, units: 'KG' });
 
