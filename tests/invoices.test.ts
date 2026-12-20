@@ -167,7 +167,7 @@ describe('editing an invoice', () => {
     });
   });
 
-  it('refuses to edit, pay or delete a deleted bill with 404, and moves no stock', async () => {
+  it('refuses to read, edit, pay or delete a deleted bill with 404, and moves no stock', async () => {
     const created = await store.call('POST', '/api/sales', sellTwo());
     const invoice = created.body.data;
     const deleted = await store.call('DELETE', `/api/sales?id=${invoice._id}`);
@@ -189,9 +189,14 @@ describe('editing an invoice', () => {
       `/api/sales?id=${invoice._id}`
     );
 
-    expect([edit.status, payment.status, secondDelete.status]).toEqual([
-      404, 404, 404,
-    ]);
+    const read = await store.call('GET', `/api/sales?id=${invoice._id}`);
+
+    expect([
+      read.status,
+      edit.status,
+      payment.status,
+      secondDelete.status,
+    ]).toEqual([404, 404, 404, 404]);
     expect(await store.getStock(item._id)).toBe(stockAfterDelete);
     expect((await store.getInvoice(invoice._id))?.customerPaid).toBe(0);
   });

@@ -370,6 +370,7 @@ export const getSalesById = async (
     const sales = await Sales.findOne({
       _id: id,
       storeId,
+      isActive: true,
     }).populate({
       path: 'customerId',
       select: '-createdAt -updatedAt -__v',
