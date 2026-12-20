@@ -10,6 +10,8 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
+import { useDispatch } from 'react-redux';
+import { api } from '@/data/api';
 import { color, motion, ui } from '@/ui/theme';
 
 const tabs = [
@@ -25,6 +27,7 @@ function NavigationBar({
   emitter,
   navigateToTab,
 }: BottomTabBarProps) {
+  const dispatch = useDispatch();
   const width = useWindowDimensions().width / tabs.length;
   const offset = (state.index + 0.5) * width - 32;
   const highlight = useAnimatedStyle(() => ({
@@ -85,6 +88,7 @@ function NavigationBar({
               });
               if (!active && !event.defaultPrevented) {
                 navigateToTab(route.key);
+                dispatch(api.util.invalidateTags(['Offline']));
                 void Haptics.selectionAsync();
               }
             }}

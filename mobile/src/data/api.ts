@@ -121,11 +121,25 @@ type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> &
     | { items?: never; totalAmount?: number }
   );
 
+function queryTags(...tags: (typeof invoiceTags)[number][]) {
+  return (_data: unknown, error?: ApiError) => {
+    if (
+      error &&
+      (error.status === 503 ||
+        error.status === 'FETCH_ERROR' ||
+        error.status === 'TIMEOUT_ERROR')
+    ) {
+      return [...tags, 'Offline' as const];
+    }
+    return tags;
+  };
+}
+
 export const api = createApi({
   baseQuery,
   refetchOnMountOrArgChange: true,
   refetchOnFocus: true,
-  tagTypes: invoiceTags,
+  tagTypes: [...invoiceTags, 'Offline'],
   endpoints: (build) => ({
     version: build.query<UpdateInfo | null, string>({ queryFn: checkVersion }),
     login: build.mutation<Login, Credentials>({
@@ -138,13 +152,17 @@ export const api = createApi({
     logout: build.mutation<void, void>({
       query: () => ({ url: 'auth', method: 'DELETE' }),
     }),
-    stores: build.query<Store[], void>({ query: () => ({ url: 'stores' }) }),
+    stores: build.query<Store[], void>({
+      query: () => ({ url: 'stores' }),
+      providesTags: queryTags(),
+    }),
     store: build.query<Store, string>({
       query: (id) => ({ url: 'stores', params: { id } }),
+      providesTags: queryTags(),
     }),
     dashboard: build.query<Dashboard, void>({
       query: () => ({ url: 'dashboard' }),
-      providesTags: ['Dashboard'],
+      providesTags: queryTags('Dashboard'),
     }),
     today: build.query<DayTotal, string>({
       async queryFn(day, _api, _options, fetch) {
@@ -170,15 +188,15 @@ export const api = createApi({
           },
         };
       },
-      providesTags: ['Sales'],
+      providesTags: queryTags('Sales'),
     }),
     sales: build.query<Sales, Page & { sort?: 'invoiceDate' | 'createdAt' }>({
       query: (params) => ({ url: 'sales', params }),
-      providesTags: ['Sales'],
+      providesTags: queryTags('Sales'),
     }),
     invoice: build.query<Invoice, string>({
       query: (id) => ({ url: 'sales', params: { id } }),
-      providesTags: ['Sales'],
+      providesTags: queryTags('Sales'),
     }),
     createInvoice: build.mutation<
       Sale,
@@ -220,7 +238,7 @@ export const api = createApi({
     }),
     inventory: build.query<Inventory, Page>({
       query: (params) => ({ url: 'inventory', params }),
-      providesTags: ['Inventory'],
+      providesTags: queryTags('Inventory'),
     }),
     createItem: build.mutation<Item, ItemInput>({
       query: (body) => ({ url: 'inventory', method: 'POST', body }),
@@ -250,18 +268,18 @@ export const api = createApi({
     }),
     customers: build.query<Customers, Page>({
       query: (params) => ({ url: 'customers', params }),
-      providesTags: ['Customers'],
+      providesTags: queryTags('Customers'),
     }),
     customer: build.query<CustomerDetails, string>({
       query: (id) => ({ url: 'customers', params: { id } }),
-      providesTags: ['Customers'],
+      providesTags: queryTags('Customers'),
     }),
     unpaidInvoices: build.query<UnpaidInvoices, string>({
       query: (id) => ({
         url: 'customers',
         params: { id, unpaidInvoices: true },
       }),
-      providesTags: ['Customers'],
+      providesTags: queryTags('Customers'),
     }),
     createCustomer: build.mutation<Customer, CustomerInput>({
       query: (body) => ({ url: 'customers', method: 'POST', body }),
