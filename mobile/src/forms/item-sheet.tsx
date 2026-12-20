@@ -3,6 +3,7 @@ import { Keyboard, Pressable, Text, View } from 'react-native';
 import { money, toPaise } from '@/format';
 import { api, conflict } from '@/data/api';
 import type { Item } from '@/data/types';
+import { stockUnit } from '@/stock/inventory';
 import { Button, Field } from '@/ui/controls';
 import { ErrorCard } from '@/ui/feedback';
 import { Sheet } from '@/ui/sheet';
@@ -87,6 +88,7 @@ export function ItemSheet({
         : 'Enter zero or a positive quantity.',
   };
 
+  const unit = stockUnit(fields.units);
   const price = toPaise(Number(fields.sellingPrice));
   const profit = price - toPaise(Number(fields.purchasePrice));
   function field(key: keyof typeof errors) {
@@ -174,7 +176,7 @@ export function ItemSheet({
         <Text
           style={[ui.hint, { color: profit < 0 ? color.red : color.green }]}
         >
-          Profit {money(profit / 100)} per {fields.units.toLowerCase()} (
+          Profit {money(profit / 100)} per {unit === 'pcs' ? 'piece' : unit} (
           {Math.round((profit * 100) / price)}%)
         </Text>
       ) : (
@@ -183,10 +185,7 @@ export function ItemSheet({
       <Text style={ui.label}>Sold by</Text>
       <View style={[ui.row, { gap: 6, flexWrap: 'wrap' }]}>
         {['Piece', 'KG'].map((units) => {
-          const selected =
-            units === 'KG'
-              ? fields.units.toLowerCase() === 'kg'
-              : /^(pcs?|pieces?)$/i.test(fields.units);
+          const selected = unit === stockUnit(units);
           return (
             <Pressable
               key={units}

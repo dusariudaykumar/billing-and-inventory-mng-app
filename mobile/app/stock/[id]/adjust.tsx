@@ -160,7 +160,9 @@ function Adjustment({
             />
           ))}
         </View>
-        {amount && !valid ? (
+        {error ? (
+          <ErrorCard error={error} retry={save} />
+        ) : isLoading ? null : amount && !valid ? (
           <Text style={[ui.hint, { color: color.red }]}>
             Enter a quantity above zero.
           </Text>
@@ -191,14 +193,15 @@ function Adjustment({
           </View>
         )}
       </View>
-      {error && <ErrorCard error={error} retry={save} />}
-      <Button
-        label='Save'
-        style={{ marginTop: 'auto' }}
-        disabled={!valid}
-        busy={isLoading}
-        onPress={save}
-      />
+      {!error && (
+        <Button
+          label='Save'
+          style={{ marginTop: 'auto' }}
+          disabled={!valid}
+          busy={isLoading}
+          onPress={save}
+        />
+      )}
     </Sheet>
   );
 }
