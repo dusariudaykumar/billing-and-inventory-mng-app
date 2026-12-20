@@ -48,3 +48,41 @@ describe('recent bills on the dashboard', () => {
     });
   });
 });
+
+describe('monthly sales on the dashboard', () => {
+  it('counts each bill in its India month', async () => {
+    const year = Number(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' })
+        .format(new Date())
+        .slice(0, 4)
+    );
+    const customer = await store.call('POST', '/api/customers', {
+      name: 'Srinivas Rao',
+      companyName: 'Srinivas Rao',
+      contactDetails: { phone: '9876500031' },
+    });
+    expect(customer.status).toBe(201);
+    const item = await store.addItem({ sellingPrice: 1000, quantity: 10 });
+    for (const [invoiceNumber, invoiceDate] of [
+      ['#0001', `${year}-01-01T00:30:00+05:30`],
+      ['#0002', `${year}-03-01T00:30:00+05:30`],
+    ]) {
+      const bill = await store.call(
+        'POST',
+        '/api/sales',
+        store.invoiceBody(customer.body.data, [{ item, quantity: 1 }], {
+          invoiceNumber,
+          invoiceDate,
+        })
+      );
+      expect(bill.status).toBe(201);
+    }
+
+    const response = await store.call('GET', '/api/dashboard');
+
+    const months = response.body.data.monthlySalesData;
+    expect(months[0]).toMatchObject({ month: 'Jan', sales: 1, revenue: 1000 });
+    expect(months[1]).toMatchObject({ month: 'Feb', sales: 0 });
+    expect(months[2]).toMatchObject({ month: 'Mar', sales: 1, revenue: 1000 });
+  });
+});
