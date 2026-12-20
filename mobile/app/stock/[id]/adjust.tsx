@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { nanoid } from '@reduxjs/toolkit';
 import { Keyboard, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
@@ -16,7 +17,11 @@ import { ErrorCard, useSnackbar } from '@/ui/feedback';
 import { Sheet } from '@/ui/sheet';
 import { color, motion, ui } from '@/ui/theme';
 
-const drafts = new WeakMap<Item, { action: string; amount: string }>();
+type StockChange = { addQuantity: number; clientRequestId: string };
+const drafts = new WeakMap<
+  Item,
+  { action: string; amount: string; request?: StockChange }
+>();
 
 function Adjustment({
   item,
@@ -31,6 +36,7 @@ function Adjustment({
     const draft = drafts.get(item);
     return draft?.action === action ? draft.amount : '';
   });
+  const request = useRef(drafts.get(item)?.request);
   const [adjust, { isLoading, error, reset }] = api.useAddStockMutation();
   const notify = useSnackbar();
   const unit = stockUnit(item.units);
@@ -54,7 +60,10 @@ function Adjustment({
   async function save() {
     if (!valid || isLoading) return;
     Keyboard.dismiss();
-    const result = await adjust({ id: item._id, addQuantity: change });
+    if (request.current?.addQuantity !== change) {
+      request.current = { addQuantity: change, clientRequestId: nanoid() };
+    }
+    const result = await adjust({ id: item._id, ...request.current });
     if (result.data) {
       drafts.delete(item);
       router.back();
@@ -71,7 +80,7 @@ function Adjustment({
       title='Change stock'
       busy={isLoading}
       onClose={() => {
-        drafts.set(item, { action, amount });
+        drafts.set(item, { action, amount, request: request.current });
         router.back();
       }}
     >

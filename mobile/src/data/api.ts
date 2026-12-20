@@ -254,7 +254,10 @@ export const api = createApi({
       }),
       invalidatesTags: itemTags,
     }),
-    addStock: build.mutation<Item, { id: string; addQuantity: number }>({
+    addStock: build.mutation<
+      Item,
+      { id: string; addQuantity: number; clientRequestId: string }
+    >({
       query: ({ id, ...body }) => ({
         url: 'inventory',
         method: 'PATCH',
