@@ -12,11 +12,12 @@ import { router } from 'expo-router';
 import Box from 'lucide-react-native/icons/box';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import UserRound from 'lucide-react-native/icons/user-round';
+import Banknote from 'lucide-react-native/icons/banknote';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
 import { api } from '@/data/api';
 import { useSession } from '@/data/session';
 import { formatDate, money, startOfDay } from '@/format';
-import { IconButton } from '@/ui/controls';
+import { Button, IconButton } from '@/ui/controls';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { Divider, ListRow } from '@/ui/list';
 import { newBill, TabScreen } from '@/ui/tab-screen';
@@ -124,6 +125,12 @@ export default function Home() {
             >
               {money(data.stats.totalDue)}
             </Text>
+            <Button
+              icon={Banknote}
+              label='Take payment'
+              onPress={() => router.push('/bill/collect')}
+              style={{ alignSelf: 'flex-start', minHeight: 44, marginTop: 6 }}
+            />
           </View>
         )}
         {today.currentData && (
