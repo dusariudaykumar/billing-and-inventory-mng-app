@@ -127,7 +127,13 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await act(() => root.render(null));
+  invoiceQueryResult.data = { data: loadedInvoice };
 });
+
+const typeInto = (selector: string, value: string) =>
+  act(async () => {
+    Simulate.change(document.querySelector(selector), { target: { value } });
+  });
 
 const submitTheForm = () =>
   act(async () => {
@@ -161,4 +167,23 @@ describe('the web edit screens', { timeout: 60_000 }, () => {
       payload: { name: 'Drill bit', updatedAt: LOADED_UPDATED_AT },
     });
   });
+
+  it('keeps a stock of 0 when an item is renamed', async () => {
+    const InventoryTable = (
+      await import('@/components/inventory/inventory-table')
+    ).default;
+    await act(async () => root.render(createElement(InventoryTable)));
+    await act(async () =>
+      sent.openItemEditor?.({ ...loadedItem, quantity: 0 })
+    );
+
+    await typeInto('input[name="name"]', 'Drill bit 32 mm');
+    await submitTheForm();
+
+    expect(sent.itemUpdate.payload).toMatchObject({
+      name: 'Drill bit 32 mm',
+      quantity: 0,
+    });
+  });
+
 });
