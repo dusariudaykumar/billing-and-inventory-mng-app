@@ -6,6 +6,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -79,6 +80,10 @@ export default function TakePayment() {
   const [method, setMethod] = useState<PaymentMethod>('Cash');
   const [problem, setProblem] = useState<string>();
   const sending = useRef(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  // The result sits below the methods on short phones; bring it into view once the choice is made.
+  const showResult = () =>
+    requestAnimationFrame(() => scroll.current?.scrollToEnd());
 
   const due = data ? toPaise(data.dueAmount) : 0;
   useEffect(() => {
@@ -193,6 +198,7 @@ export default function TakePayment() {
         <View style={{ width: 46 }} />
       </View>
       <ScrollView
+        ref={scroll}
         keyboardShouldPersistTaps='handled'
         contentContainerStyle={ui.content}
       >
@@ -318,6 +324,7 @@ export default function TakePayment() {
                         accessibilityLabel={label}
                         onPress={() => {
                           setMethod(value);
+                          showResult();
                           void Haptics.selectionAsync();
                         }}
                         style={({ pressed }) => [
