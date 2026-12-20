@@ -6,7 +6,6 @@ import {
   type BaseQueryFn,
 } from '@reduxjs/toolkit/query/react';
 import { checkVersion, type UpdateInfo } from './update';
-import { toPaise } from '@/format';
 import { isCurrent, signOut, type Session } from './session';
 import type {
   Credentials,
@@ -16,6 +15,7 @@ import type {
   Dashboard,
   Page,
   Sales,
+  DayTotal,
   Sale,
   Invoice,
   InvoiceInput,
@@ -146,41 +146,33 @@ export const api = createApi({
       query: () => ({ url: 'dashboard' }),
       providesTags: ['Dashboard'],
     }),
-    today: build.query<{ count: number; total: number }, number>({
-      async queryFn(midnight, _api, _options, fetch) {
-        // Dashboard returns only five bills. Sales pages are sorted by creation time.
-        const bills = new Map<string, number>();
-        for (let page = 1; ; page++) {
-          const result = await fetch({
-            url: 'sales',
-            params: { page, limit: 25 },
-          });
-          if (result.error) return { error: result.error };
-          const { sales, totalPages } = result.data as Sales;
-          for (const bill of sales) {
-            if (Date.parse(bill.createdAt) >= midnight)
-              bills.set(bill._id, toPaise(bill.totalAmount));
-          }
-          if (
-            page >= totalPages ||
-            sales.some((bill) => Date.parse(bill.createdAt) < midnight)
-          )
-            break;
+    today: build.query<DayTotal, string>({
+      async queryFn(day, _api, _options, fetch) {
+        const result = await fetch({
+          url: 'sales',
+          params: { sort: 'invoiceDate', limit: 1 },
+        });
+        if (result.error) return { error: result.error };
+        const { dayTotals } = result.data as Sales;
+        if (!Array.isArray(dayTotals)) {
+          return {
+            error: {
+              status: 'CUSTOM_ERROR',
+              message: 'The server did not return daily bill totals.',
+            },
+          };
         }
         return {
-          data: {
-            count: bills.size,
-            total:
-              Array.from(bills.values()).reduce(
-                (sum, value) => sum + value,
-                0
-              ) / 100,
+          data: dayTotals.find((entry) => entry.day === day) ?? {
+            day,
+            billCount: 0,
+            totalAmount: 0,
           },
         };
       },
       providesTags: ['Sales'],
     }),
-    sales: build.query<Sales, Page>({
+    sales: build.query<Sales, Page & { sort?: 'invoiceDate' | 'createdAt' }>({
       query: (params) => ({ url: 'sales', params }),
       providesTags: ['Sales'],
     }),

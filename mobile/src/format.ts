@@ -1,3 +1,5 @@
+import type { InvoiceStatus } from './data/types';
+
 const rupees = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const date = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric',
@@ -24,6 +26,13 @@ export function formatDate(value: string | Date) {
   return date.format(new Date(value));
 }
 
-export function startOfDay() {
-  return new Date().setHours(0, 0, 0, 0);
+export function indiaDay() {
+  const indiaOffset = 330 * 60 * 1000;
+  return new Date(Date.now() + indiaOffset).toISOString().slice(0, 10);
 }
+
+export const statusLabel: Record<InvoiceStatus, string> = {
+  Paid: 'Paid',
+  'Partially Paid': 'Partly paid',
+  Unpaid: 'Not paid',
+};

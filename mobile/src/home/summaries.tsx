@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Dashboard } from '@/data/types';
-import { money, toPaise } from '@/format';
+import { money, toPaise, statusLabel } from '@/format';
 import { color, ui } from '@/ui/theme';
 import { Divider, ListRow } from '@/ui/list';
 
@@ -133,7 +133,7 @@ export function Totals({ data }: { data: Dashboard }) {
       { name: 'Items', value: stats.totalItems },
     ],
     revenueStatus.map((status) => ({
-      name: status.name === 'Partially Paid' ? 'Partly paid' : status.name,
+      name: statusLabel[status.name],
       value: money(status.value),
     })),
   ];

@@ -15,7 +15,7 @@ import UserRound from 'lucide-react-native/icons/user-round';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
 import { api } from '@/data/api';
 import { useSession } from '@/data/session';
-import { formatDate, money, startOfDay } from '@/format';
+import { formatDate, money, indiaDay, statusLabel } from '@/format';
 import { IconButton } from '@/ui/controls';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { Divider, ListRow } from '@/ui/list';
@@ -23,19 +23,18 @@ import { newBill, TabScreen } from '@/ui/tab-screen';
 import { color, ui } from '@/ui/theme';
 
 function useToday() {
-  const [midnight, setMidnight] = useState(startOfDay);
+  const [day, setDay] = useState(indiaDay);
   useEffect(() => {
-    const refresh = () => setMidnight(startOfDay());
-    const next = new Date(midnight);
-    next.setDate(next.getDate() + 1);
-    const timer = setTimeout(refresh, next.getTime() - Date.now() + 1);
+    const refresh = () => setDay(indiaDay());
+    const next = Date.parse(day + 'T00:00:00+05:30') + 86400000;
+    const timer = setTimeout(refresh, next - Date.now() + 1);
     const listener = AppState.addEventListener('change', refresh);
     return () => {
       clearTimeout(timer);
       listener.remove();
     };
-  }, [midnight]);
-  return midnight;
+  }, [day]);
+  return day;
 }
 
 function Header() {
@@ -76,10 +75,11 @@ function Header() {
 }
 
 export default function Home() {
-  const midnight = useToday();
+  const day = useToday();
+  const date = new Date(day + 'T12:00:00');
   const { data, isLoading, error, refetch, isFetching } =
     api.useDashboardQuery();
-  const today = api.useTodayQuery(midnight);
+  const today = api.useTodayQuery(day);
   const loadError = error ?? today.error;
   function refresh() {
     refetch();
@@ -99,7 +99,7 @@ export default function Home() {
       >
         <Header />
         <Text style={ui.hint}>
-          {new Date(midnight).toLocaleDateString('en-IN', {
+          {date.toLocaleDateString('en-IN', {
             weekday: 'long',
             day: 'numeric',
             month: 'long',
@@ -129,18 +129,21 @@ export default function Home() {
         {today.currentData && (
           <View style={[ui.card, { padding: 16, gap: 6 }]}>
             <View style={ui.spread}>
-              <Text style={ui.label}>Bills created today</Text>
+              <Text style={ui.label}>Today</Text>
               <Text style={ui.hint}>
-                {today.currentData.count}{' '}
-                {today.currentData.count === 1 ? 'bill' : 'bills'}
+                {today.currentData.billCount}{' '}
+                {today.currentData.billCount === 1 ? 'bill' : 'bills'}
               </Text>
             </View>
-            <Text style={ui.title}>{money(today.currentData.total)}</Text>
+            <Text style={ui.title}>{money(today.currentData.totalAmount)}</Text>
           </View>
         )}
         {data && (
           <>
-            <MonthlySales months={data.monthlySalesData} date={midnight} />
+            <MonthlySales
+              months={data.monthlySalesData}
+              date={date.getTime()}
+            />
             <View style={ui.spread}>
               <Text style={ui.label}>Running low</Text>
               <Text style={ui.link} onPress={() => router.navigate('/stock')}>
@@ -215,7 +218,7 @@ export default function Home() {
                             },
                           ]}
                         >
-                          {bill.status}
+                          {statusLabel[bill.status]}
                         </Text>
                       </View>
                     }
