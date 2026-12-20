@@ -71,7 +71,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { asPath } = useRouter();
   const { setOpenMobile } = useSidebar();
 
-  // The layout persists across pages, so the phone menu must close itself after each page change.
+  // The layout persists across pages, so Back and Forward must close the phone menu too.
   React.useEffect(() => {
     setOpenMobile(false);
   }, [asPath, setOpenMobile]);
@@ -82,7 +82,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size='lg' asChild>
-              <Link href='/'>
+              <Link href='/' onClick={() => setOpenMobile(false)}>
                 <div className='bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg'>
                   <Avatar className='h-8 w-8 rounded-lg'>
                     <AvatarImage src='/srd-logo.webp' alt='logo' />
