@@ -1,0 +1,96 @@
+import type { ExpoConfig } from 'expo/config';
+
+const test = process.env.APP_VARIANT === 'test';
+const url = process.env.EXPO_PUBLIC_API_URL ?? '';
+const server = URL.canParse(url) ? new URL(url) : null;
+if (test) {
+  if (
+    !/^http:\/\/127\.0\.0\.1:\d+$/.test(url) ||
+    !server ||
+    server.port === '0'
+  ) {
+    throw new Error(
+      'Set EXPO_PUBLIC_API_URL to http://127.0.0.1:<port> for the test APK.'
+    );
+  }
+} else if (server?.protocol !== 'https:' || server.origin !== url) {
+  throw new Error(
+    'Set EXPO_PUBLIC_API_URL to the HTTPS server origin without a trailing slash for the release APK.'
+  );
+}
+
+const updateUrl = process.env.EXPO_PUBLIC_UPDATE_URL;
+if (
+  updateUrl &&
+  (!URL.canParse(updateUrl) ||
+    !(
+      updateUrl.startsWith('https://') ||
+      (test && /^http:\/\/127\.0\.0\.1:\d+\//.test(updateUrl))
+    ))
+) {
+  throw new Error(
+    'Set EXPO_PUBLIC_UPDATE_URL to an HTTPS version file or leave it empty. Test builds can also use local HTTP.'
+  );
+}
+
+const config: ExpoConfig = {
+  name: test ? 'SRD Test' : 'SRD Billing',
+  slug: 'srd',
+  scheme: test ? 'srd-test' : 'srd',
+  version: '1.0.0',
+  platforms: ['android'],
+  orientation: 'portrait',
+  userInterfaceStyle: 'light',
+  icon: './assets/icon.png',
+  android: {
+    package: test ? 'in.srd.billing.test' : 'in.srd.billing',
+    versionCode: 1,
+    permissions: updateUrl
+      ? ['android.permission.REQUEST_INSTALL_PACKAGES']
+      : [],
+    allowBackup: false,
+    blockedPermissions: [
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+    ],
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-foreground.png',
+      monochromeImage: './assets/adaptive-monochrome.png',
+      backgroundColor: '#FFD84A',
+    },
+  },
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    [
+      'expo-build-properties',
+      {
+        android: {
+          usesCleartextTraffic: test,
+          buildArchs: ['arm64-v8a', 'x86_64'],
+        },
+      },
+    ],
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        imageWidth: 180,
+        backgroundColor: '#F4F4F0',
+      },
+    ],
+    [
+      'expo-font',
+      {
+        fonts: [
+          'node_modules/@expo-google-fonts/archivo/400Regular/Archivo_400Regular.ttf',
+          'node_modules/@expo-google-fonts/archivo/600SemiBold/Archivo_600SemiBold.ttf',
+          'node_modules/@expo-google-fonts/bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.ttf',
+        ],
+      },
+    ],
+  ],
+};
+
+export default config;
