@@ -7,12 +7,17 @@ import {
 } from './helpers/test-app';
 
 let setup: Awaited<ReturnType<typeof setUpTestApp>>;
+// Failing commits clear the app's connection pool, so failpoints are switched through a client of their own.
+let controlClient: InstanceType<typeof mongoose.mongo.MongoClient>;
 let store: StoreClient;
 let customer: any;
 let item: any;
 
 beforeAll(async () => {
   setup = await setUpTestApp();
+  controlClient = await mongoose.mongo.MongoClient.connect(
+    setup.replSet.getUri()
+  );
   // The server expires an unfinished transaction after 60 s by default; 2 s keeps the test short.
   await mongoose.connection.db
     .admin()
@@ -20,6 +25,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await controlClient.close();
   await setup.tearDown();
 });
 
@@ -30,11 +36,14 @@ beforeEach(async () => {
 });
 
 const setCommitFailure = (mode: 'alwaysOn' | 'off') =>
-  mongoose.connection.db.admin().command({
-    configureFailPoint: 'failCommand',
-    mode,
-    data: { failCommands: ['commitTransaction'], closeConnection: true },
-  });
+  controlClient
+    .db()
+    .admin()
+    .command({
+      configureFailPoint: 'failCommand',
+      mode,
+      data: { failCommands: ['commitTransaction'], closeConnection: true },
+    });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
