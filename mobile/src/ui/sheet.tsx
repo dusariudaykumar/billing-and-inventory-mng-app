@@ -77,7 +77,7 @@ export function Sheet({
         <BottomSheet
           ref={sheet}
           onClose={onClose}
-          snapPoints={['92%']}
+          snapPoints={['100%']}
           enableDynamicSizing={false}
           topInset={insets.top}
           enablePanDownToClose={!busy}
