@@ -43,7 +43,6 @@ export const conflict = 'Changed on another device. Reload.';
 function describeError(error: FetchBaseQueryError): ApiError {
   const status =
     error.status === 'PARSING_ERROR' ? error.originalStatus : error.status;
-  if (status === 409) return { status, message: conflict };
   if (status === 503)
     return { status, message: 'The server is unavailable. Please try again.' };
   if (typeof status !== 'number')
@@ -58,6 +57,8 @@ function describeError(error: FetchBaseQueryError): ApiError {
     'message' in data &&
     typeof data.message === 'string'
       ? data.message
+      : status === 409
+      ? conflict
       : `The request failed (HTTP ${status}).`;
   return { status, message };
 }
@@ -184,6 +185,11 @@ export const api = createApi({
       query: (params) => ({ url: 'sales', params }),
       providesTags: ['Sales'],
     }),
+    lastInvoice: build.query<Sale | null, void>({
+      query: () => ({ url: 'sales', params: { page: 1, limit: 1 } }),
+      transformResponse: (data: Sales) => data.sales[0] ?? null,
+      providesTags: ['Sales'],
+    }),
     invoice: build.query<Invoice, string>({
       query: (id) => ({ url: 'sales', params: { id } }),
       providesTags: ['Sales'],
@@ -206,7 +212,12 @@ export const api = createApi({
     }),
     addPayment: build.mutation<
       Sale,
-      { id: string; amount: number; paymentMethod: PaymentMethod }
+      {
+        id: string;
+        amount: number;
+        paymentMethod: PaymentMethod;
+        clientRequestId: string;
+      }
     >({
       query: ({ id, ...body }) => ({
         url: 'sales',
