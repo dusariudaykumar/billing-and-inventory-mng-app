@@ -17,10 +17,9 @@ import { ErrorCard, useSnackbar } from '@/ui/feedback';
 import { Sheet } from '@/ui/sheet';
 import { color, motion, ui } from '@/ui/theme';
 
-type StockChange = { addQuantity: number; clientRequestId: string };
 const drafts = new WeakMap<
   Item,
-  { action: string; amount: string; request?: StockChange }
+  { action: string; amount: string; clientRequestId?: string }
 >();
 
 function Adjustment({
@@ -37,7 +36,10 @@ function Adjustment({
     return draft?.action === action ? draft.amount : '';
   });
   const saving = useRef(false);
-  const request = useRef(drafts.get(item)?.request);
+  // A lost reply can hide a successful save, even if the user edits the amount before retrying.
+  const [clientRequestId] = useState(
+    () => drafts.get(item)?.clientRequestId ?? nanoid()
+  );
   const [adjust, { isLoading, error, reset }] = api.useAddStockMutation();
   const notify = useSnackbar();
   const unit = stockUnit(item.units);
@@ -62,10 +64,11 @@ function Adjustment({
     if (!valid || saving.current) return;
     saving.current = true;
     Keyboard.dismiss();
-    if (request.current?.addQuantity !== change) {
-      request.current = { addQuantity: change, clientRequestId: nanoid() };
-    }
-    const result = await adjust({ id: item._id, ...request.current });
+    const result = await adjust({
+      id: item._id,
+      addQuantity: change,
+      clientRequestId,
+    });
     if (!result.data) {
       saving.current = false;
       return;
@@ -94,7 +97,9 @@ function Adjustment({
         )
       }
       onClose={() => {
-        drafts.set(item, { action, amount, request: request.current });
+        if (error && 'status' in error && error.status === 409)
+          drafts.delete(item);
+        else drafts.set(item, { action, amount, clientRequestId });
         router.back();
       }}
     >
