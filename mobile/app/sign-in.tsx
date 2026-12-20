@@ -95,7 +95,7 @@ export default function SignIn() {
         />
         <Text
           variant='title'
-          className={cn('text-[36px] leading-[44px]', compact ? 'mt-2.5' : 'mt-6')}
+          className={cn('text-[36px] leading-[53px]', compact ? 'mt-2.5' : 'mt-6')}
         >
           SRD Billing
         </Text>
@@ -135,6 +135,7 @@ export default function SignIn() {
           autoCapitalize='none'
           keyboardType='email-address'
           autoCorrect={false}
+          help={register ? 'Use an approved email address.' : undefined}
         />
         <FormField
           control={form.control}
@@ -166,11 +167,11 @@ export default function SignIn() {
         >
           <Text>{register ? 'Back to sign in' : 'Create account'}</Text>
         </Button>
-        <Text variant='hint' className='text-center'>
-          {register
-            ? 'Use an approved email address.'
-            : 'Forgot password? Ask the owner to reset it.'}
-        </Text>
+        {!register && (
+          <Text variant='hint' className='text-center'>
+            Forgot password? Ask the owner to reset it.
+          </Text>
+        )}
       </View>
       <View className='flex-row items-center justify-center gap-1.5'>
         <Icon as={LockKeyhole} size={16} className='text-muted-foreground' />

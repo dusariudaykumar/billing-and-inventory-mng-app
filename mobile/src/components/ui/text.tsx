@@ -15,12 +15,12 @@ const textVariants = cva(
     variants: {
       variant: {
         default: '',
-        title: 'font-display text-foreground text-[30px] leading-[38px] tracking-[-0.6px]',
-        heading: 'font-display text-foreground text-[21px] leading-[28px] tracking-[-0.2px]',
-        label: 'font-label text-foreground',
+        title: 'font-display text-foreground text-[30px] leading-[44px] tracking-[-0.6px]',
+        heading: 'font-display text-foreground text-[21px] leading-[31px] tracking-[-0.2px]',
+        label: 'font-label text-foreground leading-6',
         hint: 'text-muted-foreground text-sm leading-5',
         link: 'font-label text-blue text-[15px]',
-        amount: 'font-display text-foreground text-[17px] tabular-nums',
+        amount: 'font-display text-foreground text-[17px] leading-[25px] tabular-nums',
       },
     },
     defaultVariants: {

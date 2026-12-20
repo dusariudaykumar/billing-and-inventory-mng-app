@@ -137,7 +137,7 @@ export default function Home() {
               variant='title'
               adjustsFontSizeToFit
               numberOfLines={1}
-              className='text-[44px] leading-[54px]'
+              className='text-[44px] leading-[65px]'
             >
               {money(data.stats.totalDue)}
             </Text>
