@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image,
   Keyboard,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -47,6 +48,11 @@ export default function SignIn() {
   const disabled = !email.trim() || !password || (register && !name.trim());
   const insets = useSafeAreaInsets();
   const compact = useWindowDimensions().height < 740;
+  const scroll = useRef<ScrollViewInstance>(null);
+  // On short phones the error card pushes the submit button below the screen edge.
+  useEffect(() => {
+    if (error) scroll.current?.scrollToEnd();
+  }, [error]);
 
   async function submit() {
     Keyboard.dismiss();
@@ -74,6 +80,7 @@ export default function SignIn() {
   }
   return (
     <ScrollView
+      ref={scroll}
       keyboardShouldPersistTaps='handled'
       className='bg-background flex-1'
       contentContainerClassName='grow'
