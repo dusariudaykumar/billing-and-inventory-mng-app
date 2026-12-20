@@ -89,7 +89,8 @@ export const startTestApp = async (mongoUri: string) => {
 
   const stop = async () => {
     await new Promise((resolve) => server.close(resolve));
-    await mongoose.disconnect();
+    // A pooled connection closed by socketTimeoutMS while idle never finishes a graceful close in driver 4.12.
+    await mongoose.connection.close(true);
   };
 
   return { baseUrl, request, stop };

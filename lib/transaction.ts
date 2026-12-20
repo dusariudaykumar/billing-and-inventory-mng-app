@@ -2,28 +2,85 @@ import {
   DatabaseUnavailableError,
   isDatabaseUnavailable,
 } from '@/lib/api-error';
+import logger from '@/lib/logger';
 import mongoose, { ClientSession } from 'mongoose';
 
-/** Runs the work in one MongoDB transaction and retries write conflicts, as withTransaction does. */
+// withTransaction retries for 120 s; retries stop after 6 s so the request still answers within 10 s.
+const TRANSACTION_BUDGET_MS = 6000;
+
+const hasErrorLabel = (error: unknown, label: string) =>
+  error instanceof mongoose.mongo.MongoError && error.hasErrorLabel(label);
+
+/** A write conflict is retried; a lost connection before the commit is not, so it answers 503 at once. */
+const isWriteConflict = (error: unknown) =>
+  hasErrorLabel(error, 'TransientTransactionError') &&
+  !isDatabaseUnavailable(error);
+
+const throwIfOutOfTime = (deadline: number, error: unknown) => {
+  if (Date.now() >= deadline) throw new DatabaseUnavailableError(error);
+};
+
+const runUntilCommitted = async <T>(
+  session: ClientSession,
+  work: (session: ClientSession) => Promise<T>,
+  deadline: number
+): Promise<T> => {
+  for (;;) {
+    session.startTransaction();
+    let result: T;
+    try {
+      result = await work(session);
+    } catch (error) {
+      if (!isWriteConflict(error)) throw error;
+      await session.abortTransaction();
+      throwIfOutOfTime(deadline, error);
+      continue;
+    }
+
+    for (;;) {
+      try {
+        await session.commitTransaction();
+        return result;
+      } catch (error) {
+        // An unfinished commit keeps its writes locked until the server expires it, so it is retried even after a lost connection.
+        if (hasErrorLabel(error, 'UnknownTransactionCommitResult')) {
+          throwIfOutOfTime(deadline, error);
+          continue;
+        }
+        if (!isWriteConflict(error)) throw error;
+        throwIfOutOfTime(deadline, error);
+        break;
+      }
+    }
+  }
+};
+
+/** Runs the work in one MongoDB transaction, retrying write conflicts only within the time budget. */
 export const runInTransaction = async <T>(
   work: (session: ClientSession) => Promise<T>
 ): Promise<T> => {
   const session = await mongoose.startSession();
   try {
-    let result: T | undefined;
-    await session.withTransaction(async () => {
-      try {
-        result = await work(session);
-      } catch (error) {
-        // withTransaction retries transient errors for 120 s; an unreachable database must fail fast with 503.
-        if (isDatabaseUnavailable(error)) {
-          throw new DatabaseUnavailableError(error);
-        }
-        throw error;
-      }
-    });
-    return result as T;
-  } finally {
+    const result = await runUntilCommitted(
+      session,
+      work,
+      Date.now() + TRANSACTION_BUDGET_MS
+    );
     await session.endSession();
+    return result;
+  } catch (error) {
+    if (!isDatabaseUnavailable(error)) {
+      await session.endSession();
+      throw error;
+    }
+    // Ending the session aborts the transaction, which on a hung connection waits two socket timeouts; the 503 does not wait.
+    session
+      .endSession()
+      .catch((endError) =>
+        logger(endError, 'Ending a failed transaction session failed:')
+      );
+    throw error instanceof DatabaseUnavailableError
+      ? error
+      : new DatabaseUnavailableError(error);
   }
 };
