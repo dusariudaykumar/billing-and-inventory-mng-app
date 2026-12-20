@@ -26,7 +26,7 @@ EXPO_PUBLIC_API_URL=https://billing.example.com scripts/build-apk.sh release
 
 The result is `dist/srd-release.apk` with package name `in.srd.billing`. The first build creates the signing key and password file in `~/.config/srd-app/`. Back up both files together in a secure location. Keep the same key for updates. Never commit either file.
 
-Both commands regenerate `android/` and use Gradle's release build with Hermes. Each APK contains arm64-v8a and x86_64. Make native changes in the Expo config or build scripts.
+Both builds use Gradle release mode and Hermes. The test APK contains only x86_64 for Redroid. The signed release contains arm64-v8a and x86_64. The script regenerates the Android project when Expo detects a native configuration or dependency change. Keep native changes in the Expo config or build scripts.
 
 ## Shared code
 

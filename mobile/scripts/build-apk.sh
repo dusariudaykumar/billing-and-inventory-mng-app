@@ -7,12 +7,31 @@ case "${1:-}" in
 esac
 export NODE_ENV=production CI=1
 npx expo config --type public >/dev/null
-npx expo prebuild --clean --platform android --no-install
 if [[ "$APP_VARIANT" == release ]]; then
   scripts/signing-key.sh
-  cat scripts/signing.gradle >> android/app/build.gradle
 fi
-(cd android && ./gradlew :app:assembleRelease -PhermesEnabled=true -Pkotlin.compiler.execution.strategy=in-process --max-workers=3 -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g")
+
+native_hash=$(node scripts/native-hash.cjs)
+if [[ ! -x android/gradlew || ! -f android/.srd-hash || "$(< android/.srd-hash)" != "$native_hash" ]]; then
+  npx expo prebuild --clean --platform android --no-install
+  cat scripts/bundle.gradle >> android/app/build.gradle
+  if [[ "$APP_VARIANT" == release ]]; then
+    cat scripts/signing.gradle >> android/app/build.gradle
+  fi
+  printf '%s\n' "$native_hash" > android/.srd-hash
+fi
+
+lock="$HOME/.claude/orchestrate/srd-android-app/tools/with-build-lock.sh"
+runner=()
+if [[ -f "$lock" ]]; then
+  runner=("$lock")
+fi
+(
+  cd android
+  "${runner[@]}" ./gradlew :app:assembleRelease -PhermesEnabled=true \
+    -Pkotlin.compiler.execution.strategy=in-process --max-workers=3 \
+    -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g"
+)
 mkdir -p dist
 cp android/app/build/outputs/apk/release/app-release.apk "dist/srd-$APP_VARIANT.apk"
 echo "Built $PWD/dist/srd-$APP_VARIANT.apk"

@@ -68,7 +68,7 @@ const config: ExpoConfig = {
       {
         android: {
           usesCleartextTraffic: test,
-          buildArchs: ['arm64-v8a', 'x86_64'],
+          buildArchs: test ? ['x86_64'] : ['arm64-v8a', 'x86_64'],
         },
       },
     ],
