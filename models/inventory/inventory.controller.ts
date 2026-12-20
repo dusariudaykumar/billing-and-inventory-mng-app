@@ -1,15 +1,25 @@
+import { ApiRequestError, sendErrorResponse } from '@/lib/api-error';
+import {
+  CLIENT_REQUEST_ID_MESSAGE,
+  isClientRequestId,
+} from '@/lib/client-request-id';
 import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
+import {
+  hasAtMostThreeDecimals,
+  isBelowOneGram,
+  roundToGrams,
+  STOCK_DECIMALS_MESSAGE,
+} from '@/lib/stock-quantity';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
 import {
   addNewItemToInventory,
+  addStock,
   deleteInventoryItemById,
   getAllItemsFromInventory,
-  getInventoryItemById,
   isInventoryItemExists,
   updateInventoryItem,
 } from '@/models/inventory/inventory.service';
-import logger from 'lib/logger';
 import mongoose from 'mongoose';
 import { NextApiRequest, NextApiResponse } from 'next';
 
@@ -56,11 +66,7 @@ export const getInventoryHandler = async (
     );
     return res.status(200).json({ success: true, data: inventory });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Inventory API Error:');
   }
 };
 
@@ -113,55 +119,47 @@ export const addInventoryItemHandler = async (
       message: 'Item already exists in the inventory.',
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Inventory API Error:');
   }
 };
 
+const readItemTarget = (req: NextApiRequest) => {
+  const storeId = req.query.storeId as string;
+  const { id } = req.query;
+  if (!storeId) {
+    throw new ApiRequestError(400, 'Store ID is required');
+  }
+  if (!id || typeof id !== 'string' || !mongoose.isValidObjectId(id)) {
+    throw new ApiRequestError(400, 'Invalid ID.');
+  }
+  return {
+    storeObjectId: convertStoreIdToObjectId(storeId),
+    itemId: new mongoose.Types.ObjectId(id),
+  };
+};
+
 /**
- * Handles updating an inventory item by ID.
+ * Handles updating an inventory item by ID. The caller sends the `updatedAt` of the copy it loaded.
  */
 export const updateInventoryItemHandler = async (
   req: NextApiRequest,
   res: NextApiResponse
 ) => {
   try {
-    const storeId = req.query.storeId as string;
-    const { id } = req.query;
-    const payload = req.body;
-
-    if (!storeId) {
+    const { storeObjectId, itemId } = readItemTarget(req);
+    const loadedUpdatedAt = new Date(req.body?.updatedAt);
+    if (!req.body?.updatedAt || Number.isNaN(loadedUpdatedAt.getTime())) {
       return res.status(400).json({
         success: false,
-        message: 'Store ID is required',
+        message: 'updatedAt of the loaded item is required.',
       });
     }
 
-    if (!id || typeof id !== 'string')
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid ID.',
-      });
-
-    const storeObjectId = convertStoreIdToObjectId(storeId);
-    const objId = new mongoose.Types.ObjectId(id as string);
-
-    // Check if item exists
-    const existingItem = await getInventoryItemById(storeObjectId, objId);
-    if (!existingItem) {
-      return res.status(404).json({
-        success: false,
-        message: 'Item not found.',
-      });
-    }
-
-    // Update the item
     const updatedItem = await updateInventoryItem(
       storeObjectId,
-      objId,
-      payload
+      itemId,
+      req.body,
+      loadedUpdatedAt
     );
     return res.status(200).json({
       success: true,
@@ -169,11 +167,54 @@ export const updateInventoryItemHandler = async (
       message: 'Item updated successfully.',
     });
   } catch (error) {
-    logger(error, 'Inventory API Error:');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again',
+    return sendErrorResponse(res, error, 'Inventory API Error:');
+  }
+};
+
+export const addStockHandler = async (
+  req: NextApiRequest,
+  res: NextApiResponse
+) => {
+  try {
+    const { storeObjectId, itemId } = readItemTarget(req);
+    const { addQuantity, clientRequestId } = req.body ?? {};
+    if (!isClientRequestId(clientRequestId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: CLIENT_REQUEST_ID_MESSAGE });
+    }
+    if (
+      typeof addQuantity !== 'number' ||
+      !Number.isFinite(addQuantity) ||
+      isBelowOneGram(addQuantity)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'addQuantity must be a number other than 0: above 0 adds stock, below 0 removes it.',
+      });
+    }
+
+    if (!hasAtMostThreeDecimals(addQuantity)) {
+      return res.status(400).json({
+        success: false,
+        message: `addQuantity ${STOCK_DECIMALS_MESSAGE}`,
+      });
+    }
+
+    const item = await addStock(
+      storeObjectId,
+      itemId,
+      roundToGrams(addQuantity),
+      clientRequestId
+    );
+    return res.status(200).json({
+      success: true,
+      data: item,
+      message: addQuantity > 0 ? 'Stock added.' : 'Stock removed.',
     });
+  } catch (error) {
+    return sendErrorResponse(res, error, 'Inventory API Error:');
   }
 };
 
@@ -204,10 +245,6 @@ export const deleteInventoryItemByIdHandler = async (
       .status(200)
       .json({ success: true, message: 'Item removed successfully.' });
   } catch (error) {
-    logger(error, 'Sales API Error:');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again',
-    });
+    return sendErrorResponse(res, error, 'Inventory API Error:');
   }
 };

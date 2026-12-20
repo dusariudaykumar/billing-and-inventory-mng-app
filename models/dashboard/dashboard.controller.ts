@@ -1,4 +1,4 @@
-import logger from '@/lib/logger';
+import { sendErrorResponse } from '@/lib/api-error';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { fetchDashboardData } from './dashboard.service';
@@ -38,10 +38,6 @@ export const getDashboardData = async (
 
     return res.status(200).json({ success: true, data: dashboard });
   } catch (error) {
-    logger(error, 'Error fetching dashboard data');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Error fetching dashboard data');
   }
 };

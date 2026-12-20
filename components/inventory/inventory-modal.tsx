@@ -51,11 +51,11 @@ export const ItemModal: React.FC<Props> = ({
   const form = useForm<InventoryFormData>({
     resolver: zodResolver(inventorySchema),
     defaultValues: {
-      name: item?.name || DEFAULT_VALUES.name,
-      purchasePrice: item?.purchasePrice || DEFAULT_VALUES.purchasePrice,
-      sellingPrice: item?.sellingPrice || DEFAULT_VALUES.sellingPrice,
-      quantity: item?.quantity || DEFAULT_VALUES.quantity,
-      units: item?.units || DEFAULT_VALUES.units,
+      name: item?.name ?? DEFAULT_VALUES.name,
+      purchasePrice: item?.purchasePrice ?? DEFAULT_VALUES.purchasePrice,
+      sellingPrice: item?.sellingPrice ?? DEFAULT_VALUES.sellingPrice,
+      quantity: item?.quantity ?? DEFAULT_VALUES.quantity,
+      units: item?.units ?? DEFAULT_VALUES.units,
     },
   });
 
