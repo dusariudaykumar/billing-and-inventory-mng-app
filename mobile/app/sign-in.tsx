@@ -6,6 +6,7 @@ import {
   ScrollView,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LockKeyhole from 'lucide-react-native/icons/lock-keyhole';
@@ -26,6 +27,7 @@ export default function SignIn() {
   const { isLoading, error } = register ? signupState : loginState;
   const disabled = !email.trim() || !password || (register && !name.trim());
   const insets = useSafeAreaInsets();
+  const compact = useWindowDimensions().height < 740;
 
   async function submit() {
     Keyboard.dismiss();
@@ -52,8 +54,8 @@ export default function SignIn() {
         style={{
           backgroundColor: color.yellow,
           padding: 24,
-          paddingTop: insets.top + 36,
-          paddingBottom: 44,
+          paddingTop: insets.top + (compact ? 16 : 36),
+          paddingBottom: compact ? 18 : 44,
           overflow: 'hidden',
         }}
       >
@@ -83,14 +85,16 @@ export default function SignIn() {
         <Image
           source={require('../assets/mark.png')}
           style={{
-            width: 72,
-            height: 72,
+            width: compact ? 54 : 72,
+            height: compact ? 54 : 72,
             borderRadius: 20,
             borderWidth: 1,
             borderColor: '#10141829',
           }}
         />
-        <Text style={[ui.title, { fontSize: 36, marginTop: 24 }]}>
+        <Text
+          style={[ui.title, { fontSize: 36, marginTop: compact ? 10 : 24 }]}
+        >
           SRD Billing
         </Text>
         <Text
@@ -102,7 +106,9 @@ export default function SignIn() {
           Bills, stock and dues for every SRD store.
         </Text>
       </View>
-      <View style={[ui.content, { paddingTop: 28, flexGrow: 1 }]}>
+      <View
+        style={[ui.content, { paddingTop: compact ? 16 : 28, flexGrow: 1 }]}
+      >
         {register && (
           <Field
             label='Full name'

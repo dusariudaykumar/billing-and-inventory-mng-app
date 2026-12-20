@@ -28,9 +28,10 @@ export default function RootLayout() {
                 <Stack.Screen name='(tabs)' />
                 <Stack.Screen name='more' />
                 <Stack.Screen name='guide' />
-              </Stack.Protected>
-              <Stack.Protected guard={!!session}>
                 <Stack.Screen name='stores' />
+              </Stack.Protected>
+              <Stack.Protected guard={!!session && !session.store}>
+                <Stack.Screen name='pick-store' />
               </Stack.Protected>
               <Stack.Protected guard={!session}>
                 <Stack.Screen name='sign-in' />
