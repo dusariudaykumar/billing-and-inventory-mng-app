@@ -15,7 +15,6 @@ const ignoreLaterWrites = (res: NextApiResponse) => {
   res.end = () => res;
 };
 
-/** Answers 503 when the handler has not answered within the request deadline. */
 export const withRequestDeadline =
   (handler: ApiHandler) =>
   async (req: NextApiRequest, res: NextApiResponse) => {
