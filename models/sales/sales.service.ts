@@ -9,7 +9,7 @@ import {
   hasAtMostThreeDecimals,
   quantityAfterAdding,
   isBelowOneGram,
-  isNegligibleStockChange,
+  toMilligrams,
   STOCK_DECIMALS_MESSAGE,
 } from '@/lib/stock-quantity';
 import {
@@ -295,7 +295,7 @@ const toItemStockChanges = ({ sold = [], returned = [] }: StockMove) => {
   addLines(sold, 1);
   addLines(returned, -1);
   return Array.from(changes.values()).filter(
-    (change) => !isNegligibleStockChange(change.soldQuantity)
+    (change) => toMilligrams(change.soldQuantity) !== 0
   );
 };
 

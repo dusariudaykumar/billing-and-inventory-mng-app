@@ -123,6 +123,25 @@ describe('stock in KG', () => {
     expect(await store.getStock(item._id)).toBe(0);
   });
 
+  it('refuses to remove 0.06 KG from an old balance of 0.0595 KG, and keeps it', async () => {
+    const item = await store.addItem({ quantity: 1, units: 'KG' });
+    const Inventory = (await import('@/models/inventory/inventory.model'))
+      .default;
+    // What the old $inc left after an old web bill sold 0.9405 KG from 1 KG.
+    await Inventory.updateOne(
+      { _id: item._id },
+      { $set: { quantity: 1 - 0.9405 } }
+    );
+
+    const response = await store.changeStock(item._id, -0.06);
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe(
+      'Only 0.0595 in stock. Cannot remove 0.06.'
+    );
+    expect(await store.getStock(item._id)).toBe(1 - 0.9405);
+  });
+
   it('refuses an amount that rounds to 0 grams like an amount of 0', async () => {
     const item = await store.addItem({ quantity: 1, units: 'KG' });
 

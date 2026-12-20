@@ -9,10 +9,10 @@ import {
   toKeptRequestId,
 } from '@/lib/client-request-id';
 import {
-  gramsOf,
+  milligramsOf,
   quantityAfterAdding,
-  roundStockQuantity,
-  toGrams,
+  roundToMilligrams,
+  toMilligrams,
 } from '@/lib/stock-quantity';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
 import Inventory from '@/models/inventory/inventory.model';
@@ -100,7 +100,11 @@ export const addStock = async (
   const removeQuantity = -addQuantity;
   const enoughToRemove =
     removeQuantity > 0
-      ? { $expr: { $gte: [gramsOf('$quantity'), toGrams(removeQuantity)] } }
+      ? {
+          $expr: {
+            $gte: [milligramsOf('$quantity'), toMilligrams(removeQuantity)],
+          },
+        }
       : {};
   const fingerprint = fingerprintOf({ addQuantity });
   const keptRequestIds = {
@@ -148,7 +152,7 @@ export const addStock = async (
   }
   throw new ApiRequestError(
     409,
-    `Only ${roundStockQuantity(
+    `Only ${roundToMilligrams(
       current.quantity
     )} in stock. Cannot remove ${removeQuantity}.`
   );
