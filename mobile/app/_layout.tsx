@@ -1,5 +1,6 @@
 import '../global.css';
 import { Stack } from 'expo-router';
+import { LogBox } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -8,6 +9,9 @@ import { useResolveClassNames } from 'uniwind';
 import { DataProvider } from '@/data/provider';
 import { useSession } from '@/data/session';
 import { Toaster } from '@/ui/toaster';
+
+// @gorhom/bottom-sheet passes web-only hook dependencies; the debug banner then covers the tab bar and sheet footers.
+LogBox.ignoreLogs(['Dependencies should only be used on the web']);
 
 export default function RootLayout() {
   const session = useSession();
