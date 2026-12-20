@@ -3,19 +3,22 @@ import { Toaster as SonnerToaster, toast } from 'sonner-native';
 import { useResolveClassNames } from 'uniwind';
 
 export function Toaster() {
-  const toast = useResolveClassNames('bg-foreground rounded-2xl min-h-[54px] px-4');
+  const toastStyle = useResolveClassNames('bg-foreground rounded-2xl min-h-[54px] px-4');
   const title = useResolveClassNames('font-body text-base text-white');
   const action = useResolveClassNames('bg-transparent');
   const actionText = useResolveClassNames('font-label text-base text-yellow');
+  // With no height, Android treats the toast as outside the screen and leaves it out of accessibility (TalkBack, tests).
+  const positioner = useResolveClassNames('h-16');
   return (
     <SonnerToaster
       position='bottom-center'
       offset={212}
       icons={{ info: null }}
+      positionerStyle={positioner}
       duration={5000}
       swipeToDismissDirection='left'
       toastOptions={{
-        style: toast,
+        style: toastStyle,
         titleStyle: title,
         actionButtonStyle: action,
         actionButtonTextStyle: actionText,
