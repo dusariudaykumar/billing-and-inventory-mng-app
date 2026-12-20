@@ -1,61 +1,39 @@
-import { useState } from 'react';
 import { Keyboard } from 'react-native';
 import { api } from '@/data/api';
 import type { Customer } from '@/data/types';
-import { Button, Field } from '@/ui/controls';
+import { Button } from '@/ui/controls';
 import { ErrorCard } from '@/ui/feedback';
 import { Sheet } from '@/ui/sheet';
-
-const initial = { companyName: '', name: '', phone: '', email: '' };
+import { ContactFields, useContactForm, type Contact } from './contact-form';
 
 export function CustomerSheet({
   open,
   onClose,
   onSaved,
   saveLabel = 'Save customer',
+  customer,
 }: {
   open: boolean;
   onClose: () => void;
   onSaved: (customer: Customer) => void;
   saveLabel?: string;
+  /** Edits this customer instead of adding a new one. */
+  customer?: Contact & { _id: string };
 }) {
-  const [fields, setFields] = useState(initial);
-  const [submitted, setSubmitted] = useState(false);
-  const [create, { isLoading, error, reset }] = api.useCreateCustomerMutation();
-  const phone = fields.phone.replace(/[\s-]/g, '').replace(/^\+91/, '');
-  const errors = {
-    companyName: fields.companyName.trim() ? '' : 'Enter the business name.',
-    name: fields.name.trim() ? '' : 'Enter the contact person’s name.',
-    phone: /^\d{10}$/.test(phone) ? '' : 'Enter a 10-digit phone number.',
-    email:
-      !fields.email.trim() ||
-      /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fields.email.trim())
-        ? ''
-        : 'Enter a valid email address.',
-  };
-
-  function field(key: keyof typeof fields) {
-    return {
-      sheet: true,
-      value: fields[key],
-      error: submitted ? errors[key] : undefined,
-      onChangeText: (value: string) =>
-        setFields((previous) => ({ ...previous, [key]: value })),
-    };
-  }
+  const form = useContactForm(customer);
+  const [create, created] = api.useCreateCustomerMutation();
+  const [update, updated] = api.useUpdateCustomerMutation();
+  const { isLoading, error, reset } = customer ? updated : created;
 
   async function save() {
     Keyboard.dismiss();
-    setSubmitted(true);
-    if (isLoading || Object.values(errors).some(Boolean)) return;
-    const result = await create({
-      name: fields.name.trim(),
-      companyName: fields.companyName.trim(),
-      contactDetails: { phone, email: fields.email.trim() || null },
-    });
+    const input = form.submit();
+    if (isLoading || !input) return;
+    const result = customer
+      ? await update({ id: customer._id, ...input })
+      : await create(input);
     if (result.data) {
-      setFields(initial);
-      setSubmitted(false);
+      form.reset();
       onSaved(result.data);
       onClose();
     }
@@ -64,31 +42,17 @@ export function CustomerSheet({
   return (
     <Sheet
       open={open}
-      title='New customer'
+      title={customer ? 'Edit customer' : 'New customer'}
       busy={isLoading}
       onClose={() => {
         reset();
         onClose();
       }}
     >
-      <Field
-        label='Business name'
-        help='Printed on the invoice after "M/s."'
-        {...field('companyName')}
-      />
-      <Field label='Contact person' {...field('name')} />
-      <Field
-        label='Phone'
-        keyboardType='phone-pad'
-        prefix='+91'
-        help='Invoices and reminders go to this number on WhatsApp.'
-        {...field('phone')}
-      />
-      <Field
-        label='Email (optional)'
-        autoCapitalize='none'
-        keyboardType='email-address'
-        {...field('email')}
+      <ContactFields
+        form={form}
+        businessHelp='Printed on the invoice after "M/s."'
+        phoneHelp='Invoices and reminders go to this number on WhatsApp.'
       />
       {error && <ErrorCard error={error} retry={save} />}
       <Button
