@@ -17,7 +17,7 @@ import CreditCard from 'lucide-react-native/icons/credit-card';
 import Landmark from 'lucide-react-native/icons/landmark';
 import type { LucideIcon } from 'lucide-react-native';
 import { api } from '@/data/api';
-import type { InvoiceStatus, PaymentMethod } from '@/data/types';
+import type { Invoice, InvoiceStatus, PaymentMethod } from '@/data/types';
 import { money, toPaise } from '@/format';
 import { Button, IconButton } from '@/ui/controls';
 import { ErrorCard, SkeletonRows, useSnackbar } from '@/ui/feedback';
@@ -34,9 +34,17 @@ const methods: { method: PaymentMethod; label: string; icon: LucideIcon }[] = [
 ];
 
 type Attempt = {
-  amount: number;
-  paymentMethod: PaymentMethod;
-  clientRequestId: string;
+  request: {
+    amount: number;
+    paymentMethod: PaymentMethod;
+    clientRequestId: string;
+  };
+  // What the sheet showed when it was sent; a refresh after a lost reply may already include it.
+  shown: {
+    invoice: Invoice;
+    owed: number | null;
+    otherBills: number | undefined;
+  };
 };
 
 // No reply, or the server's deadline answered first: the payment may already be saved.
@@ -53,7 +61,9 @@ export default function TakePayment() {
   const fresh = { refetchOnMountOrArgChange: true } as const;
   const invoice = api.useInvoiceQuery(id, fresh);
   const loaded = (invoice.fulfilledTimeStamp ?? 0) >= openedAt;
-  const data = loaded ? invoice.currentData : undefined;
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const data =
+    attempt?.shown.invoice ?? (loaded ? invoice.currentData : undefined);
   const customerId = data?.customerId?._id;
   const customer = api.useCustomerQuery(customerId ?? '', {
     skip: !customerId,
@@ -68,8 +78,6 @@ export default function TakePayment() {
   const [amount, setAmount] = useState<string>();
   const [method, setMethod] = useState<PaymentMethod>('Cash');
   const [problem, setProblem] = useState<string>();
-  // One key belongs to one sent amount and method; kept only while its result is unknown.
-  const [attempt, setAttempt] = useState<Attempt | null>(null);
   const sending = useRef(false);
 
   const due = data ? toPaise(data.dueAmount) : 0;
@@ -78,17 +86,23 @@ export default function TakePayment() {
       setAmount(rupeesText(toPaise(data.dueAmount)));
   }, [data, amount]);
 
-  const paise = attempt ? toPaise(attempt.amount) : parseRupees(amount ?? '');
+  const paise = attempt
+    ? toPaise(attempt.request.amount)
+    : parseRupees(amount ?? '');
   const tooMuch = !attempt && paise !== null && paise > due;
   const valid = paise !== null && paise > 0 && !tooMuch;
   const left = valid ? Math.max(due - paise, 0) : due;
   const result: InvoiceStatus = left === 0 ? 'Paid' : 'Partially Paid';
-  const owed = customer.currentData
+  const owed = attempt
+    ? attempt.shown.owed
+    : customer.currentData
     ? toPaise(customer.currentData.stats.dueAmount)
     : null;
-  const otherBills = unpaid.currentData?.invoices.filter(
-    (bill) => bill.id !== id && bill.dueAmount > 0
-  ).length;
+  const otherBills = attempt
+    ? attempt.shown.otherBills
+    : unpaid.currentData?.invoices.filter(
+        (bill) => bill.id !== id && bill.dueAmount > 0
+      ).length;
   const name = data?.customerId
     ? customerTitle(data.customerId)
     : 'The customer';
@@ -126,10 +140,14 @@ export default function TakePayment() {
       return;
     }
     setProblem(undefined);
+    // One key belongs to one sent amount and method; kept only while its result is unknown.
     const next = {
-      amount: paise / 100,
-      paymentMethod: method,
-      clientRequestId: newKey(),
+      request: {
+        amount: paise / 100,
+        paymentMethod: method,
+        clientRequestId: newKey(),
+      },
+      shown: { invoice: data, owed, otherBills },
     };
     setAttempt(next);
     void send(next);
@@ -137,7 +155,7 @@ export default function TakePayment() {
 
   async function send(sent: Attempt) {
     sending.current = true;
-    const outcome = await pay({ id, ...sent });
+    const outcome = await pay({ id, ...sent.request });
     sending.current = false;
     if (outcome.error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -178,7 +196,7 @@ export default function TakePayment() {
         keyboardShouldPersistTaps='handled'
         contentContainerStyle={ui.content}
       >
-        {invoice.error && (
+        {invoice.error && !data && (
           <ErrorCard error={invoice.error} retry={invoice.refetch} />
         )}
         {!data && !invoice.error && <SkeletonRows count={3} />}
@@ -286,7 +304,8 @@ export default function TakePayment() {
                 </Text>
                 <View style={[ui.row, { gap: 8 }]}>
                   {methods.map(({ method: value, label, icon: Icon }) => {
-                    const chosen = value === (attempt?.paymentMethod ?? method);
+                    const chosen =
+                      value === (attempt?.request.paymentMethod ?? method);
                     return (
                       <Pressable
                         key={value}
