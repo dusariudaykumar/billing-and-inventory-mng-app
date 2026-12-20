@@ -1,4 +1,8 @@
 import { ApiRequestError, sendErrorResponse } from '@/lib/api-error';
+import {
+  CLIENT_REQUEST_ID_MESSAGE,
+  isClientRequestId,
+} from '@/lib/client-request-id';
 import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
@@ -167,7 +171,12 @@ export const addStockHandler = async (
 ) => {
   try {
     const { storeObjectId, itemId } = readItemTarget(req);
-    const { addQuantity } = req.body ?? {};
+    const { addQuantity, clientRequestId } = req.body ?? {};
+    if (!isClientRequestId(clientRequestId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: CLIENT_REQUEST_ID_MESSAGE });
+    }
     if (
       typeof addQuantity !== 'number' ||
       !Number.isFinite(addQuantity) ||
@@ -180,7 +189,12 @@ export const addStockHandler = async (
       });
     }
 
-    const item = await addStock(storeObjectId, itemId, addQuantity);
+    const item = await addStock(
+      storeObjectId,
+      itemId,
+      addQuantity,
+      clientRequestId
+    );
     return res.status(200).json({
       success: true,
       data: item,

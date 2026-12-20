@@ -73,24 +73,47 @@ export const updateInventoryItem = async (
   throw new ApiRequestError(409, CHANGED_ON_ANOTHER_DEVICE_MESSAGE);
 };
 
-/** Adds stock, or removes it when addQuantity is below 0; a removal never takes the stock below 0. */
+const KEPT_STOCK_REQUEST_IDS = 50;
+
+/**
+ * Adds stock, or removes it when addQuantity is below 0; a removal never takes the stock below 0.
+ * A repeated clientRequestId changes nothing and returns the item as it is now.
+ */
 export const addStock = async (
   storeId: mongoose.Types.ObjectId,
   id: mongoose.Types.ObjectId,
-  addQuantity: number
+  addQuantity: number,
+  clientRequestId: string
 ) => {
   const removeQuantity = -addQuantity;
   const enoughToRemove =
     removeQuantity > 0 ? { quantity: { $gte: removeQuantity } } : {};
   const item = await Inventory.findOneAndUpdate(
-    { _id: id, storeId, isActive: true, ...enoughToRemove },
-    { $inc: { quantity: addQuantity } },
+    {
+      _id: id,
+      storeId,
+      isActive: true,
+      stockRequestIds: { $ne: clientRequestId },
+      ...enoughToRemove,
+    },
+    {
+      $inc: { quantity: addQuantity },
+      $push: {
+        stockRequestIds: {
+          $each: [clientRequestId],
+          $slice: -KEPT_STOCK_REQUEST_IDS,
+        },
+      },
+    },
     { new: true }
   );
   if (item) return item;
 
   const current = await Inventory.findOne({ _id: id, storeId, isActive: true });
   if (!current) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
+  if (await Inventory.exists({ _id: id, stockRequestIds: clientRequestId })) {
+    return current;
+  }
   throw new ApiRequestError(
     409,
     `Only ${current.quantity} in stock. Cannot remove ${removeQuantity}.`

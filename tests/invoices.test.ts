@@ -507,9 +507,7 @@ describe('stock edits and saved invoices', () => {
       units: 'Piece',
       updatedAt: current.updatedAt,
     });
-    const restock = await store.call('PATCH', `/api/inventory?id=${item._id}`, {
-      addQuantity: 5,
-    });
+    const restock = await store.changeStock(item._id, 5);
     expect([rename.status, restock.status]).toEqual([200, 200]);
 
     const invoice = (await store.call('GET', `/api/sales?id=${invoiceId}`)).body

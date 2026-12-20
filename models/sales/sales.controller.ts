@@ -1,4 +1,8 @@
 import { ApiRequestError, sendErrorResponse } from '@/lib/api-error';
+import {
+  CLIENT_REQUEST_ID_MESSAGE,
+  isClientRequestId,
+} from '@/lib/client-request-id';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { PaymentMethods } from '@/models/sales/interface';
 import { isNonNegativeAmount, toPaise } from '@/models/sales/invoice-money';
@@ -83,11 +87,6 @@ export const handleGetInvoice = async (
     return sendErrorResponse(res, error, 'Sales API Error:');
   }
 };
-
-const isClientRequestId = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && value.length <= 100;
-const CLIENT_REQUEST_ID_MESSAGE =
-  'clientRequestId must be text of 1 to 100 characters.';
 
 /**
  * Handles creating an invoice.

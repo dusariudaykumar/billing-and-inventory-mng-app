@@ -78,9 +78,7 @@ describe('when the MongoDB connection hangs without closing', () => {
           clientRequestId: 'pay-during-hang',
         })
       ),
-      timed(
-        store.call('PATCH', `/api/inventory?id=${item._id}`, { addQuantity: 1 })
-      ),
+      timed(store.changeStock(item._id, 1)),
     ]);
 
     expect(

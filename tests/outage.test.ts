@@ -39,9 +39,7 @@ describe('when MongoDB stops while the server is warm', () => {
       ),
       timed(store.call('GET', '/api/sales')),
       timed(store.call('POST', '/api/sales', invoiceBody)),
-      timed(
-        store.call('PATCH', `/api/inventory?id=${item._id}`, { addQuantity: 1 })
-      ),
+      timed(store.changeStock(item._id, 1)),
     ]);
 
     for (const response of responses) {

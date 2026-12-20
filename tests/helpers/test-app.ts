@@ -187,6 +187,16 @@ export const createStoreClient = (app: TestApp, token: string) => {
     return response.body.data;
   };
 
+  const changeStock = (
+    itemId: string,
+    addQuantity: unknown,
+    clientRequestId = new mongoose.Types.ObjectId().toString()
+  ) =>
+    call('PATCH', `/api/inventory?id=${itemId}`, {
+      addQuantity,
+      clientRequestId,
+    });
+
   const getStock = async (itemId: string) => {
     const Inventory = (await import('@/models/inventory/inventory.model'))
       .default;
@@ -235,6 +245,7 @@ export const createStoreClient = (app: TestApp, token: string) => {
     call,
     addItem,
     addCustomer,
+    changeStock,
     getStock,
     getInvoice,
     invoiceBody,
