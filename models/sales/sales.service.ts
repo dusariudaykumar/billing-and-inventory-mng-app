@@ -11,12 +11,6 @@ interface SalesListOptions {
   limit: number;
 }
 
-const CUSTOMER_SEARCH_FIELDS = [
-  'name',
-  'contactDetails.phone',
-  'contactDetails.email',
-];
-
 /**
  * Fetch one page of sales, newest first, with each invoice's customer.
  */
@@ -62,13 +56,11 @@ const buildSalesListFilter = async (
   search: string | undefined
 ): Promise<mongoose.FilterQuery<ISalesDoc>> => {
   const activeStoreSales = { isActive: true, storeId };
-  const customerConditions = CUSTOMER_SEARCH_FIELDS.flatMap((field) =>
-    textToMongoRegExpStatements(field, search)
-  );
-  if (customerConditions.length === 0) return activeStoreSales;
+  const customerNameConditions = textToMongoRegExpStatements('name', search);
+  if (customerNameConditions.length === 0) return activeStoreSales;
 
   const matchingCustomerIds = await Customer.distinct('_id', {
-    $or: customerConditions,
+    $or: customerNameConditions,
   });
   return {
     ...activeStoreSales,
