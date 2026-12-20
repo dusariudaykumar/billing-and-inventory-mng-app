@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   Pressable,
@@ -22,10 +22,9 @@ import { money, toPaise } from '@/format';
 import { Button, IconButton } from '@/ui/controls';
 import { ErrorCard, SkeletonRows, useSnackbar } from '@/ui/feedback';
 import { color, font, ui } from '@/ui/theme';
-import { customerTitle } from '@/bill/draft';
+import { customerTitle, newKey } from '@/bill/draft';
 import { BottomBar, StatusChip } from '@/bill/parts';
-import { paymentKey, paymentSaved } from '@/bill/payment';
-import { parseRupees } from '@/bill/sheets';
+import { parseRupees, rupeesText } from '@/bill/sheets';
 
 const methods: { method: PaymentMethod; label: string; icon: LucideIcon }[] = [
   { method: 'Cash', label: 'Cash', icon: Banknote },
@@ -34,26 +33,44 @@ const methods: { method: PaymentMethod; label: string; icon: LucideIcon }[] = [
   { method: 'Bank Transfer', label: 'Bank', icon: Landmark },
 ];
 
-function rupeesText(paise: number) {
-  return paise % 100 ? (paise / 100).toFixed(2) : String(paise / 100);
+type Attempt = {
+  amount: number;
+  paymentMethod: PaymentMethod;
+  clientRequestId: string;
+};
+
+// No reply, or the server's deadline answered first: the payment may already be saved.
+function isResultUnknown(status: unknown) {
+  return (
+    status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR' || status === 503
+  );
 }
 
 export default function TakePayment() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const invoice = api.useInvoiceQuery(id);
-  const data = invoice.currentData;
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
+  const [openedAt] = useState(Date.now);
+  // Load fresh each time the sheet opens, so the due includes a payment whose reply was lost.
+  const fresh = { refetchOnMountOrArgChange: true } as const;
+  const invoice = api.useInvoiceQuery(id, fresh);
+  const loaded = (invoice.fulfilledTimeStamp ?? 0) >= openedAt;
+  const data = loaded ? invoice.currentData : undefined;
   const customerId = data?.customerId?._id;
   const customer = api.useCustomerQuery(customerId ?? '', {
     skip: !customerId,
+    ...fresh,
   });
   const unpaid = api.useUnpaidInvoicesQuery(customerId ?? '', {
     skip: !customerId,
+    ...fresh,
   });
   const [pay, payment] = api.useAddPaymentMutation();
   const notify = useSnackbar();
   const [amount, setAmount] = useState<string>();
   const [method, setMethod] = useState<PaymentMethod>('Cash');
   const [problem, setProblem] = useState<string>();
+  // One key belongs to one sent amount and method; kept only while its result is unknown.
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const sending = useRef(false);
 
   const due = data ? toPaise(data.dueAmount) : 0;
   useEffect(() => {
@@ -61,53 +78,89 @@ export default function TakePayment() {
       setAmount(rupeesText(toPaise(data.dueAmount)));
   }, [data, amount]);
 
-  const paise = parseRupees(amount ?? '');
-  const valid = paise !== null && paise > 0 && paise <= due;
-  const left = valid ? due - paise : due;
+  const paise = attempt ? toPaise(attempt.amount) : parseRupees(amount ?? '');
+  const tooMuch = !attempt && paise !== null && paise > due;
+  const valid = paise !== null && paise > 0 && !tooMuch;
+  const left = valid ? Math.max(due - paise, 0) : due;
   const result: InvoiceStatus = left === 0 ? 'Paid' : 'Partially Paid';
   const owed = customer.currentData
     ? toPaise(customer.currentData.stats.dueAmount)
     : null;
-  const others = unpaid.currentData?.invoices.filter(
+  const otherBills = unpaid.currentData?.invoices.filter(
     (bill) => bill.id !== id && bill.dueAmount > 0
   ).length;
   const name = data?.customerId
     ? customerTitle(data.customerId)
     : 'The customer';
 
-  async function save() {
+  function owesText() {
+    if (owed === null || otherBills === undefined) {
+      const error = customer.error ?? unpaid.error;
+      return error
+        ? `Could not load what ${name} owes: ${error.message}`
+        : `Loading what ${name} owes…`;
+    }
+    const after = owed - (valid ? paise : 0);
+    const bills = otherBills + (left > 0 ? 1 : 0);
+    return after > 0 && bills > 0
+      ? `${name} will still owe ${money(after / 100)} on ${bills} ${
+          bills === 1 ? 'bill' : 'bills'
+        }.`
+      : `${name} will owe nothing.`;
+  }
+
+  function save() {
     Keyboard.dismiss();
-    if (!data || payment.isLoading) return;
+    if (!data || sending.current) return;
+    if (attempt) {
+      void send(attempt);
+      return;
+    }
     if (!valid) {
       setProblem(
-        paise === null || paise <= 0
-          ? 'Enter the amount received, above ₹0.'
-          : `The amount is more than the ${money(due / 100)} still due.`
+        tooMuch
+          ? `That is more than the ${money(due / 100)} due.`
+          : 'Enter the amount received, above ₹0.'
       );
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
     setProblem(undefined);
-    const outcome = await pay({
-      id,
+    const next = {
       amount: paise / 100,
       paymentMethod: method,
-      clientRequestId: paymentKey(id),
-    });
+      clientRequestId: newKey(),
+    };
+    setAttempt(next);
+    void send(next);
+  }
+
+  async function send(sent: Attempt) {
+    sending.current = true;
+    const outcome = await pay({ id, ...sent });
+    sending.current = false;
     if (outcome.error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      const status = 'status' in outcome.error ? outcome.error.status : null;
+      const message = outcome.error.message ?? 'The request failed.';
+      if (isResultUnknown(status)) {
+        setProblem(
+          `${message} The payment may already be saved. Try again saves it once, never twice.`
+        );
+      } else {
+        setAttempt(null);
+        setProblem(message);
+      }
       return;
     }
-    paymentSaved(id);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     notify({
       message: outcome.data.dueAmount
-        ? `Payment saved. ${money(
-            outcome.data.dueAmount
-          )} is still due on this bill.`
+        ? 'Payment saved.'
         : 'Payment saved. This bill is paid.',
     });
-    router.back();
+    if (from === 'home') router.dismissTo('/');
+    else router.back();
   }
 
   return (
@@ -136,17 +189,18 @@ export default function TakePayment() {
                 Invoice #{data.invoiceNumber} · {name}
               </Text>
               {data.customerPaid > 0 ? (
-                <Text style={ui.body}>
-                  Still due{' '}
+                <View style={[ui.row, { gap: 6 }]}>
+                  <Text style={ui.body}>Still due</Text>
                   <Text style={[ui.label, { color: color.orange }]}>
                     {money(data.dueAmount)}
-                  </Text>{' '}
-                  of {money(data.totalAmount)}
-                </Text>
+                  </Text>
+                  <Text style={ui.body}>of {money(data.totalAmount)}</Text>
+                </View>
               ) : (
-                <Text style={ui.body}>
-                  To pay <Text style={ui.label}>{money(data.totalAmount)}</Text>
-                </Text>
+                <View style={[ui.row, { gap: 6 }]}>
+                  <Text style={ui.body}>To pay</Text>
+                  <Text style={ui.label}>{money(data.totalAmount)}</Text>
+                </View>
               )}
             </View>
             {due === 0 ? (
@@ -181,8 +235,10 @@ export default function TakePayment() {
                       ₹
                     </Text>
                     <TextInput
-                      accessibilityLabel='Amount received'
-                      value={amount}
+                      accessibilityLabel='Received now'
+                      testID='input-received-now'
+                      editable={!attempt}
+                      value={attempt ? rupeesText(paise!) : amount}
                       onChangeText={(value) => {
                         setAmount(value);
                         setProblem(undefined);
@@ -203,17 +259,25 @@ export default function TakePayment() {
                   <Button
                     variant='secondary'
                     label={'Full ' + money(due / 100)}
-                    onPress={() => setAmount(rupeesText(due))}
+                    disabled={!!attempt}
+                    onPress={() => {
+                      setAmount(rupeesText(due));
+                      setProblem(undefined);
+                    }}
                     style={{ minHeight: 44 }}
                   />
-                  {problem && (
+                  {(problem ??
+                    (tooMuch
+                      ? `That is more than the ${money(due / 100)} due.`
+                      : null)) && (
                     <Text
                       style={[
                         ui.body,
                         { color: color.red, textAlign: 'center' },
                       ]}
                     >
-                      {problem}
+                      {problem ??
+                        `That is more than the ${money(due / 100)} due.`}
                     </Text>
                   )}
                 </View>
@@ -222,12 +286,16 @@ export default function TakePayment() {
                 </Text>
                 <View style={[ui.row, { gap: 8 }]}>
                   {methods.map(({ method: value, label, icon: Icon }) => {
-                    const chosen = value === method;
+                    const chosen = value === (attempt?.paymentMethod ?? method);
                     return (
                       <Pressable
                         key={value}
                         accessibilityRole='radio'
-                        accessibilityState={{ checked: chosen }}
+                        accessibilityState={{
+                          checked: chosen,
+                          disabled: !!attempt,
+                        }}
+                        disabled={!!attempt}
                         accessibilityLabel={label}
                         onPress={() => {
                           setMethod(value);
@@ -275,46 +343,16 @@ export default function TakePayment() {
                   }}
                 >
                   <View style={ui.spread}>
-                    <Text style={ui.label}>
-                      {result === 'Paid'
-                        ? 'This invoice will be'
-                        : 'Still due on this invoice'}
-                    </Text>
+                    <Text style={ui.label}>This invoice will be</Text>
                     <StatusChip status={result} />
                   </View>
                   {result !== 'Paid' && (
                     <Text style={[ui.title, { color: color.orange }]}>
-                      {money(left / 100)}
+                      {money(left / 100)} still due
                     </Text>
                   )}
-                  <Text style={ui.body}>
-                    {owed === null
-                      ? customer.error
-                        ? 'Could not load what ' +
-                          name +
-                          ' owes: ' +
-                          customer.error.message
-                        : 'Loading what ' + name + ' owes…'
-                      : result === 'Paid' && owed - (valid ? paise : 0) > 0
-                      ? `${name} will still owe ${money(
-                          (owed - paise!) / 100
-                        )}${
-                          others
-                            ? ` on ${others} older ${
-                                others === 1 ? 'bill' : 'bills'
-                              }`
-                            : ''
-                        }.`
-                      : owed - (valid ? paise! : 0) > 0
-                      ? `${name} will owe ${money(
-                          (owed - (valid ? paise! : 0)) / 100
-                        )} in total.`
-                      : `${name} will owe nothing.`}
-                  </Text>
+                  <Text style={ui.body}>{owesText()}</Text>
                 </View>
-                {payment.error && (
-                  <ErrorCard error={payment.error} retry={save} />
-                )}
               </>
             )}
           </>
@@ -323,7 +361,7 @@ export default function TakePayment() {
       {data && due > 0 && (
         <BottomBar>
           <Button
-            label='Save payment'
+            label={attempt && !payment.isLoading ? 'Try again' : 'Save payment'}
             busy={payment.isLoading}
             onPress={save}
           />

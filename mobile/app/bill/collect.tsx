@@ -29,7 +29,7 @@ function CustomerPicker({ onPick }: { onPick: (customer: Picked) => void }) {
     <>
       <Field
         label='Find a customer'
-        placeholder='Customer or business name'
+        placeholder='Name or phone number'
         value={search}
         onChangeText={setSearch}
         autoCorrect={false}
@@ -152,7 +152,12 @@ function UnpaidBills({ customer }: { customer: Picked }) {
                   formatDate(bill.date) + ' · total ' + money(bill.totalAmount)
                 }
                 trailing={<StatusChip status={bill.status} />}
-                onPress={() => router.push(`/bills/${bill.id}/pay`)}
+                onPress={() =>
+                  router.push({
+                    pathname: '/bills/[id]/pay',
+                    params: { id: bill.id, from: 'home' },
+                  })
+                }
               />
             </View>
           ))}
