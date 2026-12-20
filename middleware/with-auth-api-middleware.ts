@@ -5,8 +5,14 @@ import { getRequestToken } from '@/lib/request-token';
 import { verifyToken } from '@/lib/verifyToken';
 import { NextApiRequest, NextApiResponse } from 'next';
 
+interface WithAuthOptions {
+  // A route that waits on another service, such as an upload, must not get the database's 503 at 9 s.
+  hasDatabaseDeadline?: boolean;
+}
+
 export function withAuth(
-  handler: (req: NextApiRequest, res: NextApiResponse) => Promise<void>
+  handler: (req: NextApiRequest, res: NextApiResponse) => Promise<void>,
+  { hasDatabaseDeadline = true }: WithAuthOptions = {}
 ) {
   const authenticated = async (req: NextApiRequest, res: NextApiResponse) => {
     const token = getRequestToken(req);
@@ -29,5 +35,7 @@ export function withAuth(
       return sendErrorResponse(res, error, 'API route error');
     }
   };
-  return withRequestDeadline(authenticated);
+  return hasDatabaseDeadline
+    ? withRequestDeadline(authenticated)
+    : authenticated;
 }

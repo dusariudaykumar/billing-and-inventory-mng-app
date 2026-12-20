@@ -9,6 +9,7 @@ const ROUTE_LOADERS = {
   '/api/auth': () => import('@/pages/api/auth'),
   '/api/customers': () => import('@/pages/api/customers'),
   '/api/inventory': () => import('@/pages/api/inventory'),
+  '/api/invoice/share-link': () => import('@/pages/api/invoice/share-link'),
   '/api/sales': () => import('@/pages/api/sales'),
 };
 
