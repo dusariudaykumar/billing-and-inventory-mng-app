@@ -63,7 +63,7 @@ const InventoryTable = () => {
       showLoader();
       await updateInventoryItem({
         id: selectedItem._id,
-        payload: item,
+        payload: { ...item, updatedAt: selectedItem.updatedAt },
       }).unwrap();
     } catch (error) {
       logger(error);

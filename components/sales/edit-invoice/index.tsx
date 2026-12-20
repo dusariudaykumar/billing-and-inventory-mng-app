@@ -18,8 +18,8 @@ import { currencyFormat } from '@/helpers/currency-format';
 import { useDebounce } from '@/hooks/use-debounce';
 import {
   BasicQueryParams,
-  CreateInvoicePayload,
   Item,
+  UpdateInvoicePayload,
 } from '@/interfaces/payload.interface';
 import { InvoiceStatus, PaymentMethods } from '@/interfaces/response.interface';
 import logger from '@/lib/logger';
@@ -32,6 +32,14 @@ import {
 import { ArrowLeft, Minus, Plus, Save, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useState } from 'react';
+
+// A service line's saved amount is its total: the create form counts its price once, whatever the quantity.
+const getLineTotal = (line: {
+  isCustomService?: boolean;
+  amount: number;
+  sellingPrice: number;
+  quantity: number;
+}) => (line.isCustomService ? line.amount : line.sellingPrice * line.quantity);
 import { toast } from 'sonner';
 
 const EditInvoice = () => {
@@ -120,6 +128,7 @@ const EditInvoice = () => {
           amount: item.amount,
           discount: item.discount || 0,
           units: item.units,
+          isCustomService: item.isCustomService,
         }))
       );
 
@@ -148,7 +157,7 @@ const EditInvoice = () => {
     let beforeDiscountTotalAmount = 0;
 
     selectedProducts.forEach((product) => {
-      beforeDiscountTotalAmount += product.sellingPrice * product.quantity;
+      beforeDiscountTotalAmount += getLineTotal(product);
     });
 
     setCalculations((prev) => ({
@@ -229,8 +238,9 @@ const EditInvoice = () => {
         showLoader();
 
         // Create the update payload
-        const invoicePayload: CreateInvoicePayload = {
+        const invoicePayload: UpdateInvoicePayload = {
           ...formData,
+          updatedAt: invoiceData!.data!.updatedAt,
           dueAmount:
             calculations.afterDiscountTotalAmount - formData.customerPaid,
           items: selectedProducts,
@@ -259,6 +269,7 @@ const EditInvoice = () => {
       calculations,
       id,
       updateInvoice,
+      invoiceData,
       showLoader,
       hideLoader,
       router,
@@ -506,7 +517,7 @@ const EditInvoice = () => {
                         ₹{product.sellingPrice.toFixed(2)}
                       </td>
                       <td className='px-4 py-3'>
-                        ₹{(product.quantity * product.sellingPrice).toFixed(2)}
+                        ₹{getLineTotal(product).toFixed(2)}
                       </td>
                       <td className='px-4 py-3'>
                         <Button

@@ -1,6 +1,25 @@
+import {
+  ApiRequestError,
+  CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
+} from '@/lib/api-error';
+import {
+  fingerprintOf,
+  keptEntriesOf,
+  matchKeptRequest,
+  toKeptRequestId,
+} from '@/lib/client-request-id';
+import {
+  milligramsOf,
+  quantityAfterAdding,
+  roundToMilligrams,
+  toMilligrams,
+} from '@/lib/stock-quantity';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
 import Inventory from '@/models/inventory/inventory.model';
+import pick from 'lodash/pick';
 import mongoose from 'mongoose';
+
+const ITEM_NOT_FOUND_MESSAGE = 'Item not found.';
 
 export const getAllItemsFromInventory = async (
   storeId: mongoose.Types.ObjectId,
@@ -24,17 +43,6 @@ export const getAllItemsFromInventory = async (
   };
 };
 
-export const getInventoryItemById = async (
-  storeId: mongoose.Types.ObjectId,
-  id: mongoose.Types.ObjectId
-) => {
-  try {
-    return await Inventory.findOne({ _id: id, storeId });
-  } catch (error: any) {
-    throw new Error(`Error fetching inventory item: ${error?.message}`);
-  }
-};
-
 export const addNewItemToInventory = async (
   storeId: mongoose.Types.ObjectId,
   payload: InventoryInterface
@@ -51,21 +59,103 @@ export const isInventoryItemExists = async (
   return !!isExists;
 };
 
+const EDITABLE_ITEM_FIELDS = [
+  'name',
+  'sellingPrice',
+  'purchasePrice',
+  'quantity',
+  'units',
+] as const;
+
 export const updateInventoryItem = async (
   storeId: mongoose.Types.ObjectId,
   id: mongoose.Types.ObjectId,
-  payload: Partial<InventoryInterface>
+  payload: Partial<InventoryInterface>,
+  loadedUpdatedAt: Date
 ) => {
-  try {
-    const updatedItem = await Inventory.findOneAndUpdate(
-      { _id: id, storeId },
-      { $set: payload },
-      { new: true, runValidators: true }
-    );
-    return updatedItem;
-  } catch (error: any) {
-    throw new Error(`Error updating inventory item: ${error?.message}`);
+  const updatedItem = await Inventory.findOneAndUpdate(
+    { _id: id, storeId, updatedAt: loadedUpdatedAt },
+    { $set: pick(payload, EDITABLE_ITEM_FIELDS) },
+    { new: true, runValidators: true }
+  );
+  if (updatedItem) return updatedItem;
+
+  const exists = await Inventory.exists({ _id: id, storeId });
+  if (!exists) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
+  throw new ApiRequestError(409, CHANGED_ON_ANOTHER_DEVICE_MESSAGE);
+};
+
+const KEPT_STOCK_REQUEST_IDS = 50;
+
+const CHANGED_STOCK_REQUEST_MESSAGE =
+  'This stock change was already applied with a different amount. Reload the item to see it.';
+
+/** Adds stock, or removes it when addQuantity is below 0, never below 0; a repeated key changes nothing. */
+export const addStock = async (
+  storeId: mongoose.Types.ObjectId,
+  id: mongoose.Types.ObjectId,
+  addQuantity: number,
+  clientRequestId: string
+) => {
+  const removeQuantity = -addQuantity;
+  const enoughToRemove =
+    removeQuantity > 0
+      ? {
+          $expr: {
+            $gte: [milligramsOf('$quantity'), toMilligrams(removeQuantity)],
+          },
+        }
+      : {};
+  const fingerprint = fingerprintOf({ addQuantity });
+  const keptRequestIds = {
+    $slice: [
+      {
+        $concatArrays: [
+          { $ifNull: ['$stockRequestIds', []] },
+          [{ $literal: toKeptRequestId(clientRequestId, fingerprint) }],
+        ],
+      },
+      -KEPT_STOCK_REQUEST_IDS,
+    ],
+  };
+  const item = await Inventory.findOneAndUpdate(
+    {
+      _id: id,
+      storeId,
+      isActive: true,
+      stockRequestIds: { $nin: keptEntriesOf(clientRequestId) },
+      ...enoughToRemove,
+    },
+    [
+      {
+        $set: {
+          quantity: quantityAfterAdding(addQuantity),
+          stockRequestIds: keptRequestIds,
+        },
+      },
+    ],
+    { new: true }
+  );
+  if (item) return item;
+
+  const current = await Inventory.findOne({ _id: id, storeId, isActive: true });
+  if (!current) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
+  const kept = await Inventory.findById(id, { stockRequestIds: 1 }).lean();
+  const keptMatch = matchKeptRequest(
+    kept?.stockRequestIds,
+    clientRequestId,
+    fingerprint
+  );
+  if (keptMatch === 'same') return current;
+  if (keptMatch === 'different') {
+    throw new ApiRequestError(409, CHANGED_STOCK_REQUEST_MESSAGE);
   }
+  throw new ApiRequestError(
+    409,
+    `Only ${roundToMilligrams(
+      current.quantity
+    )} in stock. Cannot remove ${removeQuantity}.`
+  );
 };
 
 export const deleteInventoryItemById = async (
@@ -78,6 +168,8 @@ export const deleteInventoryItemById = async (
       { $set: { isActive: false } }
     );
   } catch (error: any) {
-    throw new Error(`Error deleting invoice: ${error?.message}`);
+    throw new Error(`Error deleting invoice: ${error?.message}`, {
+      cause: error,
+    });
   }
 };

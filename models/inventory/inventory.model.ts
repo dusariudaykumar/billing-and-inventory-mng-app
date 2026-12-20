@@ -37,6 +37,11 @@ const inventorySchema = new mongoose.Schema<InventoryDoc, InventoryModel>(
       required: false,
       default: true,
     },
+    // The keys of the last stock changes, so a retried change is applied once.
+    stockRequestIds: {
+      type: [String],
+      select: false,
+    },
   },
   {
     timestamps: true,
