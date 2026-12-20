@@ -1,5 +1,5 @@
-import { useRef, type ReactNode } from 'react';
-import { Modal, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Keyboard, Modal, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import BottomSheet, {
   BottomSheetBackdrop,
@@ -29,6 +29,7 @@ export function Sheet({
 }) {
   const sheet = useRef<BottomSheet>(null);
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
   function close() {
     if (!busy) sheet.current?.close();
   }
@@ -50,7 +51,7 @@ export function Sheet({
           topInset={insets.top}
           enablePanDownToClose={!busy}
           keyboardBehavior='interactive'
-          android_keyboardInputMode='adjustResize'
+          android_keyboardInputMode='adjustPan'
           keyboardBlurBehavior='restore'
           animationConfigs={{
             duration: motion.slide,
@@ -70,7 +71,8 @@ export function Sheet({
                     style={{
                       paddingHorizontal: 20,
                       paddingTop: 12,
-                      paddingBottom: insets.bottom + 12,
+                      // The open keyboard already covers the navigation bar.
+                      paddingBottom: (keyboardOpen ? 0 : insets.bottom) + 12,
                       borderTopWidth: 1,
                       borderTopColor: color.line,
                       backgroundColor: color.white,
@@ -113,4 +115,17 @@ export function Sheet({
       </GestureHandlerRootView>
     </Modal>
   );
+}
+
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return open;
 }
