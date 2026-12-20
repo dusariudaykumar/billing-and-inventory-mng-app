@@ -1,7 +1,9 @@
 import {
   ApiRequestError,
   CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
+  isDatabaseUnavailable,
 } from '@/lib/api-error';
+import logger from '@/lib/logger';
 import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
 import { runInTransaction } from '@/lib/transaction';
 import Customer from '@/models/customers/customer.model';
@@ -181,6 +183,44 @@ const moveStock = async (
 const isDuplicateKeyError = (error: unknown) =>
   (error as { code?: number })?.code === 11000;
 
+const REQUEST_KEY_INDEX_WAIT_MS = 5000;
+let requestKeyIndexBuild: Promise<unknown> | null = null;
+
+/** A create with a clientRequestId is safe only once the unique (storeId, clientRequestId) index exists. */
+const waitForRequestKeyIndex = async () => {
+  // Mongoose keeps a failed build's rejection, so a later request builds the indexes again itself.
+  requestKeyIndexBuild ??= Sales.init()
+    .catch(() => Sales.createIndexes())
+    .catch((error) => {
+      requestKeyIndexBuild = null;
+      throw error;
+    });
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new Error(
+            `The unique index on (storeId, clientRequestId) was not built within ${REQUEST_KEY_INDEX_WAIT_MS} ms.`
+          )
+        ),
+      REQUEST_KEY_INDEX_WAIT_MS
+    );
+  });
+  try {
+    await Promise.race([requestKeyIndexBuild, timeout]);
+  } catch (error) {
+    if (isDatabaseUnavailable(error)) throw error;
+    logger(error, 'The duplicate-bill index is not ready:');
+    throw new ApiRequestError(
+      503,
+      'The bill was not saved because the server cannot check for duplicate bills yet. Try again in a minute.'
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /** Saves the invoice and takes its stock in one transaction; a repeated clientRequestId returns the saved invoice. */
 export const createInvoice = async (
   storeId: mongoose.Types.ObjectId,
@@ -189,6 +229,7 @@ export const createInvoice = async (
   const { clientRequestId } = payload;
   const findSaved = () => Sales.findOne({ storeId, clientRequestId });
   if (clientRequestId) {
+    await waitForRequestKeyIndex();
     const saved = await findSaved();
     if (saved) return { invoice: saved, isRepeat: true };
   }
