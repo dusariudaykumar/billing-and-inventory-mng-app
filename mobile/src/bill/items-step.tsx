@@ -38,6 +38,13 @@ import {
 } from './draft';
 import { Chip, countText, rateText, Stepper, useDebounced } from './parts';
 
+// The server matches any word, so "45 mm" also finds "Hammer oil"; names with every word come first.
+function matchRank(name: string, query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const lower = name.toLowerCase();
+  return words.every((word) => lower.includes(word)) ? 0 : 1;
+}
+
 function stockLabel(item: Item) {
   return item.quantity > 0 && item.quantity < 10
     ? `${countText(item.quantity)} left`
@@ -191,9 +198,9 @@ export function ItemsStep({
   const onBill = new Set(
     draft.lines.flatMap((line) => (line.kind === 'stock' ? [line.itemId] : []))
   );
-  const available = stock.currentData?.items.filter(
-    (item) => !onBill.has(item._id)
-  );
+  const available = stock.currentData?.items
+    .filter((item) => !onBill.has(item._id))
+    .sort((a, b) => matchRank(a.name, query) - matchRank(b.name, query));
   const short = draft.lines.some((line) => {
     const after =
       line.kind === 'stock' && line.stock ? stockAfter(line, mode) : null;
@@ -243,33 +250,8 @@ export function ItemsStep({
     void Haptics.selectionAsync();
   }
 
-  return (
-    <View style={{ gap: 14 }}>
-      <Field
-        label='Search stock'
-        placeholder='Search stock, or type a new item'
-        value={search}
-        onChangeText={setSearch}
-        autoCorrect={false}
-        returnKeyType='search'
-        suffix={<Search size={20} color={color.subtle} />}
-      />
-      <View style={[ui.row, { gap: 8 }]}>
-        <Button
-          variant='secondary'
-          icon={Plus}
-          label='New item to stock'
-          onPress={openNewItem}
-          style={{ flex: 1.4, minHeight: 46 }}
-        />
-        <Button
-          variant='secondary'
-          icon={Wrench}
-          label='Service'
-          onPress={openService}
-          style={{ flex: 1, minHeight: 46 }}
-        />
-      </View>
+  const billLines = (
+    <>
       <View style={ui.spread}>
         <Text style={ui.label}>On this bill</Text>
         {draft.lines.length > 0 && (
@@ -278,8 +260,7 @@ export function ItemsStep({
       </View>
       {draft.lines.length === 0 ? (
         <Text style={ui.hint}>
-          Nothing on this bill yet. Add items from stock below, or add a
-          service.
+          Nothing on this bill yet. Add items from stock, or add a service.
         </Text>
       ) : (
         <View style={ui.card}>
@@ -314,6 +295,10 @@ export function ItemsStep({
           want.
         </Text>
       )}
+    </>
+  );
+  const stockRows = (
+    <>
       <Text style={[ui.label, { marginTop: 6 }]}>
         {query ? 'Stock matching “' + query + '”' : 'Add from stock'}
       </Text>
@@ -355,6 +340,38 @@ export function ItemsStep({
           })}
         </View>
       )}
+    </>
+  );
+
+  return (
+    <View style={{ gap: 14 }}>
+      <Field
+        label='Search stock'
+        placeholder='Search stock, or type a new item'
+        value={search}
+        onChangeText={setSearch}
+        autoCorrect={false}
+        returnKeyType='search'
+        suffix={<Search size={20} color={color.subtle} />}
+      />
+      <View style={[ui.row, { gap: 8 }]}>
+        <Button
+          variant='secondary'
+          icon={Plus}
+          label='New item to stock'
+          onPress={openNewItem}
+          style={{ flex: 1.4, minHeight: 46 }}
+        />
+        <Button
+          variant='secondary'
+          icon={Wrench}
+          label='Service'
+          onPress={openService}
+          style={{ flex: 1, minHeight: 46 }}
+        />
+      </View>
+      {query ? stockRows : billLines}
+      {query ? billLines : stockRows}
     </View>
   );
 }
