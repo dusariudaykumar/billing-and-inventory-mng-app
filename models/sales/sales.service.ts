@@ -263,42 +263,54 @@ interface ItemStockChange {
   soldQuantity: number;
 }
 
-const toStockLines = (items: Item[], isNewlyEntered: boolean) => {
-  const stockLines = items.filter((item) => !item.isCustomService);
-  const invalidLine = stockLines.find(
-    (line) =>
-      !line.itemId ||
-      !isPositiveNumber(line.quantity) ||
-      (isNewlyEntered && isBelowOneGram(line.quantity))
-  );
-  if (invalidLine) {
+const checkStockLine = (line: Item, isNewQuantity: boolean) => {
+  if (
+    !line.itemId ||
+    !isPositiveNumber(line.quantity) ||
+    (isNewQuantity && isBelowOneGram(line.quantity))
+  ) {
     throw new ApiRequestError(
       400,
       `${
-        invalidLine.name || 'A line'
+        line.name || 'A line'
       } needs an item from stock and a quantity above 0.`
     );
   }
-  // Old bills may hold finer quantities; they return exactly what they took.
-  const tooPreciseLine =
-    isNewlyEntered &&
-    stockLines.find((line) => !hasAtMostThreeDecimals(line.quantity));
-  if (tooPreciseLine) {
+  if (isNewQuantity && !hasAtMostThreeDecimals(line.quantity)) {
     throw new ApiRequestError(
       400,
-      `The quantity of ${
-        tooPreciseLine.name || 'a line'
-      } ${STOCK_DECIMALS_MESSAGE}`
+      `The quantity of ${line.name || 'a line'} ${STOCK_DECIMALS_MESSAGE}`
     );
   }
-  return stockLines;
+};
+
+const stockLinesOf = (items: Item[]) =>
+  items.filter((item) => !item.isCustomService);
+
+const savedLineKey = (line: Item) => `${line.itemId}:${line.quantity}`;
+
+/** Old bills may hold finer quantities: a sold line equal to a saved line of the same item is kept as is. */
+const checkSoldLines = (sold: Item[], returned: Item[]) => {
+  const unmatchedSavedLines = new Map<string, number>();
+  for (const line of stockLinesOf(returned)) {
+    const key = savedLineKey(line);
+    unmatchedSavedLines.set(key, (unmatchedSavedLines.get(key) ?? 0) + 1);
+  }
+  for (const line of stockLinesOf(sold)) {
+    const key = savedLineKey(line);
+    const savedCount = unmatchedSavedLines.get(key) ?? 0;
+    if (savedCount > 0) unmatchedSavedLines.set(key, savedCount - 1);
+    checkStockLine(line, savedCount === 0);
+  }
 };
 
 /** Nets sold against returned lines per item, so an unchanged line of a removed item moves nothing. */
 const toItemStockChanges = ({ sold = [], returned = [] }: StockMove) => {
+  checkSoldLines(sold, returned);
+  stockLinesOf(returned).forEach((line) => checkStockLine(line, false));
   const changes = new Map<string, ItemStockChange>();
   const addLines = (lines: Item[], sign: 1 | -1) => {
-    for (const line of toStockLines(lines, sign === 1)) {
+    for (const line of stockLinesOf(lines)) {
       const key = line.itemId.toString();
       const change = changes.get(key) ?? {
         itemId: line.itemId,
