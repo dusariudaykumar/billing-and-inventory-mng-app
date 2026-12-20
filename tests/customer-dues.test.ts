@@ -1,0 +1,229 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createStoreClient,
+  setUpTestApp,
+  StoreClient,
+} from './helpers/test-app';
+
+let setup: Awaited<ReturnType<typeof setUpTestApp>>;
+let store: StoreClient;
+
+beforeAll(async () => {
+  setup = await setUpTestApp();
+});
+
+afterAll(async () => {
+  await setup.tearDown();
+});
+
+beforeEach(() => {
+  store = createStoreClient(setup.app, setup.token);
+});
+
+const addCustomer = async (companyName: string, phone: string) => {
+  const response = await store.call('POST', '/api/customers', {
+    name: `Owner of ${companyName}`,
+    companyName,
+    contactDetails: { phone, email: null, address: null },
+  });
+  expect(response.status).toBe(201);
+  return response.body.data;
+};
+
+const addBill = async (
+  customer: { _id: string },
+  total: number,
+  paid: number,
+  invoiceDate: string,
+  lineCount = 1
+) => {
+  const lines = [];
+  for (let line = 0; line < lineCount; line++) {
+    const item = await store.addItem({ sellingPrice: total / lineCount });
+    lines.push({ item, quantity: 1 });
+  }
+  const response = await store.call(
+    'POST',
+    '/api/sales',
+    store.invoiceBody(customer, lines, { invoiceDate, customerPaid: paid })
+  );
+  expect(response.status).toBe(201);
+  return response.body.data;
+};
+
+/** Ravi owes on two bills, Sita paid everything, Gopal has no bills, and a deleted customer still owes. */
+const addShop = async () => {
+  const ravi = await addCustomer('Ravi Borewells', '9876543210');
+  const sita = await addCustomer('Sita Quarries', '9000000002');
+  const gopal = await addCustomer('Gopal Drilling', '9000000003');
+  const gone = await addCustomer('Closed Works', '9000000004');
+  await addBill(ravi, 1000, 400, '2026-12-02T10:00:00.000Z');
+  await addBill(ravi, 500, 0, '2026-12-18T10:00:00.000Z');
+  await addBill(ravi, 300, 300, '2026-12-19T10:00:00.000Z');
+  await addBill(sita, 800, 800, '2026-11-21T10:00:00.000Z');
+  await addBill(gone, 700, 0, '2026-12-01T10:00:00.000Z');
+  expect(
+    (await store.call('DELETE', `/api/customers?id=${gone._id}`)).status
+  ).toBe(200);
+  return { ravi, sita, gopal };
+};
+
+describe('listing customers with their dues', () => {
+  it('lists only customers who owe money, largest due first, with counts for both filters', async () => {
+    const big = await addCustomer('Big Rigs', '9000000005');
+    const { ravi } = await addShop();
+    await addBill(big, 5000, 1000, '2026-12-10T10:00:00.000Z');
+
+    const response = await store.call(
+      'GET',
+      '/api/customers?withDues=true&filter=due&limit=10'
+    );
+
+    expect(response.status).toBe(200);
+    const { customers, summary, totalResults } = response.body.data;
+    expect(customers.map((row: any) => row.companyName)).toEqual([
+      'Big Rigs',
+      'Ravi Borewells',
+    ]);
+    expect(customers[1]).toMatchObject({
+      _id: ravi._id,
+      dueAmount: 1100,
+      dueBills: 2,
+      bills: 3,
+      lastBillDate: '2026-12-19T10:00:00.000Z',
+    });
+    expect(totalResults).toBe(2);
+    expect(summary).toEqual({ owing: 2, all: 4, totalDue: 5100 });
+  });
+
+  it('lists every active customer by name, with no dues for those who paid or never bought', async () => {
+    await addShop();
+
+    const response = await store.call(
+      'GET',
+      '/api/customers?withDues=true&filter=all&limit=2&page=2'
+    );
+
+    expect(response.status).toBe(200);
+    const { customers, totalResults, totalPages, summary } = response.body.data;
+    expect(totalResults).toBe(3);
+    expect(totalPages).toBe(2);
+    expect(customers).toHaveLength(1);
+    expect(customers[0]).toMatchObject({
+      companyName: 'Sita Quarries',
+      dueAmount: 0,
+      dueBills: 0,
+      bills: 1,
+      lastBillDate: '2026-11-21T10:00:00.000Z',
+    });
+    expect(summary).toEqual({ owing: 1, all: 3, totalDue: 1100 });
+
+    const first = await store.call(
+      'GET',
+      '/api/customers?withDues=true&filter=all&limit=2'
+    );
+    expect(first.body.data.customers).toMatchObject([
+      {
+        companyName: 'Gopal Drilling',
+        dueAmount: 0,
+        bills: 0,
+        lastBillDate: null,
+      },
+      { companyName: 'Ravi Borewells', dueAmount: 1100 },
+    ]);
+  });
+
+  it('pages the customers who owe money', async () => {
+    await addShop();
+    const sita = await addCustomer('Small Dues', '9000000006');
+    await addBill(sita, 50, 0, '2026-12-05T10:00:00.000Z');
+
+    const response = await store.call(
+      'GET',
+      '/api/customers?withDues=true&filter=due&limit=1&page=2'
+    );
+
+    expect(response.body.data).toMatchObject({
+      totalResults: 2,
+      totalPages: 2,
+      currentPage: 2,
+      customers: [{ companyName: 'Small Dues', dueAmount: 50 }],
+    });
+  });
+
+  it('finds a customer by phone number', async () => {
+    await addShop();
+
+    const response = await store.call(
+      'GET',
+      '/api/customers?withDues=true&filter=all&search=98765'
+    );
+
+    expect(
+      response.body.data.customers.map((row: any) => row.companyName)
+    ).toEqual(['Ravi Borewells']);
+    expect(response.body.data.summary).toEqual({
+      owing: 1,
+      all: 1,
+      totalDue: 1100,
+    });
+  });
+
+  it('refuses an unknown filter', async () => {
+    const response = await store.call(
+      'GET',
+      '/api/customers?withDues=true&filter=late'
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe('filter must be "due" or "all".');
+  });
+});
+
+describe('the dashboard', () => {
+  it('counts the active customers who owe money', async () => {
+    await addShop();
+
+    const response = await store.call('GET', '/api/dashboard');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.stats.customersWithDuesCount).toBe(1);
+  });
+});
+
+describe('customer details', () => {
+  it('lists the last ten paid bills, newest first, with their item counts', async () => {
+    const customer = await addCustomer('Paid Up', '9000000007');
+    for (let day = 1; day <= 11; day++) {
+      await addBill(
+        customer,
+        100,
+        100,
+        `2026-11-${String(day).padStart(2, '0')}T10:00:00.000Z`,
+        day === 11 ? 4 : 1
+      );
+    }
+    await addBill(customer, 100, 0, '2026-11-20T10:00:00.000Z');
+
+    const response = await store.call(
+      'GET',
+      `/api/customers?id=${customer._id}`
+    );
+
+    expect(response.status).toBe(200);
+    const { paidSales, stats } = response.body.data;
+    expect(paidSales).toHaveLength(10);
+    expect(paidSales[0]).toMatchObject({
+      date: '2026-11-11T10:00:00.000Z',
+      amount: 100,
+      itemCount: 4,
+    });
+    expect(paidSales[9].date).toBe('2026-11-02T10:00:00.000Z');
+    expect(stats).toMatchObject({
+      totalBusiness: 1200,
+      totalPaid: 1100,
+      dueAmount: 100,
+      totalInvoices: 12,
+    });
+  });
+});

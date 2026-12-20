@@ -11,6 +11,8 @@ import {
   deleteCustomer,
   getAllCustomers,
   getCustomerById,
+  getCustomersWithDues,
+  getRecentPaidSales,
   isCustomerExists,
   updateCustomer,
 } from 'models/customers/customer.service';
@@ -36,9 +38,15 @@ export const getCustomersHandler = async (
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
     let baseQuery: object = {};
-    const { page = 1, limit = 10, search } = req.query;
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      withDues,
+      filter = 'all',
+    } = req.query;
 
-    const searchProps = ['name', 'companyName'];
+    const searchProps = ['name', 'companyName', 'contactDetails.phone'];
 
     if (typeof search === 'string') {
       const searchQuery = _.chain(searchProps)
@@ -47,6 +55,23 @@ export const getCustomersHandler = async (
         .filter(Boolean)
         .value();
       baseQuery = { $or: searchQuery };
+    }
+
+    if (withDues === 'true') {
+      if (filter !== 'due' && filter !== 'all') {
+        return res.status(400).json({
+          success: false,
+          message: 'filter must be "due" or "all".',
+        });
+      }
+      const customers = await getCustomersWithDues(
+        storeObjectId,
+        baseQuery,
+        filter,
+        Number(limit),
+        Number(page)
+      );
+      return res.status(200).json({ success: true, data: customers });
     }
 
     const customers = await getAllCustomers(
@@ -171,6 +196,7 @@ export const getCustomerDetailsHandler = async (
       customerId: new mongoose.Types.ObjectId(id as string),
       isActive: true,
     });
+    const paidSales = await getRecentPaidSales(storeObjectId, id as string);
 
     const stats = {
       totalBusiness: allSales.reduce((sum, sale) => sum + sale.totalAmount, 0),
@@ -216,6 +242,7 @@ export const getCustomerDetailsHandler = async (
       ),
       stats,
       recentSales,
+      paidSales,
     };
 
     return res.status(200).json({

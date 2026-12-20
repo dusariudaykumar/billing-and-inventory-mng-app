@@ -1,5 +1,6 @@
 // models/dashboard/dashboard.service.ts
 import Customer from '@/models/customers/customer.model';
+import { countCustomersWithDues } from '@/models/customers/customer.service';
 import Inventory from '@/models/inventory/inventory.model';
 import { InvoiceStatus } from '@/models/sales/interface';
 import Sales from '@/models/sales/sales.modal';
@@ -14,6 +15,7 @@ export const fetchDashboardData = async (storeId: mongoose.Types.ObjectId) => {
     totalCustomers,
     totalItems,
     customersWithDues,
+    customersWithDuesCount,
     monthlySalesData,
     recentSales,
     lowStockItems,
@@ -22,6 +24,7 @@ export const fetchDashboardData = async (storeId: mongoose.Types.ObjectId) => {
     Customer.countDocuments({ isActive: true, storeId }),
     Inventory.countDocuments({ isActive: true, storeId }),
     getCustomersWithDues(storeId),
+    countCustomersWithDues(storeId),
     getMonthlySalesData(storeId, new Date().getFullYear()),
     getRecentSales(storeId),
     getLowStockItems(storeId),
@@ -33,6 +36,7 @@ export const fetchDashboardData = async (storeId: mongoose.Types.ObjectId) => {
     totalCustomers,
     totalItems,
     customersWithDues,
+    customersWithDuesCount,
     monthlySalesData,
     revenueStatus,
     recentSales,
