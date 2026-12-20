@@ -7,6 +7,7 @@ import FileText from 'lucide-react-native/icons/file-text';
 import CircleHelp from 'lucide-react-native/icons/circle-question-mark';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Store from 'lucide-react-native/icons/store';
+import Truck from 'lucide-react-native/icons/truck';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { signOut, useSession } from '@/data/session';
 import { Button, IconButton } from '@/ui/controls';
@@ -57,6 +58,18 @@ export default function More() {
             leading={
               <View style={ui.tile}>
                 <Store color={color.text} />
+              </View>
+            }
+            trailing={<ChevronRight color={color.subtle} />}
+          />
+          <Divider />
+          <ListRow
+            title='Suppliers'
+            subtitle='Who you buy stock from'
+            onPress={() => router.push('/suppliers')}
+            leading={
+              <View style={ui.tile}>
+                <Truck color={color.text} />
               </View>
             }
             trailing={<ChevronRight color={color.subtle} />}

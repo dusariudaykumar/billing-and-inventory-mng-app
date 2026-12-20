@@ -36,6 +36,7 @@ export default function RootLayout() {
                   contentStyle: { backgroundColor: 'transparent' },
                 }}
               />
+              <Stack.Screen name='suppliers' />
             </Stack.Protected>
             <Stack.Protected guard={!!session && !session.store}>
               <Stack.Screen name='pick-store' />
