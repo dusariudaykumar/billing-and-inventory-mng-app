@@ -1,0 +1,87 @@
+import { Pressable, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { router } from 'expo-router';
+import ArrowLeft from 'lucide-react-native/icons/arrow-left';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Shop from 'lucide-react-native/icons/store';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { api } from '@/data/api';
+import { selectStore, signOut, useSession } from '@/data/session';
+import { IconButton } from '@/ui/controls';
+import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
+import { color, ui } from '@/ui/theme';
+
+export default function Stores() {
+  const session = useSession();
+  const { data, isLoading, isFetching, error, refetch } = api.useStoresQuery();
+  const back = session?.store ? router.back : signOut;
+  return (
+    <SafeAreaView style={ui.screen}>
+      <FlashList
+        contentContainerStyle={{ padding: 20 }}
+        data={data}
+        keyExtractor={(item) => item._id}
+        onRefresh={refetch}
+        refreshing={isFetching && !isLoading}
+        ListHeaderComponent={
+          <View style={{ gap: 14, marginBottom: 24 }}>
+            <IconButton
+              label={session?.store ? 'Back' : 'Sign out'}
+              icon={ArrowLeft}
+              onPress={back}
+            />
+            <Text style={ui.title}>Which store are you in?</Text>
+            <Text style={ui.body}>
+              Bills, stock and customers are kept separate for each store. You
+              can switch any time from Home.
+            </Text>
+            {isLoading && <SkeletonRows count={2} />}
+            {error && <ErrorCard error={error} retry={refetch} />}
+            {data?.length === 0 && (
+              <EmptyState
+                message='There are no stores yet. Add one on the web.'
+                label='Check again'
+                onPress={refetch}
+              />
+            )}
+          </View>
+        }
+        renderItem={({ item }) => {
+          const selected = session?.store?._id === item._id;
+          return (
+            <Pressable
+              accessibilityRole='button'
+              onPress={() => {
+                if (session?.store) router.dismissAll();
+                if (!selected) selectStore(item);
+              }}
+              style={[
+                ui.row,
+                ui.card,
+                { padding: 16, marginBottom: 12 },
+                selected && { borderColor: color.ink, borderWidth: 2 },
+              ]}
+            >
+              <View
+                style={[ui.tile, selected && { backgroundColor: color.yellow }]}
+              >
+                <Shop color={color.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={ui.label}>{item.name}</Text>
+                <Text style={ui.hint}>
+                  {item.address ? item.address + ' · ' : ''}Code {item.code}
+                </Text>
+              </View>
+              {selected ? (
+                <Text style={ui.link}>Last used</Text>
+              ) : (
+                <ChevronRight color={color.subtle} />
+              )}
+            </Pressable>
+          );
+        }}
+      />
+    </SafeAreaView>
+  );
+}
