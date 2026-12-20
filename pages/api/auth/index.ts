@@ -1,5 +1,6 @@
 import { sendErrorResponse } from '@/lib/api-error';
 import dbConnect from '@/lib/dbConnect';
+import { withRequestDeadline } from '@/lib/request-deadline';
 import {
   handleLogin,
   handleLogout,
@@ -31,4 +32,4 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 }
 
-export default handler;
+export default withRequestDeadline(handler);

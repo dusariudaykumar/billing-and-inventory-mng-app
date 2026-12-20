@@ -38,6 +38,30 @@ export const startReplicaSet = () =>
     },
   });
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A request answered by its deadline keeps running; closing the client under it aborts its transaction twice. */
+const waitForDatabaseWorkToFinish = async () => {
+  const client = mongoose.connection.getClient() as unknown as {
+    s?: { activeSessions?: Set<unknown> };
+  };
+  const activeSessions = client?.s?.activeSessions;
+  if (!activeSessions) {
+    throw new Error(
+      'The MongoDB driver no longer exposes its active sessions; update this test helper.'
+    );
+  }
+  const giveUpAt = Date.now() + 30_000;
+  while (activeSessions.size > 0) {
+    if (Date.now() > giveUpAt) {
+      throw new Error(
+        `${activeSessions.size} MongoDB sessions were still running 30 s after the test.`
+      );
+    }
+    await sleep(100);
+  }
+};
+
 /** Serves the real API routes through Next's own resolver, so tests see the status, cookies and body parsing a client sees. */
 export const startTestApp = async (mongoUri: string) => {
   process.env.MONGODB_URI = mongoUri;
@@ -89,8 +113,8 @@ export const startTestApp = async (mongoUri: string) => {
 
   const stop = async () => {
     await new Promise((resolve) => server.close(resolve));
-    // A pooled connection closed by socketTimeoutMS while idle never finishes a graceful close in driver 4.12.
-    await mongoose.connection.close(true);
+    await waitForDatabaseWorkToFinish();
+    await mongoose.connection.close();
   };
 
   return { baseUrl, request, stop };

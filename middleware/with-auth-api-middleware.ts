@@ -1,5 +1,6 @@
 import { sendErrorResponse } from '@/lib/api-error';
 import dbConnect from '@/lib/dbConnect';
+import { withRequestDeadline } from '@/lib/request-deadline';
 import { getRequestToken } from '@/lib/request-token';
 import { verifyToken } from '@/lib/verifyToken';
 import { NextApiRequest, NextApiResponse } from 'next';
@@ -7,7 +8,7 @@ import { NextApiRequest, NextApiResponse } from 'next';
 export function withAuth(
   handler: (req: NextApiRequest, res: NextApiResponse) => Promise<void>
 ) {
-  return async (req: NextApiRequest, res: NextApiResponse) => {
+  const authenticated = async (req: NextApiRequest, res: NextApiResponse) => {
     const token = getRequestToken(req);
     if (!token) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
@@ -28,4 +29,5 @@ export function withAuth(
       return sendErrorResponse(res, error, 'API route error');
     }
   };
+  return withRequestDeadline(authenticated);
 }

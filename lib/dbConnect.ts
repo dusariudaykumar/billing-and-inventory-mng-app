@@ -43,10 +43,8 @@ async function dbConnect(): Promise<typeof mongoose> {
       bufferCommands: false,
       // An unreachable database must answer 503 within 10 s, not after the 30 s default.
       serverSelectionTimeoutMS: 5000,
-      // A hung connection fails a read after two 3 s tries, inside the 10 s rule; the slowest query
-      // (customer dues, 0.7 s with 100,000 bills) stays well under it.
+      // No socketTimeoutMS: in driver 4.12 it also closes idle pooled connections. withRequestDeadline bounds a hung query.
       connectTimeoutMS: 3000,
-      socketTimeoutMS: 3000,
     };
 
     cached.promise = mongoose
