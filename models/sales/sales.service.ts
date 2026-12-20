@@ -290,18 +290,21 @@ export const deleteInvoice = async (
     return deleted;
   });
 
+/** Adds a payment once per clientRequestId; a repeated key returns the invoice as it is now. */
 export const addPayment = async (
   storeId: mongoose.Types.ObjectId,
   id: mongoose.Types.ObjectId,
   amount: number,
-  paymentMethod: PaymentMethods
+  paymentMethod: PaymentMethods,
+  clientRequestId: string
 ) => {
-  const { fitsInDue, pipeline } = buildAddPaymentUpdate(
+  const { filter, pipeline } = buildAddPaymentUpdate(
     toPaise(amount),
-    paymentMethod
+    paymentMethod,
+    clientRequestId
   );
   const paid = await Sales.findOneAndUpdate(
-    { _id: id, storeId, isActive: true, ...fitsInDue },
+    { _id: id, storeId, isActive: true, ...filter },
     pipeline,
     { new: true }
   );
@@ -311,6 +314,7 @@ export const addPayment = async (
   if (!invoice) {
     throw new ApiRequestError(404, INVOICE_NOT_FOUND_MESSAGE);
   }
+  if (invoice.paymentRequestIds?.includes(clientRequestId)) return invoice;
   throw new ApiRequestError(
     400,
     `The amount is more than the due of ${invoice.dueAmount.toFixed(2)}.`

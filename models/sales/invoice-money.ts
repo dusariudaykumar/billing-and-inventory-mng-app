@@ -43,19 +43,29 @@ export const getInvoiceBalance = (
 // The object form of $round, because Mongoose 6 tries to cast the array form to a number.
 const paiseOf = (field: string) => ({ $round: { $multiply: [field, 100] } });
 
-/** One conditional update that applies only while the payment fits in the due, so parallel payments cannot overpay. */
+/** One conditional update that applies only while the payment fits in the due and its key is new, so parallel payments and retries cannot overpay. */
 export const buildAddPaymentUpdate = (
   amountPaise: number,
-  paymentMethod: string
+  paymentMethod: string,
+  clientRequestId: string
 ) => {
   const paidAfterPayment = { $add: [paiseOf('$customerPaid'), amountPaise] };
   return {
-    fitsInDue: { $expr: { $lte: [paidAfterPayment, paiseOf('$totalAmount')] } },
+    filter: {
+      paymentRequestIds: { $ne: clientRequestId },
+      $expr: { $lte: [paidAfterPayment, paiseOf('$totalAmount')] },
+    },
     pipeline: [
       {
         $set: {
           customerPaid: { $divide: [paidAfterPayment, 100] },
           paymentMethod: { $literal: paymentMethod },
+          paymentRequestIds: {
+            $concatArrays: [
+              { $ifNull: ['$paymentRequestIds', []] },
+              [{ $literal: clientRequestId }],
+            ],
+          },
         },
       },
       {

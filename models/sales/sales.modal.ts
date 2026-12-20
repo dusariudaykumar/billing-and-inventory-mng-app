@@ -71,6 +71,11 @@ const salesSchema = new mongoose.Schema<ISalesDoc, ISalesModel>(
       type: String,
       required: false,
     },
+    // The clientRequestId of each payment added with PATCH, so a retried payment is applied once.
+    paymentRequestIds: {
+      type: [String],
+      default: [],
+    },
   },
   {
     timestamps: true,

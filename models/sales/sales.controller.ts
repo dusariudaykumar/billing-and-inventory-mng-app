@@ -76,9 +76,10 @@ export const handleGetInvoice = async (
   }
 };
 
-const isClientRequestIdValid = (value: unknown) =>
-  value === undefined ||
-  (typeof value === 'string' && value.length > 0 && value.length <= 100);
+const isClientRequestId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= 100;
+const CLIENT_REQUEST_ID_MESSAGE =
+  'clientRequestId must be text of 1 to 100 characters.';
 
 /**
  * Handles creating an invoice.
@@ -102,11 +103,13 @@ export const handleCreateInvoice = async (
         .status(400)
         .json({ success: false, message: 'Required fields are missing.' });
     }
-    if (!isClientRequestIdValid(payload.clientRequestId)) {
-      return res.status(400).json({
-        success: false,
-        message: 'clientRequestId must be text of 1 to 100 characters.',
-      });
+    if (
+      payload.clientRequestId !== undefined &&
+      !isClientRequestId(payload.clientRequestId)
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, message: CLIENT_REQUEST_ID_MESSAGE });
     }
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
@@ -185,7 +188,12 @@ export const handleAddPayment = async (
 ) => {
   try {
     const { storeObjectId, invoiceId } = readInvoiceTarget(req);
-    const { amount, paymentMethod } = req.body ?? {};
+    const { amount, paymentMethod, clientRequestId } = req.body ?? {};
+    if (!isClientRequestId(clientRequestId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: CLIENT_REQUEST_ID_MESSAGE });
+    }
     if (!isNonNegativeAmount(amount) || toPaise(amount) < 1) {
       return res.status(400).json({
         success: false,
@@ -205,7 +213,8 @@ export const handleAddPayment = async (
       storeObjectId,
       invoiceId,
       amount,
-      paymentMethod
+      paymentMethod,
+      clientRequestId
     );
     return res.status(200).json({
       success: true,

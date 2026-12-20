@@ -101,7 +101,7 @@ describe('editing an invoice', () => {
     const phonePayment = await store.call(
       'PATCH',
       `/api/sales?id=${invoiceId}`,
-      { amount: 60, paymentMethod: 'Cash' }
+      { amount: 60, paymentMethod: 'Cash', clientRequestId: 'pay-stale' }
     );
     expect(phonePayment.status).toBe(200);
 
@@ -182,6 +182,7 @@ describe('editing an invoice', () => {
     const payment = await store.call('PATCH', `/api/sales?id=${invoice._id}`, {
       amount: 10,
       paymentMethod: 'Cash',
+      clientRequestId: 'pay-deleted',
     });
     const secondDelete = await store.call(
       'DELETE',
