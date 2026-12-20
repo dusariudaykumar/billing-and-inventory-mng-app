@@ -55,7 +55,7 @@ export function useSendInvoice(invoice: Invoice | undefined) {
       });
       if (result.error) {
         throw new Error(
-          `The invoice was not uploaded for WhatsApp: ${result.error.message} The bill is saved. Use Other apps to send the PDF.`
+          'The invoice could not be uploaded for WhatsApp. It is still saved. Try again or use Other apps.'
         );
       }
       const phone = invoice.customerId?.contactDetails?.phone?.replace(

@@ -36,7 +36,7 @@ export default function SendInvoice() {
           onPress={() => router.back()}
         />
         <Text style={[ui.label, { color: color.white, fontSize: 18 }]}>
-          Invoice {data ? '#' + data.invoiceNumber : ''}
+          Send invoice {data ? '#' + data.invoiceNumber : ''}
         </Text>
         <IconButton
           label='Save PDF'
@@ -84,7 +84,7 @@ export default function SendInvoice() {
         <View style={[ui.row, { gap: 8 }]}>
           <Button
             icon={MessageCircle}
-            label='WhatsApp'
+            label='Send on WhatsApp'
             busy={send.busy === 'whatsapp'}
             disabled={!data}
             onPress={() => send.run('whatsapp')}

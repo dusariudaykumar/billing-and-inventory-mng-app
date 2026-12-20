@@ -100,6 +100,17 @@ export function IconButton({
   );
 }
 
+// Tests find inputs by this ID because tapping the visible label does not focus the input.
+function fieldTestId(label: string) {
+  return (
+    'input-' +
+    label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+  );
+}
+
 export function Field({
   label,
   prefix,
@@ -143,6 +154,7 @@ export function Field({
         )}
         <Input
           accessibilityLabel={label}
+          testID={fieldTestId(label)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholderTextColor={color.subtle}
