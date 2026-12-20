@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Image,
   Keyboard,
@@ -11,13 +11,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LockKeyhole from 'lucide-react-native/icons/lock-keyhole';
 import { api } from '@/data/api';
-import { signIn } from '@/data/session';
+import { expiredEmail, signIn } from '@/data/session';
 import { Button, Field } from '@/ui/controls';
 import { ErrorCard } from '@/ui/feedback';
 import { color, ui } from '@/ui/theme';
 
 export default function SignIn() {
-  const [email, setEmail] = useState('');
+  const previousEmail = expiredEmail();
+  const [email, setEmail] = useState(previousEmail ?? '');
+  const submitting = useRef(false);
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [name, setName] = useState('');
@@ -31,18 +33,23 @@ export default function SignIn() {
 
   async function submit() {
     Keyboard.dismiss();
-    if (isLoading || disabled) return;
-    if (register) {
-      const result = await signup({
-        name: name.trim(),
-        email: email.trim(),
-        password,
-      });
-      if (result.data) setRegister(false);
-      return;
+    if (submitting.current || disabled) return;
+    submitting.current = true;
+    try {
+      if (register) {
+        const result = await signup({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        });
+        if (result.data) setRegister(false);
+        return;
+      }
+      const result = await login({ email: email.trim(), password });
+      if (result.data) signIn(result.data);
+    } finally {
+      submitting.current = false;
     }
-    const result = await login({ email: email.trim(), password });
-    if (result.data) signIn(result.data);
   }
   return (
     <ScrollView
@@ -121,6 +128,11 @@ export default function SignIn() {
           },
         ]}
       >
+        {previousEmail && !register && (
+          <Text accessibilityLiveRegion='polite' style={ui.body}>
+            Please sign in again. For safety you are signed out every 7 days.
+          </Text>
+        )}
         {register && (
           <Field
             label='Full name'

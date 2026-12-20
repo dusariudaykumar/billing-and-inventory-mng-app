@@ -6,7 +6,7 @@ import {
   type BaseQueryFn,
 } from '@reduxjs/toolkit/query/react';
 import { checkVersion, type UpdateInfo } from './update';
-import { isCurrent, signOut, type Session } from './session';
+import { expireSession, type Session } from './session';
 import type {
   Credentials,
   User,
@@ -85,7 +85,7 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
   );
   if (result.error) {
     const error = describeError(result.error);
-    if (error.status === 401 && session && isCurrent(session)) signOut();
+    if (error.status === 401 && session) expireSession(session);
     return { error };
   }
   const response = result.data as {
