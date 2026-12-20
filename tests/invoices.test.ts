@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createStoreClient,
@@ -361,20 +362,133 @@ describe('lines that cannot move stock', () => {
       (await store.getInvoice(invoice._id))?.items[0].itemId.toString()
     ).toBe(item._id);
   });
+});
 
-  it('refuses to delete a bill whose item was removed, and keeps the bill', async () => {
+describe('old bills with an item that was later removed from stock', () => {
+  const sellTwoThenRemoveItem = async () => {
+    const other = await store.addItem({ quantity: 10 });
+    const created = await store.call(
+      'POST',
+      '/api/sales',
+      store.invoiceBody(customer, [
+        { item, quantity: 2 },
+        { item: other, quantity: 3 },
+      ])
+    );
+    expect(created.status).toBe(201);
+    const removal = await store.call('DELETE', `/api/inventory?id=${item._id}`);
+    expect(removal.status).toBe(200);
+    return { invoice: created.body.data, other };
+  };
+
+  it("deletes the bill and puts the removed item's quantity back", async () => {
+    const { invoice, other } = await sellTwoThenRemoveItem();
+
+    const deleted = await store.call('DELETE', `/api/sales?id=${invoice._id}`);
+
+    expect(deleted.status).toBe(200);
+    expect((await store.getInvoice(invoice._id))?.isActive).toBe(false);
+    expect(await store.getStock(item._id)).toBe(10);
+    expect(await store.getStock(other._id)).toBe(10);
+  });
+
+  it("saves an edit that drops the removed item's line, and returns its stock", async () => {
+    const { invoice, other } = await sellTwoThenRemoveItem();
+
+    const saved = await store.call('PUT', `/api/sales?id=${invoice._id}`, {
+      items: store.invoiceBody(customer, [{ item: other, quantity: 3 }]).items,
+      totalAmount: 150,
+      updatedAt: invoice.updatedAt,
+    });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.items).toHaveLength(1);
+    expect(await store.getStock(item._id)).toBe(10);
+    expect(await store.getStock(other._id)).toBe(7);
+  });
+
+  it("saves an edit that keeps the removed item's line as it was", async () => {
+    const { invoice, other } = await sellTwoThenRemoveItem();
+
+    const saved = await store.call('PUT', `/api/sales?id=${invoice._id}`, {
+      items: store.invoiceBody(customer, [
+        { item, quantity: 2 },
+        { item: other, quantity: 4 },
+      ]).items,
+      totalAmount: 300,
+      updatedAt: invoice.updatedAt,
+    });
+
+    expect(saved.status).toBe(200);
+    expect(await store.getStock(item._id)).toBe(8);
+    expect(await store.getStock(other._id)).toBe(6);
+  });
+
+  it('refuses to sell more of the removed item on an edit, and changes nothing', async () => {
+    const { invoice, other } = await sellTwoThenRemoveItem();
+
+    const saved = await store.call('PUT', `/api/sales?id=${invoice._id}`, {
+      items: store.invoiceBody(customer, [
+        { item, quantity: 5 },
+        { item: other, quantity: 3 },
+      ]).items,
+      totalAmount: 400,
+      updatedAt: invoice.updatedAt,
+    });
+
+    expect(saved.status).toBe(409);
+    expect(saved.body.message).toBe(
+      `${item.name} was removed from stock. Reload.`
+    );
+    expect(await store.getStock(item._id)).toBe(8);
+    expect((await store.getInvoice(invoice._id))?.totalAmount).toBe(250);
+  });
+
+  it('refuses to delete a bill whose item belongs to another store, and keeps the bill', async () => {
     const created = await store.call('POST', '/api/sales', sellTwo());
     const invoiceId = created.body.data._id;
-    await store.call('DELETE', `/api/inventory?id=${item._id}`);
+    const Inventory = (await import('@/models/inventory/inventory.model'))
+      .default;
+    await Inventory.updateOne(
+      { _id: item._id },
+      { $set: { storeId: new mongoose.Types.ObjectId() } }
+    );
 
     const deleted = await store.call('DELETE', `/api/sales?id=${invoiceId}`);
 
     expect(deleted.status).toBe(409);
     expect(deleted.body.message).toBe(
-      `${item.name} was removed from stock. Reload.`
+      `${item.name} is not an item of this store.`
     );
     expect((await store.getInvoice(invoiceId))?.isActive).toBe(true);
     expect(await store.getStock(item._id)).toBe(8);
+  });
+
+  it('refuses to add a removed item to another bill', async () => {
+    const { other } = await sellTwoThenRemoveItem();
+    const created = await store.call(
+      'POST',
+      '/api/sales',
+      store.invoiceBody(customer, [{ item: other, quantity: 1 }])
+    );
+    expect(created.status).toBe(201);
+    const invoice = created.body.data;
+
+    const saved = await store.call('PUT', `/api/sales?id=${invoice._id}`, {
+      items: [
+        ...invoice.items,
+        ...store.invoiceBody(customer, [{ item, quantity: 1 }]).items,
+      ],
+      totalAmount: 150,
+      updatedAt: invoice.updatedAt,
+    });
+
+    expect(saved.status).toBe(409);
+    expect(saved.body.message).toBe(
+      `${item.name} was removed from stock. Reload.`
+    );
+    expect(await store.getStock(item._id)).toBe(8);
+    expect(await store.getStock(other._id)).toBe(6);
   });
 });
 

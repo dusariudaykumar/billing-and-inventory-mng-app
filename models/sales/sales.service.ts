@@ -226,13 +226,18 @@ const formatItems = (items: Item[]): Item[] =>
 const isPositiveNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0;
 
-/** Moves the stock of every non-service line, or refuses the whole bill when a line cannot move its stock. */
-const moveStock = async (
-  storeId: mongoose.Types.ObjectId,
-  items: Item[],
-  direction: 1 | -1,
-  session: ClientSession
-) => {
+interface StockMove {
+  sold?: Item[];
+  returned?: Item[];
+}
+
+interface ItemStockChange {
+  itemId: mongoose.Types.ObjectId;
+  name: string;
+  soldQuantity: number;
+}
+
+const toStockLines = (items: Item[]) => {
   const stockLines = items.filter((item) => !item.isCustomService);
   const invalidLine = stockLines.find(
     (line) => !line.itemId || !isPositiveNumber(line.quantity)
@@ -245,31 +250,73 @@ const moveStock = async (
       } needs an item from stock and a quantity above 0.`
     );
   }
-  if (stockLines.length === 0) return;
+  return stockLines;
+};
+
+/** Nets sold against returned lines per item, so an unchanged line of a removed item moves nothing. */
+const toItemStockChanges = ({ sold = [], returned = [] }: StockMove) => {
+  const changes = new Map<string, ItemStockChange>();
+  const addLines = (lines: Item[], sign: 1 | -1) => {
+    for (const line of toStockLines(lines)) {
+      const key = line.itemId.toString();
+      const change = changes.get(key) ?? {
+        itemId: line.itemId,
+        name: line.name,
+        soldQuantity: 0,
+      };
+      change.soldQuantity += sign * line.quantity;
+      changes.set(key, change);
+    }
+  };
+  addLines(sold, 1);
+  addLines(returned, -1);
+  return Array.from(changes.values()).filter(
+    (change) => change.soldQuantity !== 0
+  );
+};
+
+/**
+ * Moves the stock of a save, or refuses the whole save when a line cannot move its stock.
+ * A removed item cannot be sold again, but an old bill can still return its stock.
+ */
+const moveStock = async (
+  storeId: mongoose.Types.ObjectId,
+  stockMove: StockMove,
+  session: ClientSession
+) => {
+  const changes = toItemStockChanges(stockMove);
+  if (changes.length === 0) return;
 
   const result = await Inventory.bulkWrite(
-    stockLines.map((line) => ({
+    changes.map((change) => ({
       updateOne: {
-        filter: { _id: line.itemId, storeId, isActive: true },
-        update: { $inc: { quantity: direction * line.quantity } },
+        filter: {
+          _id: change.itemId,
+          storeId,
+          ...(change.soldQuantity > 0 && { isActive: true }),
+        },
+        update: { $inc: { quantity: -change.soldQuantity } },
       },
     })),
     { session }
   );
-  if (result.matchedCount === stockLines.length) return;
+  if (result.matchedCount === changes.length) return;
 
-  const activeItemIds = await Inventory.distinct('_id', {
-    _id: { $in: stockLines.map((line) => line.itemId) },
-    storeId,
-    isActive: true,
-  }).session(session);
-  const removedLine = stockLines.find(
-    (line) => !activeItemIds.some((id) => id.equals(line.itemId))
-  );
-  throw new ApiRequestError(
-    409,
-    `${removedLine?.name || 'An item'} was removed from stock. Reload.`
-  );
+  const storeItems = await Inventory.find(
+    { _id: { $in: changes.map((change) => change.itemId) }, storeId },
+    { isActive: 1 }
+  )
+    .session(session)
+    .lean();
+  const unmovedChange = changes.find((change) => {
+    const storeItem = storeItems.find((item) => item._id.equals(change.itemId));
+    return change.soldQuantity > 0 ? !storeItem?.isActive : !storeItem;
+  });
+  const name = unmovedChange?.name || 'An item';
+  if (unmovedChange && unmovedChange.soldQuantity < 0) {
+    throw new ApiRequestError(409, `${name} is not an item of this store.`);
+  }
+  throw new ApiRequestError(409, `${name} was removed from stock. Reload.`);
 };
 
 const isDuplicateKeyError = (error: unknown) =>
@@ -341,7 +388,7 @@ export const createInvoice = async (
 
   try {
     const invoice = await runInTransaction(async (session) => {
-      await moveStock(storeId, formattedItems, -1, session);
+      await moveStock(storeId, { sold: formattedItems }, session);
       const [created] = await Sales.create(
         [
           {
@@ -394,8 +441,11 @@ export const updateInvoice = async (
     };
     if (payload.items) {
       changes.items = formatItems(payload.items);
-      await moveStock(storeId, existing.items, 1, session);
-      await moveStock(storeId, changes.items, -1, session);
+      await moveStock(
+        storeId,
+        { sold: changes.items, returned: existing.items },
+        session
+      );
     }
 
     return Sales.findOneAndUpdate(
@@ -419,7 +469,7 @@ export const deleteInvoice = async (
     if (!deleted) {
       throw new ApiRequestError(404, INVOICE_NOT_FOUND_MESSAGE);
     }
-    await moveStock(storeId, deleted.items, 1, session);
+    await moveStock(storeId, { returned: deleted.items }, session);
     return deleted;
   });
 
