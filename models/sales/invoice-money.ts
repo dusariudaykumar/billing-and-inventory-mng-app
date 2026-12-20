@@ -1,4 +1,9 @@
 import { ApiRequestError } from '@/lib/api-error';
+import {
+  fingerprintOf,
+  keptEntriesOf,
+  toKeptRequestId,
+} from '@/lib/client-request-id';
 import { InvoiceStatus } from '@/models/sales/interface';
 
 // Money is compared in whole paise, so a due shown as 66.70 can always be paid as 66.70.
@@ -45,6 +50,11 @@ export const paiseOf = (field: string) => ({
   $round: { $multiply: [field, 100] },
 });
 
+export const paymentFingerprintOf = (
+  amountPaise: number,
+  paymentMethod: string
+) => fingerprintOf({ amountPaise, paymentMethod });
+
 /** One conditional update that applies only while the payment fits in the due and its key is new, so parallel payments and retries cannot overpay. */
 export const buildAddPaymentUpdate = (
   amountPaise: number,
@@ -52,9 +62,13 @@ export const buildAddPaymentUpdate = (
   clientRequestId: string
 ) => {
   const paidAfterPayment = { $add: [paiseOf('$customerPaid'), amountPaise] };
+  const keptRequestId = toKeptRequestId(
+    clientRequestId,
+    paymentFingerprintOf(amountPaise, paymentMethod)
+  );
   return {
     filter: {
-      paymentRequestIds: { $ne: clientRequestId },
+      paymentRequestIds: { $nin: keptEntriesOf(clientRequestId) },
       $expr: { $lte: [paidAfterPayment, paiseOf('$totalAmount')] },
     },
     pipeline: [
@@ -65,7 +79,7 @@ export const buildAddPaymentUpdate = (
           paymentRequestIds: {
             $concatArrays: [
               { $ifNull: ['$paymentRequestIds', []] },
-              [{ $literal: clientRequestId }],
+              [{ $literal: keptRequestId }],
             ],
           },
         },

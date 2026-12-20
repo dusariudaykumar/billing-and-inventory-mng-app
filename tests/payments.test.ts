@@ -166,6 +166,64 @@ describe('retrying a payment', () => {
     });
   });
 
+  it('refuses the same key with a different amount or method, and keeps the first payment', async () => {
+    const invoice = await createInvoiceFor(100);
+    await pay(invoice._id, 30, 'pay-changed');
+
+    const otherAmount = await pay(invoice._id, 40, 'pay-changed');
+    const otherMethod = await store.call(
+      'PATCH',
+      `/api/sales?id=${invoice._id}`,
+      { amount: 30, paymentMethod: 'Cash', clientRequestId: 'pay-changed' }
+    );
+
+    for (const response of [otherAmount, otherMethod]) {
+      expect(response.status).toBe(409);
+      expect(response.body.message).toBe(
+        'This payment was already recorded with a different amount. Reload the bill to see it.'
+      );
+    }
+    expect(await store.getInvoice(invoice._id)).toMatchObject({
+      customerPaid: 30,
+      dueAmount: 70,
+      paymentMethod: 'UPI',
+    });
+  });
+
+  it('records one of two payments with the same key and different amounts that arrive together', async () => {
+    const invoice = await createInvoiceFor(100);
+
+    const results = await Promise.all([
+      pay(invoice._id, 30, 'pay-race'),
+      pay(invoice._id, 40, 'pay-race'),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+    const paid = (await store.getInvoice(invoice._id))?.customerPaid;
+    expect([30, 40]).toContain(paid);
+  });
+
+  it('replays a key saved before payments kept their details', async () => {
+    const invoice = await createInvoiceFor(100);
+    await mongoose.connection.db
+      .collection('sales')
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(invoice._id) },
+        {
+          $set: {
+            customerPaid: 30,
+            dueAmount: 70,
+            paymentRequestIds: ['pay-old'],
+          },
+        }
+      );
+
+    const repeat = await pay(invoice._id, 50, 'pay-old');
+
+    expect(repeat.status).toBe(200);
+    expect((await store.getInvoice(invoice._id))?.customerPaid).toBe(30);
+  });
+
   it('records two payments that have different keys', async () => {
     const invoice = await createInvoiceFor(100);
 

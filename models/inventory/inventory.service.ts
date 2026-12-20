@@ -2,6 +2,13 @@ import {
   ApiRequestError,
   CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
 } from '@/lib/api-error';
+import {
+  fingerprintOf,
+  keptEntriesOf,
+  matchKeptRequest,
+  toKeptRequestId,
+} from '@/lib/client-request-id';
+import { quantityAfterAdding } from '@/lib/stock-quantity';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
 import Inventory from '@/models/inventory/inventory.model';
 import pick from 'lodash/pick';
@@ -75,10 +82,10 @@ export const updateInventoryItem = async (
 
 const KEPT_STOCK_REQUEST_IDS = 50;
 
-/**
- * Adds stock, or removes it when addQuantity is below 0; a removal never takes the stock below 0.
- * A repeated clientRequestId changes nothing and returns the item as it is now.
- */
+const CHANGED_STOCK_REQUEST_MESSAGE =
+  'This stock change was already applied with a different amount. Reload the item to see it.';
+
+/** Adds stock, or removes it when addQuantity is below 0, never below 0; a repeated key changes nothing. */
 export const addStock = async (
   storeId: mongoose.Types.ObjectId,
   id: mongoose.Types.ObjectId,
@@ -88,31 +95,49 @@ export const addStock = async (
   const removeQuantity = -addQuantity;
   const enoughToRemove =
     removeQuantity > 0 ? { quantity: { $gte: removeQuantity } } : {};
+  const fingerprint = fingerprintOf({ addQuantity });
+  const keptRequestIds = {
+    $slice: [
+      {
+        $concatArrays: [
+          { $ifNull: ['$stockRequestIds', []] },
+          [{ $literal: toKeptRequestId(clientRequestId, fingerprint) }],
+        ],
+      },
+      -KEPT_STOCK_REQUEST_IDS,
+    ],
+  };
   const item = await Inventory.findOneAndUpdate(
     {
       _id: id,
       storeId,
       isActive: true,
-      stockRequestIds: { $ne: clientRequestId },
+      stockRequestIds: { $nin: keptEntriesOf(clientRequestId) },
       ...enoughToRemove,
     },
-    {
-      $inc: { quantity: addQuantity },
-      $push: {
-        stockRequestIds: {
-          $each: [clientRequestId],
-          $slice: -KEPT_STOCK_REQUEST_IDS,
+    [
+      {
+        $set: {
+          quantity: quantityAfterAdding(addQuantity),
+          stockRequestIds: keptRequestIds,
         },
       },
-    },
+    ],
     { new: true }
   );
   if (item) return item;
 
   const current = await Inventory.findOne({ _id: id, storeId, isActive: true });
   if (!current) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
-  if (await Inventory.exists({ _id: id, stockRequestIds: clientRequestId })) {
-    return current;
+  const kept = await Inventory.findById(id, { stockRequestIds: 1 }).lean();
+  const keptMatch = matchKeptRequest(
+    kept?.stockRequestIds,
+    clientRequestId,
+    fingerprint
+  );
+  if (keptMatch === 'same') return current;
+  if (keptMatch === 'different') {
+    throw new ApiRequestError(409, CHANGED_STOCK_REQUEST_MESSAGE);
   }
   throw new ApiRequestError(
     409,

@@ -23,6 +23,7 @@ const sent = vi.hoisted(() => ({
   openItemEditor: undefined as undefined | ((item: unknown) => void),
   chooseOption: {} as Record<string, (option: unknown) => void>,
   createInvoice: (async () => undefined) as (payload: any) => Promise<unknown>,
+  errorToasts: [] as string[],
 }));
 
 const loadedItem = {
@@ -136,7 +137,10 @@ vi.mock('@/components/ui/select', () => ({
   SelectValue: renderNothing,
 }));
 vi.mock('sonner', () => ({
-  toast: { success: () => null, error: () => null },
+  toast: {
+    success: () => null,
+    error: (message: string) => sent.errorToasts.push(message),
+  },
 }));
 
 let setup: Awaited<ReturnType<typeof setUpTestApp>>;
@@ -258,34 +262,15 @@ describe('the web edit screens', { timeout: 60_000 }, () => {
 });
 
 describe('the web create screen', { timeout: 60_000 }, () => {
-  let store: StoreClient;
-  const savedKeys: string[] = [];
-
-  const fillTheForm = async () => {
-    const customer = await store.addCustomer();
-    const item = await store.addItem({ quantity: 10 });
-    await typeInto('#invoiceNumber', '501');
-    await act(async () => sent.chooseOption['Search Customer'](customer));
-    await act(async () => sent.chooseOption['Search items...'](item));
-    return item;
-  };
-
-  it('saves one bill when the user saves again after an error', async () => {
-    store = createStoreClient(setup.app, setup.token);
-    let answers = 0;
+  /** Opens the real create screen; its saves go to the real API, and the first one reaches the database but shows a 503. */
+  const openCreateScreen = async () => {
+    const store = createStoreClient(setup.app, setup.token);
+    const savedKeys: string[] = [];
     let lastSave: Promise<unknown> = Promise.resolve();
-    const saveAndWait = async () => {
-      await submitTheForm();
-      await act(async () => {
-        await lastSave.catch(() => undefined);
-      });
-    };
     const save = async (payload: any) => {
       savedKeys.push(payload.clientRequestId);
       const response = await store.call('POST', '/api/sales', payload);
-      answers += 1;
-      // The first save reaches the database, but the user sees the 503 of a slow answer.
-      if (answers === 1) {
+      if (savedKeys.length === 1) {
         throw {
           status: 503,
           data: {
@@ -301,10 +286,28 @@ describe('the web create screen', { timeout: 60_000 }, () => {
       lastSave = save(payload);
       return lastSave;
     };
+    sent.errorToasts = [];
+
     const CreateInvoice = (await import('@/components/sales/create-invoice'))
       .default;
     await act(async () => root.render(createElement(CreateInvoice)));
-    const item = await fillTheForm();
+    const customer = await store.addCustomer();
+    const item = await store.addItem({ quantity: 10 });
+    await typeInto('#invoiceNumber', '501');
+    await act(async () => sent.chooseOption['Search Customer'](customer));
+    await act(async () => sent.chooseOption['Search items...'](item));
+
+    const saveAndWait = async () => {
+      await submitTheForm();
+      await act(async () => {
+        await lastSave.catch(() => undefined);
+      });
+    };
+    return { store, item, savedKeys, saveAndWait };
+  };
+
+  it('saves one bill when the user saves again after an error', async () => {
+    const { store, item, savedKeys, saveAndWait } = await openCreateScreen();
 
     await saveAndWait();
     await saveAndWait();
@@ -317,5 +320,22 @@ describe('the web create screen', { timeout: 60_000 }, () => {
     const bills = (await store.call('GET', '/api/sales')).body.data;
     expect(bills.totalResults).toBe(2);
     expect(await store.getStock(item._id)).toBe(8);
+  });
+
+  it('tells the user the bill was already saved when they change it after an error', async () => {
+    const { store, item, saveAndWait } = await openCreateScreen();
+
+    await saveAndWait();
+    await typeInto('#invoiceNumber', '502');
+    await saveAndWait();
+
+    expect(sent.errorToasts).toEqual([
+      'The database is not reachable. Try again in a minute.',
+      'This bill was already saved before your change. Open it from Bills to change it.',
+    ]);
+    const bills = (await store.call('GET', '/api/sales')).body.data;
+    expect(bills.totalResults).toBe(1);
+    expect(bills.sales[0].invoiceNumber).toBe('501');
+    expect(await store.getStock(item._id)).toBe(9);
   });
 });

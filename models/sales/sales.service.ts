@@ -3,7 +3,14 @@ import {
   CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
   isDatabaseUnavailable,
 } from '@/lib/api-error';
+import { fingerprintOf, matchKeptRequest } from '@/lib/client-request-id';
 import logger from '@/lib/logger';
+import {
+  hasAtMostThreeDecimals,
+  quantityAfterAdding,
+  roundStockQuantity,
+  STOCK_DECIMALS_MESSAGE,
+} from '@/lib/stock-quantity';
 import {
   stripQuotes,
   textToMongoRegExpStatements,
@@ -23,6 +30,7 @@ import {
   buildAddPaymentUpdate,
   getInvoiceBalance,
   paiseOf,
+  paymentFingerprintOf,
   toPaise,
 } from '@/models/sales/invoice-money';
 import Sales from '@/models/sales/sales.modal';
@@ -237,7 +245,7 @@ interface ItemStockChange {
   soldQuantity: number;
 }
 
-const toStockLines = (items: Item[]) => {
+const toStockLines = (items: Item[], isNewlyEntered: boolean) => {
   const stockLines = items.filter((item) => !item.isCustomService);
   const invalidLine = stockLines.find(
     (line) => !line.itemId || !isPositiveNumber(line.quantity)
@@ -250,6 +258,18 @@ const toStockLines = (items: Item[]) => {
       } needs an item from stock and a quantity above 0.`
     );
   }
+  // Old bills may hold finer quantities; they still return their stock, rounded to the gram.
+  const tooPreciseLine =
+    isNewlyEntered &&
+    stockLines.find((line) => !hasAtMostThreeDecimals(line.quantity));
+  if (tooPreciseLine) {
+    throw new ApiRequestError(
+      400,
+      `The quantity of ${
+        tooPreciseLine.name || 'a line'
+      } ${STOCK_DECIMALS_MESSAGE}`
+    );
+  }
   return stockLines;
 };
 
@@ -257,7 +277,7 @@ const toStockLines = (items: Item[]) => {
 const toItemStockChanges = ({ sold = [], returned = [] }: StockMove) => {
   const changes = new Map<string, ItemStockChange>();
   const addLines = (lines: Item[], sign: 1 | -1) => {
-    for (const line of toStockLines(lines)) {
+    for (const line of toStockLines(lines, sign === 1)) {
       const key = line.itemId.toString();
       const change = changes.get(key) ?? {
         itemId: line.itemId,
@@ -270,15 +290,15 @@ const toItemStockChanges = ({ sold = [], returned = [] }: StockMove) => {
   };
   addLines(sold, 1);
   addLines(returned, -1);
-  return Array.from(changes.values()).filter(
-    (change) => change.soldQuantity !== 0
-  );
+  return Array.from(changes.values())
+    .map((change) => ({
+      ...change,
+      soldQuantity: roundStockQuantity(change.soldQuantity),
+    }))
+    .filter((change) => change.soldQuantity !== 0);
 };
 
-/**
- * Moves the stock of a save, or refuses the whole save when a line cannot move its stock.
- * A removed item cannot be sold again, but an old bill can still return its stock.
- */
+/** Moves the stock of a save, or refuses it whole; a removed item cannot be sold but an old bill can return it. */
 const moveStock = async (
   storeId: mongoose.Types.ObjectId,
   stockMove: StockMove,
@@ -295,7 +315,9 @@ const moveStock = async (
           storeId,
           ...(change.soldQuantity > 0 && { isActive: true }),
         },
-        update: { $inc: { quantity: -change.soldQuantity } },
+        update: [
+          { $set: { quantity: quantityAfterAdding(-change.soldQuantity) } },
+        ],
       },
     })),
     { session }
@@ -360,13 +382,53 @@ const waitForRequestKeyIndex = async () => {
   }
 };
 
+const toComparableDate = (value: unknown) => {
+  const date = new Date(value as string);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
+};
+
+// A service line gets a new random itemId on every save, so it is compared by its name.
+const billFingerprintOf = (payload: CreateInvoiceInput) =>
+  fingerprintOf({
+    customerId: String(payload.customerId),
+    lines: (payload.items ?? []).map((line) => ({
+      item: line.isCustomService ? `service:${line.name}` : String(line.itemId),
+      quantity: line.quantity,
+      price: toPaise(line.sellingPrice),
+      amount: toPaise(line.amount),
+    })),
+    discount: toPaise(payload.discount ?? 0),
+    total: toPaise(payload.totalAmount),
+    invoiceNumber: payload.invoiceNumber,
+    invoiceDate: toComparableDate(payload.invoiceDate),
+    status: payload.status,
+    paid: toPaise(payload.customerPaid),
+    paymentMethod: payload.paymentMethod,
+  });
+
+const CHANGED_BILL_REQUEST_MESSAGE =
+  'This bill was already saved before your change. Open it from Bills to change it.';
+
 /** Saves the invoice and takes its stock in one transaction; a repeated clientRequestId returns the saved invoice. */
 export const createInvoice = async (
   storeId: mongoose.Types.ObjectId,
   payload: CreateInvoiceInput
 ) => {
   const { clientRequestId } = payload;
-  const findSaved = () => Sales.findOne({ storeId, clientRequestId });
+  const clientRequestFingerprint = clientRequestId
+    ? billFingerprintOf(payload)
+    : undefined;
+  const findSaved = async () => {
+    const saved = await Sales.findOne({ storeId, clientRequestId });
+    // Bills saved before fingerprints have none, and keep replaying.
+    if (
+      saved?.clientRequestFingerprint &&
+      saved.clientRequestFingerprint !== clientRequestFingerprint
+    ) {
+      throw new ApiRequestError(409, CHANGED_BILL_REQUEST_MESSAGE);
+    }
+    return saved;
+  };
   if (clientRequestId) {
     await waitForRequestKeyIndex();
     const saved = await findSaved();
@@ -397,6 +459,7 @@ export const createInvoice = async (
             customerId: new mongoose.Types.ObjectId(customerId),
             items: formattedItems,
             storeId,
+            clientRequestFingerprint,
           },
         ],
         { session }
@@ -481,8 +544,9 @@ export const addPayment = async (
   paymentMethod: PaymentMethods,
   clientRequestId: string
 ) => {
+  const amountPaise = toPaise(amount);
   const { filter, pipeline } = buildAddPaymentUpdate(
-    toPaise(amount),
+    amountPaise,
     paymentMethod,
     clientRequestId
   );
@@ -497,7 +561,18 @@ export const addPayment = async (
   if (!invoice) {
     throw new ApiRequestError(404, INVOICE_NOT_FOUND_MESSAGE);
   }
-  if (invoice.paymentRequestIds?.includes(clientRequestId)) return invoice;
+  const keptMatch = matchKeptRequest(
+    invoice.paymentRequestIds,
+    clientRequestId,
+    paymentFingerprintOf(amountPaise, paymentMethod)
+  );
+  if (keptMatch === 'same') return invoice;
+  if (keptMatch === 'different') {
+    throw new ApiRequestError(
+      409,
+      'This payment was already recorded with a different amount. Reload the bill to see it.'
+    );
+  }
   throw new ApiRequestError(
     400,
     `The amount is more than the due of ${invoice.dueAmount.toFixed(2)}.`

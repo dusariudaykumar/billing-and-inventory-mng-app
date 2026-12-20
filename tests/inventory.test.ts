@@ -91,6 +91,31 @@ describe('removing stock', () => {
   });
 });
 
+describe('stock in KG', () => {
+  it('removes 0.8 then 0.2 KG from 1 KG and leaves exactly 0', async () => {
+    const item = await store.addItem({ quantity: 1, units: 'KG' });
+
+    const first = await store.changeStock(item._id, -0.8);
+    const second = await store.changeStock(item._id, -0.2);
+
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(first.body.data.quantity).toBe(0.2);
+    expect(await store.getStock(item._id)).toBe(0);
+  });
+
+  it('refuses an amount finer than 1 gram', async () => {
+    const item = await store.addItem({ quantity: 1, units: 'KG' });
+
+    const response = await store.changeStock(item._id, -0.0005);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(
+      'addQuantity can have at most 3 decimal places (1 gram in KG).'
+    );
+    expect(await store.getStock(item._id)).toBe(1);
+  });
+});
+
 describe('retrying a stock change', () => {
   it('applies the same key once when it is sent twice in a row', async () => {
     const item = await store.addItem({ quantity: 8 });
@@ -128,6 +153,34 @@ describe('retrying a stock change', () => {
     expect(await store.getStock(item._id)).toBe(2);
   });
 
+  it('refuses the same key with a different amount, and keeps the first change', async () => {
+    const item = await store.addItem({ quantity: 8 });
+    await store.changeStock(item._id, 5, 'restock-changed');
+
+    const changed = await store.changeStock(item._id, 6, 'restock-changed');
+
+    expect(changed.status).toBe(409);
+    expect(changed.body.message).toBe(
+      'This stock change was already applied with a different amount. Reload the item to see it.'
+    );
+    expect(await store.getStock(item._id)).toBe(13);
+  });
+
+  it('replays a key saved before stock changes kept their amount', async () => {
+    const item = await store.addItem({ quantity: 8 });
+    const Inventory = (await import('@/models/inventory/inventory.model'))
+      .default;
+    await Inventory.updateOne(
+      { _id: item._id },
+      { $set: { quantity: 13, stockRequestIds: ['restock-old'] } }
+    );
+
+    const repeat = await store.changeStock(item._id, 6, 'restock-old');
+
+    expect(repeat.status).toBe(200);
+    expect(await store.getStock(item._id)).toBe(13);
+  });
+
   it('refuses a change without a key', async () => {
     const item = await store.addItem({ quantity: 8 });
 
@@ -158,8 +211,8 @@ describe('retrying a stock change', () => {
       .lean();
     expect(saved?.quantity).toBe(55);
     expect(saved?.stockRequestIds).toHaveLength(50);
-    expect(saved?.stockRequestIds?.[0]).toBe('add-6');
-    expect(saved?.stockRequestIds?.[49]).toBe('add-55');
+    expect(saved?.stockRequestIds?.[0]).toMatch(/^add-6#/);
+    expect(saved?.stockRequestIds?.[49]).toMatch(/^add-55#/);
   });
 });
 

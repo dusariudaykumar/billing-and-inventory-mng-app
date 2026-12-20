@@ -155,6 +155,8 @@ export const setUpTestApp = async () => {
 /** One store's view of the API, called as the phone calls it: Bearer token and storeId on every request. */
 export const createStoreClient = (app: TestApp, token: string) => {
   const storeId = new mongoose.Types.ObjectId().toString();
+  // A retry resends the same body, so the invoice date must not change between two calls.
+  const invoiceDate = new Date().toISOString();
   const withStore = (path: string) =>
     `${path}${path.includes('?') ? '&' : '?'}storeId=${storeId}`;
   const call = (method: string, path: string, body?: unknown) =>
@@ -227,7 +229,7 @@ export const createStoreClient = (app: TestApp, token: string) => {
     const totalAmount = lines.reduce((sum, line) => sum + line.amount, 0);
     return {
       invoiceNumber: '101',
-      invoiceDate: new Date().toISOString(),
+      invoiceDate,
       customerId: customer._id,
       items: lines,
       totalAmount,

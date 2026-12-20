@@ -71,6 +71,65 @@ describe('creating an invoice', () => {
     expect(list.body.data.totalResults).toBe(1);
   });
 
+  it('refuses the same key with changed details, and keeps the first bill', async () => {
+    const first = await store.call(
+      'POST',
+      '/api/sales',
+      sellTwo({ clientRequestId: 'phone-changed' })
+    );
+    const changedBills = [
+      store.invoiceBody(customer, [{ item, quantity: 3 }], {
+        clientRequestId: 'phone-changed',
+      }),
+      sellTwo({ clientRequestId: 'phone-changed', invoiceNumber: '102' }),
+      sellTwo({ clientRequestId: 'phone-changed', customerPaid: 50 }),
+    ];
+
+    const responses = [];
+    for (const body of changedBills) {
+      responses.push(await store.call('POST', '/api/sales', body));
+    }
+
+    expect(first.status).toBe(201);
+    for (const response of responses) {
+      expect(response.status).toBe(409);
+      expect(response.body.message).toBe(
+        'This bill was already saved before your change. Open it from Bills to change it.'
+      );
+    }
+    expect(await store.getStock(item._id)).toBe(8);
+    const list = await store.call('GET', '/api/sales');
+    expect(list.body.data.totalResults).toBe(1);
+    expect(list.body.data.sales[0]).toMatchObject({
+      invoiceNumber: '101',
+      customerPaid: 0,
+    });
+  });
+
+  it('replays a key saved before bills kept their details', async () => {
+    const first = await store.call(
+      'POST',
+      '/api/sales',
+      sellTwo({ clientRequestId: 'phone-old' })
+    );
+    await mongoose.connection.db
+      .collection('sales')
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(first.body.data._id) },
+        { $unset: { clientRequestFingerprint: '' } }
+      );
+
+    const repeat = await store.call(
+      'POST',
+      '/api/sales',
+      sellTwo({ clientRequestId: 'phone-old', invoiceNumber: '102' })
+    );
+
+    expect(repeat.status).toBe(200);
+    expect(repeat.body.data._id).toBe(first.body.data._id);
+    expect(await store.getStock(item._id)).toBe(8);
+  });
+
   it('saves the same request key once when both arrive together', async () => {
     const results = await Promise.all([
       store.call('POST', '/api/sales', sellTwo({ clientRequestId: 'phone-3' })),
@@ -489,6 +548,43 @@ describe('old bills with an item that was later removed from stock', () => {
     );
     expect(await store.getStock(item._id)).toBe(8);
     expect(await store.getStock(other._id)).toBe(6);
+  });
+});
+
+describe('bills sold in KG', () => {
+  it('takes 0.3 KG on a bill and puts back exactly the same on delete', async () => {
+    const kgItem = await store.addItem({ quantity: 1.2, units: 'KG' });
+    const created = await store.call(
+      'POST',
+      '/api/sales',
+      store.invoiceBody(customer, [{ item: kgItem, quantity: 0.3 }])
+    );
+    expect(created.status).toBe(201);
+    expect(await store.getStock(kgItem._id)).toBe(0.9);
+
+    const deleted = await store.call(
+      'DELETE',
+      `/api/sales?id=${created.body.data._id}`
+    );
+
+    expect(deleted.status).toBe(200);
+    expect(await store.getStock(kgItem._id)).toBe(1.2);
+  });
+
+  it('refuses a bill line finer than 1 gram, and saves nothing', async () => {
+    const kgItem = await store.addItem({ quantity: 1, units: 'KG' });
+
+    const response = await store.call(
+      'POST',
+      '/api/sales',
+      store.invoiceBody(customer, [{ item: kgItem, quantity: 0.0005 }])
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(
+      `The quantity of ${kgItem.name} can have at most 3 decimal places (1 gram in KG).`
+    );
+    expect(await store.getStock(kgItem._id)).toBe(1);
   });
 });
 

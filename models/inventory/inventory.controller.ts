@@ -4,6 +4,11 @@ import {
   isClientRequestId,
 } from '@/lib/client-request-id';
 import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
+import {
+  hasAtMostThreeDecimals,
+  roundStockQuantity,
+  STOCK_DECIMALS_MESSAGE,
+} from '@/lib/stock-quantity';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
 import {
@@ -189,10 +194,17 @@ export const addStockHandler = async (
       });
     }
 
+    if (!hasAtMostThreeDecimals(addQuantity)) {
+      return res.status(400).json({
+        success: false,
+        message: `addQuantity ${STOCK_DECIMALS_MESSAGE}`,
+      });
+    }
+
     const item = await addStock(
       storeObjectId,
       itemId,
-      addQuantity,
+      roundStockQuantity(addQuantity),
       clientRequestId
     );
     return res.status(200).json({
