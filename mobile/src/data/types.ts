@@ -35,6 +35,21 @@ export type CustomerInput = {
 };
 export type Customer = RecordFields & CustomerInput & { customerID: string };
 export type Customers = Totals & { customers: Customer[]; currentPage: number };
+export type DueFilter = 'due' | 'all';
+export type CustomerWithDues = Customer & {
+  dueAmount: number;
+  dueBills: number;
+  bills: number;
+  lastBillDate: string | null;
+};
+export type CustomerPage = Totals & {
+  customers: CustomerWithDues[];
+  currentPage: number;
+  summary: { owing: number; all: number; totalDue: number };
+};
+export type SupplierInput = Omit<CustomerInput, 'customerID'>;
+export type Supplier = RecordFields & SupplierInput;
+export type Suppliers = Totals & { suppliers: Supplier[]; currentPage: number };
 type InvoiceSummary = {
   id: string;
   invoiceNumber: string;
@@ -59,6 +74,13 @@ export type CustomerDetails = {
     totalPaid: number;
   };
   recentSales: (InvoiceSummary & { amount: number; dueDate: string })[];
+  paidSales: {
+    id: string;
+    invoiceNumber: string;
+    date: string;
+    amount: number;
+    itemCount: number;
+  }[];
 };
 export type UnpaidInvoices = {
   invoices: (InvoiceSummary & { totalAmount: number })[];
@@ -113,6 +135,7 @@ export type Dashboard = {
     totalDue: number;
     totalCustomers: number;
     totalItems: number;
+    customersWithDuesCount: number;
   };
   recentSales: (Pick<
     Sale,
