@@ -33,18 +33,16 @@ describe('adding stock', () => {
     expect(await store.getStock(item._id)).toBe(18);
   });
 
-  it('refuses an amount that is not a positive number', async () => {
+  it('refuses an amount that is 0 or not a number', async () => {
     const item = await store.addItem({ quantity: 8 });
 
     const results = await Promise.all(
-      [0, -3, '5', undefined].map((addQuantity) =>
+      [0, '5', undefined].map((addQuantity) =>
         store.call('PATCH', `/api/inventory?id=${item._id}`, { addQuantity })
       )
     );
 
-    expect(results.map((result) => result.status)).toEqual([
-      400, 400, 400, 400,
-    ]);
+    expect(results.map((result) => result.status)).toEqual([400, 400, 400]);
     expect(await store.getStock(item._id)).toBe(8);
   });
 
@@ -60,6 +58,52 @@ describe('adding stock', () => {
 
     expect(response.status).toBe(404);
     expect(await store.getStock(item._id)).toBe(8);
+  });
+});
+
+describe('removing stock', () => {
+  it('removes stock with a negative amount', async () => {
+    const item = await store.addItem({ quantity: 8 });
+
+    const response = await store.call(
+      'PATCH',
+      `/api/inventory?id=${item._id}`,
+      {
+        addQuantity: -3,
+      }
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.quantity).toBe(5);
+    expect(await store.getStock(item._id)).toBe(5);
+  });
+
+  it('refuses to remove more than is in stock', async () => {
+    const item = await store.addItem({ quantity: 8 });
+
+    const response = await store.call(
+      'PATCH',
+      `/api/inventory?id=${item._id}`,
+      {
+        addQuantity: -9,
+      }
+    );
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe('Only 8 in stock. Cannot remove 9.');
+    expect(await store.getStock(item._id)).toBe(8);
+  });
+
+  it('never goes below zero when two removals arrive together', async () => {
+    const item = await store.addItem({ quantity: 8 });
+
+    const results = await Promise.all([
+      store.call('PATCH', `/api/inventory?id=${item._id}`, { addQuantity: -5 }),
+      store.call('PATCH', `/api/inventory?id=${item._id}`, { addQuantity: -5 }),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+    expect(await store.getStock(item._id)).toBe(3);
   });
 });
 

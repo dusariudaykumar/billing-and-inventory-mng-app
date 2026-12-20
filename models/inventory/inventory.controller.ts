@@ -171,11 +171,12 @@ export const addStockHandler = async (
     if (
       typeof addQuantity !== 'number' ||
       !Number.isFinite(addQuantity) ||
-      addQuantity <= 0
+      addQuantity === 0
     ) {
       return res.status(400).json({
         success: false,
-        message: 'addQuantity must be a number above 0.',
+        message:
+          'addQuantity must be a number other than 0: above 0 adds stock, below 0 removes it.',
       });
     }
 
@@ -183,7 +184,7 @@ export const addStockHandler = async (
     return res.status(200).json({
       success: true,
       data: item,
-      message: 'Stock added.',
+      message: addQuantity > 0 ? 'Stock added.' : 'Stock removed.',
     });
   } catch (error) {
     return sendErrorResponse(res, error, 'Inventory API Error:');
