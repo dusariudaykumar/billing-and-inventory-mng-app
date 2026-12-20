@@ -198,6 +198,7 @@ export default function Home() {
                   {index > 0 && <Divider />}
                   <ListRow
                     title={bill.customerInfo.name}
+                    onPress={() => router.push(`/bills/${bill._id}`)}
                     subtitle={
                       '#' + bill.invoiceNumber + ' · ' + formatDate(bill.date)
                     }
