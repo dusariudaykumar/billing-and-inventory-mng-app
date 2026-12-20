@@ -197,9 +197,11 @@ const getRecentSales = async (storeId: mongoose.Types.ObjectId) => {
     .sort(NEWEST_DATE_THEN_ENTRY_ORDER)
     .limit(5)
     .select('invoiceNumber totalAmount status invoiceDate customerId')
-    .populate<{ customerId: { name?: string } | null }>({
+    .populate<{
+      customerId: { name?: string; companyName?: string } | null;
+    }>({
       path: 'customerId',
-      select: 'name',
+      select: 'name companyName',
     })
     .lean();
 
@@ -207,6 +209,7 @@ const getRecentSales = async (storeId: mongoose.Types.ObjectId) => {
     _id: sale._id,
     customerInfo: {
       name: sale.customerId?.name || 'Unknown',
+      companyName: sale.customerId?.companyName || '',
     },
     invoiceNumber: sale.invoiceNumber,
     totalAmount: sale.totalAmount,
