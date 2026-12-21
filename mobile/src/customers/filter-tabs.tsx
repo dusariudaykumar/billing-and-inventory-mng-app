@@ -13,10 +13,11 @@ export function FilterTabs({
   counts?: { owing: number; all: number };
   onChange: (filter: DueFilter) => void;
 }) {
-  const labels: Record<DueFilter, string> = {
-    due: 'Owe money' + (counts ? ' · ' + counts.owing : ''),
-    all: 'All' + (counts ? ' · ' + counts.all : ''),
-  };
+  const names: Record<DueFilter, string> = { due: 'Owe money', all: 'All' };
+  const count = (filter: DueFilter) =>
+    counts && (filter === 'due' ? counts.owing : counts.all);
+  const label = (filter: DueFilter) =>
+    names[filter] + (counts ? ' · ' + count(filter) : '');
   return (
     <ToggleGroup
       type='single'
@@ -32,13 +33,15 @@ export function FilterTabs({
         <ToggleGroupItem
           key={item}
           value={item}
-          accessibilityLabel={labels[item]}
+          accessibilityLabel={label(item)}
           className={cn(
-            'min-h-12 flex-1 basis-0 rounded-xl border-0 px-2',
+            'min-h-12 flex-1 basis-0 flex-row flex-wrap justify-center rounded-xl border-0 px-2',
             filter !== item && 'bg-transparent'
           )}
         >
-          <Text numberOfLines={1}>{labels[item]}</Text>
+          {/* At a large font the count moves under the name instead of cutting it. */}
+          <Text>{names[item]}</Text>
+          {counts && <Text>{'· ' + count(item)}</Text>}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

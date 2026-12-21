@@ -3,23 +3,40 @@
 /** 0: initials, amount beside the name. 1: no initials. 2: amount on a line of its own. */
 export type CustomerRowStep = 0 | 1 | 2;
 
+const avatarRoom = 42 + 12;
+const amountGap = 12;
 // About 12 letters of the 16 sp name label at font scale 1.
 const shortestNameLine = 12 * 9.5;
+// Words do not fill a line to its end; allow for the gap a wrap leaves.
+const wrapWaste = 1.15;
 
-/** Moves to the next layout while the name needs more than two lines, a name line holds under 12 letters, or the detail wraps. */
-export function nextCustomerRowStep(
-  step: CustomerRowStep,
-  {
-    nameLines,
-    nameWidth,
-    detailLines,
-    fontScale,
-  }: { nameLines: number; nameWidth: number; detailLines: number; fontScale: number }
-): CustomerRowStep {
-  if (step === 2) return 2;
-  const crowded =
-    nameLines > 2 || nameWidth < shortestNameLine * fontScale || detailLines > 1;
-  return crowded ? ((step + 1) as CustomerRowStep) : step;
+/**
+ * The first layout that keeps the whole name in two lines beside the amount, with at least 12 letters a line.
+ * Measured once at `step`: `nameWidth` is the name's box then, `textWidth` the sum of its line widths.
+ */
+export function fitCustomerRow({
+  step,
+  nameWidth,
+  textWidth,
+  amountWidth,
+  fontScale,
+}: {
+  step: CustomerRowStep;
+  nameWidth: number;
+  textWidth: number;
+  amountWidth: number;
+  fontScale: number;
+}): CustomerRowStep {
+  const extraRoom = [0, avatarRoom, avatarRoom + amountWidth + amountGap];
+  const widthAt = (candidate: CustomerRowStep) =>
+    nameWidth - extraRoom[step] + extraRoom[candidate];
+  const fits = (candidate: CustomerRowStep) =>
+    widthAt(candidate) >= shortestNameLine * fontScale &&
+    textWidth * wrapWaste <= 2 * widthAt(candidate);
+  for (const candidate of [0, 1] as const) {
+    if (candidate >= step && fits(candidate)) return candidate;
+  }
+  return 2;
 }
 
 // Average dp per figure and per comma or point of a 17 sp amount at font scale 1.

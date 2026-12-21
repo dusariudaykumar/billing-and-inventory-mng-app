@@ -1,24 +1,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextCustomerRowStep, totalsFitInColumns } from '../customers/row-layout.ts';
+import { fitCustomerRow, totalsFitInColumns } from '../customers/row-layout.ts';
 
-const roomy = { nameLines: 1, nameWidth: 200, detailLines: 1, fontScale: 1 };
+const measured = { step: 0 as const, amountWidth: 80, fontScale: 1 };
 
-test('a short name and amount keep the initials beside them', () => {
-  assert.equal(nextCustomerRowStep(0, roomy), 0);
+test('a short name keeps the initials and the amount beside it', () => {
+  assert.equal(fitCustomerRow({ ...measured, nameWidth: 150, textWidth: 40 }), 0);
 });
 
-test('a name over two lines drops the initials, then moves the amount down', () => {
-  const long = { ...roomy, nameLines: 3 };
-  assert.equal(nextCustomerRowStep(0, long), 1);
-  assert.equal(nextCustomerRowStep(1, long), 2);
-  assert.equal(nextCustomerRowStep(2, long), 2);
+test('a name that needs three lines beside the initials drops them first', () => {
+  // 25 letters, about 260 dp on one line.
+  assert.equal(fitCustomerRow({ ...measured, nameWidth: 140, textWidth: 260 }), 1);
 });
 
-test('a name squeezed under 12 letters a line or a wrapped detail also moves on', () => {
-  assert.equal(nextCustomerRowStep(0, { ...roomy, nameWidth: 90 }), 1);
-  assert.equal(nextCustomerRowStep(0, { ...roomy, nameWidth: 120, fontScale: 1.3 }), 1);
-  assert.equal(nextCustomerRowStep(1, { ...roomy, detailLines: 2 }), 2);
+test('a 61-letter name moves the amount to its own line', () => {
+  assert.equal(fitCustomerRow({ ...measured, nameWidth: 140, textWidth: 580 }), 2);
+});
+
+test('at font 1.3 a name line under 12 letters moves on even when the name is short', () => {
+  assert.equal(
+    fitCustomerRow({ ...measured, nameWidth: 60, textWidth: 50, amountWidth: 200, fontScale: 1.3 }),
+    2
+  );
+});
+
+test('a row never goes back to an earlier layout', () => {
+  assert.equal(fitCustomerRow({ ...measured, step: 1, nameWidth: 300, textWidth: 40 }), 1);
 });
 
 test('customer totals: lakh amounts fit three tiles, crore amounts take rows', () => {
