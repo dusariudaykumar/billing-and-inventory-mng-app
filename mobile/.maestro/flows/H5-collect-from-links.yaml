@@ -18,6 +18,7 @@ onFlowStart:
 - back
 - scrollUntilVisible:
     element: "All dues"
+    direction: UP
 - tapOn: "All dues"
 - extendedWaitUntil:
     visible: "Owe money · 8"

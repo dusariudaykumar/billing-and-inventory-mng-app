@@ -29,7 +29,7 @@ onFlowStart:
       ITEM: "Shank adaptor R32"
       QUANTITY: "4"
 - extendedWaitUntil:
-    visible: "₹2,750 × 4 = ₹11,000.*"
+    visible: "₹2,750.×.4.=.₹11,000.*"
     timeout: 5000
 - assertVisible: "₹11,000"
 - assertVisible: "1.*short after this.bill\\."

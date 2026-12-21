@@ -65,7 +65,7 @@ onFlowStart:
     visible: "Invoice not made"
     timeout: 20000
 - tapOn: "Back to bill"
-- assertVisible: "₹1,850 × 1.*"
+- assertVisible: "₹1,850.×.1.*"
 - runScript:
     file: ../scripts/act.js
     env:

@@ -102,4 +102,4 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Grinding cup"
     timeout: 15000
-- assertVisible: "₹650 × 1.*"
+- assertVisible: "₹650.×.1.*"

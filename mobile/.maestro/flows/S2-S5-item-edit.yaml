@@ -44,7 +44,7 @@ onFlowStart:
     visible: "Bill #0030"
     timeout: 15000
 - assertVisible: "Drill rod 4 ft"
-- assertVisible: "₹2,450 × 2.*"
+- assertVisible: "₹2,450.×.2.*"
 - assertNotVisible: "Drill rod 4 feet"
 - back
 - tapOn: "Stock"

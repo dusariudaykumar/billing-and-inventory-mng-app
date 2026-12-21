@@ -32,7 +32,7 @@ onFlowStart:
     element: "Update line"
 - tapOn: "Update line"
 - extendedWaitUntil:
-    visible: "₹350 × 0.2.KG = ₹70.*"
+    visible: "₹350.×.0\\.2.KG.=.₹70.*"
     timeout: 5000
 - assertVisible: "₹70"
 - runFlow:

@@ -42,7 +42,7 @@ onFlowStart:
     element: "Add to stock and bill"
 - tapOn: "Add to stock and bill"
 - extendedWaitUntil:
-    visible: "₹1,200 × 1 = ₹1,200.*"
+    visible: "₹1,200.×.1.=.₹1,200.*"
     timeout: 10000
 - assertVisible: "Hand drill 20 mm"
 - runScript:

@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "B13 Bill detail: lines, totals, paid with method, due, vehicle, customer's dues, actions; service lines; paid bills hide Take payment"
+name: "B13 Bill detail: lines, totals, paid, due, vehicle, customer's dues, actions; service lines; paid bills hide Take payment"
 tags: [u3b, bills]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -22,10 +22,10 @@ onFlowStart:
 - assertVisible: "Gopal Drilling"
 - assertVisible: "Owes ₹4,270 on 2.other.bills"  # no-break spaces keep "2 other bills" on one line
 - assertVisible: "Drill rod 6 ft"
-- assertVisible: "₹3,200 × 2.*"
+- assertVisible: "₹3,200.×.2.*"
 - assertVisible: "₹6,400"
 - assertVisible: "Button bit 51 mm"
-- assertVisible: "₹2,100 × 1.*"
+- assertVisible: "₹2,100.×.1.*"
 - takeScreenshot: B13-detail-top
 - scrollUntilVisible:
     element: "Balance due"
@@ -34,8 +34,11 @@ onFlowStart:
 - assertVisible: "− ₹400"
 - assertVisible: "Total"
 - assertVisible: "₹8,100"
-- assertVisible: "Paid \\(Card\\)"
-- assertVisible: "₹3,200"
+- assertVisible: "Paid"
+- assertVisible:
+    text: "₹3,200"
+    rightOf: "Paid"
+- assertNotVisible: "Paid \\(.*"
 - assertVisible: "₹4,900"
 - scrollUntilVisible:
     element: "Delete bill"
@@ -62,8 +65,8 @@ onFlowStart:
     element: ".*Service.*"
 - assertVisible: ".*Service.*"
 - scrollUntilVisible:
-    element: ".*₹150 × 4.*"
-- assertVisible: ".*₹150 × 4.*"
+    element: ".*₹150.×.4.*"
+- assertVisible: ".*₹150.×.4.*"
 - scrollUntilVisible:
     element: "₹600"
 - assertVisible: "₹600"
