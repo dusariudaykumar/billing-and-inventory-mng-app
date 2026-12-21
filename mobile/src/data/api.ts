@@ -49,24 +49,25 @@ export const conflict = 'Changed on another device. Reload.';
 function describeError(error: FetchBaseQueryError): ApiError {
   const status =
     error.status === 'PARSING_ERROR' ? error.originalStatus : error.status;
-  if (status === 503)
-    return { status, message: 'The server is unavailable. Please try again.' };
   if (typeof status !== 'number')
     return {
       status,
       message: 'Could not reach the server. Check your connection.',
     };
   const data = error.data;
-  const message =
+  if (
     data &&
     typeof data === 'object' &&
     'message' in data &&
-    typeof data.message === 'string'
-      ? data.message
-      : status === 409
-      ? conflict
-      : `The request failed (HTTP ${status}).`;
-  return { status, message };
+    typeof data.message === 'string' &&
+    data.message.trim()
+  ) {
+    return { status, message: data.message };
+  }
+  if (status === 409) return { status, message: conflict };
+  if (status === 503)
+    return { status, message: 'The server is unavailable. Please try again.' };
+  return { status, message: `The request failed (HTTP ${status}).` };
 }
 
 const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
@@ -309,7 +310,10 @@ export const api = createApi({
       }),
       invalidatesTags: itemTags,
     }),
-    addStock: build.mutation<Item, { id: string; addQuantity: number }>({
+    addStock: build.mutation<
+      Item,
+      { id: string; addQuantity: number; clientRequestId: string }
+    >({
       query: ({ id, ...body }) => ({
         url: 'inventory',
         method: 'PATCH',
