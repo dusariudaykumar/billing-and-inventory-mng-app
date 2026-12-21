@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { router, useLocalSearchParams } from 'expo-router';
 import { withUniwind } from 'uniwind';
@@ -7,49 +7,29 @@ import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import type { CustomerWithDues, DueFilter } from '@/data/types';
-import { CustomerSheet } from '@/forms/customer-sheet';
 import { money } from '@/format';
-import { Avatar } from '@/customers/avatar';
+import { CustomerSheet } from '@/forms/customer-sheet';
+import { CustomerRow } from '@/customers/customer-row';
 import { FilterTabs } from '@/customers/filter-tabs';
-import { billCount, lastBillText } from '@/customers/words';
 import { CardRow } from '@/ui/card-row';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { ListRow } from '@/ui/list';
 import { SearchBox, useSearch } from '@/ui/search';
 import { fabClearance, TabScreen } from '@/ui/tab-screen';
 import { overHeader, useToastAfterSheet } from '@/ui/toaster';
 
 const List = withUniwind(FlashList) as typeof FlashList;
 
-function CustomerRow({
-  customer,
-  filter,
-}: {
-  customer: CustomerWithDues;
-  filter: DueFilter;
-}) {
-  const bills = filter === 'due' ? customer.dueBills : customer.bills;
-  return (
-    <ListRow
-      title={customer.companyName}
-      subtitle={
-        customer.lastBillDate
-          ? billCount(bills) + ' · ' + lastBillText(customer.lastBillDate)
-          : 'No bills yet'
-      }
-      leading={<Avatar name={customer.companyName} />}
-      trailing={
-        customer.dueAmount > 0 ? (
-          <Text variant='amount' className='text-orange'>
-            {money(customer.dueAmount)}
-          </Text>
-        ) : (
-          <Text variant='hint'>No dues</Text>
-        )
-      }
-      onPress={() => router.push(`/customers/${customer._id}`)}
-    />
-  );
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return open;
 }
 
 function isFilter(value: unknown): value is DueFilter {
@@ -66,6 +46,7 @@ export default function Customers() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const toastAfterSheet = useToastAfterSheet(sheetOpen);
   const search = useSearch();
+  const keyboardOpen = useKeyboardOpen();
   const list = useRef<FlashListRef<CustomerWithDues>>(null);
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
@@ -103,16 +84,13 @@ export default function Customers() {
           label: 'Show all customers',
           onPress: () => changeFilter('all'),
         }
-      : {
-          message: 'No customers yet.',
-          label: 'New customer',
-          onPress: () => setSheetOpen(true),
-        };
+      : { message: 'No customers yet.' };
 
   return (
     <TabScreen label='New customer' onPress={() => setSheetOpen(true)}>
       <View className='gap-4 px-5 pt-5 pb-3'>
-        <Text variant='title'>Customers</Text>
+        {/* With the keyboard up at a large font, the title would leave no room for a whole result. */}
+        {!keyboardOpen && <Text variant='title'>Customers</Text>}
         <SearchBox
           label='Search customers'
           placeholder='Name or phone number'
@@ -143,15 +121,17 @@ export default function Customers() {
         ListHeaderComponent={
           <View className='gap-3 pb-3'>
             {summary && (
-              <View className='flex-row items-center gap-3'>
-                <Text variant='label' className='text-body shrink-0 text-sm'>
-                  Total to collect
+              <View className='flex-row flex-wrap items-center justify-between gap-x-3'>
+                <Text variant='label' className='text-body text-sm'>
+                  {search.search
+                    ? 'Total to collect, all customers'
+                    : 'Total to collect'}
                 </Text>
                 <Text
                   variant='amount'
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  className='flex-1 text-right text-[21px] leading-[30px]'
+                  className='ml-auto max-w-full text-[21px] leading-[30px]'
                 >
                   {money(summary.totalDue)}
                 </Text>

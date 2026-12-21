@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import {
+  RefreshControl,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { ScopedTheme } from 'uniwind';
@@ -12,17 +17,20 @@ import Plus from 'lucide-react-native/icons/plus';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import type { CustomerDetails, UnpaidInvoices } from '@/data/types';
 import { money } from '@/format';
 import { CustomerSheet } from '@/forms/customer-sheet';
+import { ActionRow } from '@/customers/action-row';
 import { displayPhone, openLink, whatsAppUrl } from '@/customers/contact';
 import { DueBills, PaidBills, takePayment } from '@/customers/detail-bills';
 import { DetailsCard } from '@/customers/details-card';
 import { goBackToCustomers } from '@/customers/navigation';
 import { useSendReminder } from '@/customers/reminder';
+import { totalsFitInColumns } from '@/customers/row-layout';
 import { billCount, shortDate } from '@/customers/words';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
@@ -76,11 +84,20 @@ function OwesCard({
           <Button
             className='mt-2.5'
             busy={reminder.busy}
-            onPress={() => reminder.sendReminder().catch(showError)}
+            accessibilityLabel='Send reminder on WhatsApp'
+            onPress={() => void reminder.sendReminder()}
           >
             <Icon as={MessageCircle} className='text-primary-foreground' />
-            <Text>Send reminder on WhatsApp</Text>
+            <Text>Send reminder</Text>
           </Button>
+          {reminder.error && (
+            <Text
+              accessibilityLiveRegion='polite'
+              className='text-destructive'
+            >
+              {reminder.error}
+            </Text>
+          )}
         </View>
       </ScopedTheme>
       <WhatsAppChoiceDialog {...reminder.whatsAppChoice} />
@@ -89,23 +106,48 @@ function OwesCard({
 }
 
 function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
   const tiles = [
     { name: 'Business', value: money(stats.totalBusiness) },
     { name: 'Paid', value: money(stats.totalPaid) },
     { name: 'Bills', value: String(stats.totalInvoices) },
   ];
+  const columns =
+    !width ||
+    totalsFitInColumns(
+      tiles.map((tile) => tile.value),
+      width,
+      fontScale
+    );
   return (
-    <View className='flex-row flex-wrap gap-2'>
-      {tiles.map((tile) => (
-        <Card key={tile.name} className='grow gap-1 p-3'>
-          <Text variant='hint' numberOfLines={1}>
-            {tile.name}
-          </Text>
-          <Text variant='amount' numberOfLines={1}>
-            {tile.value}
-          </Text>
+    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {columns ? (
+        <View className='flex-row gap-2'>
+          {tiles.map((tile) => (
+            <Card key={tile.name} className='flex-1 gap-1 p-3'>
+              <Text variant='hint' numberOfLines={1}>
+                {tile.name}
+              </Text>
+              <Text variant='amount'>{tile.value}</Text>
+            </Card>
+          ))}
+        </View>
+      ) : (
+        <Card>
+          {tiles.map((tile, index) => (
+            <View key={tile.name}>
+              {index > 0 && <Separator />}
+              <View className='flex-row flex-wrap items-center justify-between gap-x-3 px-4 py-3'>
+                <Text variant='hint'>{tile.name}</Text>
+                <Text variant='amount' className='ml-auto'>
+                  {tile.value}
+                </Text>
+              </View>
+            </View>
+          ))}
         </Card>
-      ))}
+      )}
     </View>
   );
 }
@@ -223,42 +265,33 @@ export default function CustomerDetail() {
                 <Text variant='hint'>{displayPhone(customer.phone)}</Text>
               )}
             </View>
-            <View className='flex-row flex-wrap gap-2'>
-              <Button
-                variant='secondary'
-                size='sm'
-                onPress={() => router.push(`/bill/new?customerId=${id}`)}
-              >
-                <Icon as={Plus} />
-                <Text numberOfLines={1}>New bill</Text>
-              </Button>
-              <Button
-                variant='secondary'
-                size='sm'
-                disabled={!customer.phone}
-                onPress={() =>
-                  openLink('tel:' + customer.phone, 'the phone app').catch(
-                    showError
-                  )
-                }
-              >
-                <Icon as={Phone} />
-                <Text numberOfLines={1}>Call</Text>
-              </Button>
-              <Button
-                variant='secondary'
-                size='sm'
-                disabled={!customer.phone}
-                onPress={() =>
-                  openLink(whatsAppUrl(customer.phone), 'WhatsApp').catch(
-                    showError
-                  )
-                }
-              >
-                <Icon as={MessageCircle} />
-                <Text numberOfLines={1}>WhatsApp</Text>
-              </Button>
-            </View>
+            <ActionRow
+              actions={[
+                {
+                  label: 'New bill',
+                  icon: Plus,
+                  onPress: () => router.push(`/bill/new?customerId=${id}`),
+                },
+                {
+                  label: 'Call',
+                  icon: Phone,
+                  disabled: !customer.phone,
+                  onPress: () =>
+                    openLink('tel:' + customer.phone, 'the phone app').catch(
+                      showError
+                    ),
+                },
+                {
+                  label: 'WhatsApp',
+                  icon: MessageCircle,
+                  disabled: !customer.phone,
+                  onPress: () =>
+                    openLink(whatsAppUrl(customer.phone), 'WhatsApp').catch(
+                      showError
+                    ),
+                },
+              ]}
+            />
             {dues.data ? (
               <OwesCard customer={customer} dues={dues.data} />
             ) : (

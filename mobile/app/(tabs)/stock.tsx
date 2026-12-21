@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
+import { useSession } from '@/data/session';
 import type { Item } from '@/data/types';
 import { ItemSheet } from '@/forms/item-sheet';
 import { pricePer, quantity, unitLabel } from '@/format';
@@ -19,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { useStock } from '@/stock/inventory';
 import { LowBadge } from '@/stock/low-badge';
 import { lowThreshold, roundQuantity } from '@/stock/quantity';
+import { runningLowText } from '@/stock/stock-words';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow } from '@/ui/list';
 import { fabClearance, TabScreen } from '@/ui/tab-screen';
@@ -67,6 +69,19 @@ export default function Stock() {
   }
   const { items, loading, refreshing, error, refresh } = useStock();
   useFocusEffect(refresh);
+  const storeId = useSession()?.store?._id;
+  // The low filter and search belong to the store they were set in.
+  const [searchStore, setSearchStore] = useState(storeId);
+  if (storeId !== searchStore) {
+    setSearchStore(storeId);
+    setSearch('');
+  }
+  const filterStore = useRef(storeId);
+  useEffect(() => {
+    if (filterStore.current === storeId) return;
+    filterStore.current = storeId;
+    router.setParams({ filter: 'all' });
+  }, [storeId]);
   const low = useMemo(() => items.filter(isLow), [items]);
   const term = search.trim().toLowerCase();
   const rows = useMemo(() => {
@@ -78,6 +93,7 @@ export default function Stock() {
         item.sellingPrice === Number(term)
     );
   }, [items, low, lowOnly, term]);
+  const noItems = !loading && !error && items.length === 0;
 
   function addItem() {
     setOpen(true);
@@ -109,19 +125,20 @@ export default function Stock() {
             </Button>
           )}
         </View>
-        {(lowOnly || low.length > 0) && (
+        {!noItems && (lowOnly || low.length > 0) && (
           <Pressable
             accessibilityRole='button'
             onPress={() => setLowOnly(!lowOnly)}
-            className='bg-cream min-h-[46px] flex-row items-center gap-2 rounded-[14px] px-3'
+            className='bg-cream min-h-12 flex-row items-center gap-2 rounded-[14px] px-3 py-2.5'
           >
             <Icon as={TriangleAlert} size={18} className='text-amber' />
             <Text variant='hint' className='text-amber flex-1'>
               {loading
-                ? 'Running low'
-                : low.length === 1
-                  ? '1 item is running low'
-                  : low.length + ' items are running low'}
+                ? 'Running\u00A0low'
+                : runningLowText(
+                    low.length,
+                    lowOnly && term ? rows.length : undefined
+                  )}
             </Text>
             <Text variant='label' className='text-amber text-sm'>
               {lowOnly ? 'Show all' : 'Show'}
@@ -146,19 +163,19 @@ export default function Stock() {
           !loading && !error ? (
             <EmptyState
               message={
-                term
-                  ? 'No matching items.'
-                  : lowOnly
-                    ? 'No items are running low.'
-                    : 'No items in stock yet.'
+                noItems
+                  ? 'No items in stock yet.'
+                  : term
+                    ? 'No matching items.'
+                    : 'No items are running low.'
               }
-              label={term ? 'Clear search' : lowOnly ? 'Show all' : 'Add item'}
+              label={noItems ? 'Add item' : term ? 'Clear search' : 'Show all'}
               onPress={
-                term
-                  ? () => setSearch('')
-                  : lowOnly
-                    ? () => setLowOnly(false)
-                    : addItem
+                noItems
+                  ? addItem
+                  : term
+                    ? () => setSearch('')
+                    : () => setLowOnly(false)
               }
             />
           ) : null

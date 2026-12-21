@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { ItemRoute, type ItemState } from '@/stock/item-route';
 import { readQuantity } from '@/numbers';
 import { isPieces, roundQuantity } from '@/stock/quantity';
+import { removeLimitText } from '@/stock/stock-words';
 import { ErrorCard } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { Sheet, SheetFieldBox } from '@/ui/sheet';
@@ -62,7 +63,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   const invalid =
     typed.error ??
     (action === 'Remove' && fresh && value > current
-      ? `Only ${formatQuantity(current)} ${unit} in stock.`
+      ? removeLimitText(current, item.units)
       : undefined);
   const change = action === 'Remove' ? -value : value;
   const after = roundQuantity(current + change);
@@ -143,11 +144,11 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
                 value={option}
                 accessibilityLabel={option}
                 className={cn(
-                  'min-h-[46px] flex-1 rounded-xl border-0',
-                  action === option ? 'bg-card' : 'bg-transparent'
+                  'min-h-12 flex-1 rounded-xl border-0',
+                  action !== option && 'bg-transparent'
                 )}
               >
-                <Text className='text-foreground text-[17px]'>{option}</Text>
+                <Text className='text-[17px]'>{option}</Text>
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -155,6 +156,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
             <Button
               size='icon'
               variant='outline'
+              className='size-12'
               accessibilityLabel='Less'
               onPress={() => step(-1)}
             >
@@ -186,11 +188,11 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
             </View>
             <Button
               size='icon'
-              variant='outline'
+              className='border-primary bg-primary size-12'
               accessibilityLabel='More'
               onPress={() => step(1)}
             >
-              <Icon as={Plus} size={22} />
+              <Icon as={Plus} size={22} className='text-primary-foreground' />
             </Button>
           </View>
           <View className='flex-row justify-center gap-2'>
@@ -199,7 +201,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
                 key={by}
                 size='sm'
                 variant={value === by ? 'default' : 'secondary'}
-                className='flex-1 rounded-xl px-1'
+                className='min-h-12 flex-1 rounded-xl px-1'
                 onPress={() => step(by)}
               >
                 <Text>{'+' + by}</Text>
@@ -212,10 +214,10 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
         ) : !fresh ? (
           <Skeleton className='h-[54px] rounded-2xl' />
         ) : isLoading ? null : amount && invalid ? (
-          <Text variant='hint' className='text-destructive'>
+          <Text variant='hint' className='text-red'>
             {invalid}
           </Text>
-        ) : (
+        ) : value === 0 ? null : (
           <View
             className={cn(
               'flex-row flex-wrap items-center justify-center gap-x-2 rounded-2xl p-3.5',
@@ -226,7 +228,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
             <Icon
               as={ChevronRight}
               size={20}
-              className={after < 0 ? 'text-destructive' : 'text-green'}
+              className={after < 0 ? 'text-red' : 'text-green'}
             />
             <Animated.View
               key={after}
@@ -234,14 +236,14 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
             >
               <Text
                 variant='heading'
-                className={after < 0 ? 'text-destructive' : 'text-green'}
+                className={after < 0 ? 'text-red' : 'text-green'}
               >
                 {formatQuantity(after)} {unit}
               </Text>
             </Animated.View>
             <Text
               variant='hint'
-              className={after < 0 ? 'text-destructive' : 'text-green'}
+              className={after < 0 ? 'text-red' : 'text-green'}
             >
               after saving
             </Text>

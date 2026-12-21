@@ -38,8 +38,8 @@ const schema = z
       context.addIssue({ code: 'custom', path: ['quantity'], message: error });
     }
   });
-// The server's refusal of a second item with the same name; it belongs under Item name.
-const itemExists = 'Item already exists in the inventory.';
+// The server's code for a second item with the same name; its message belongs under Item name.
+const itemNameTaken = 'ITEM_NAME_TAKEN';
 
 type ItemForm = z.input<typeof schema>;
 type SubmitValues = z.output<typeof schema>;
@@ -149,8 +149,8 @@ export function ItemSheet({
       if (loaded && 'status' in result.error && result.error.status === 409) {
         setConflictFrom(loaded.updatedAt);
       }
-      if (result.error.message === itemExists) {
-        form.setError('name', { type: 'server', message: itemExists });
+      if (result.error.code === itemNameTaken) {
+        form.setError('name', { type: 'server', message: result.error.message });
       }
       saving.current = false;
       return;
@@ -182,6 +182,8 @@ export function ItemSheet({
       }
       onClose={() => {
         reset();
+        // The Stock tab keeps this sheet mounted; the next New item starts empty.
+        if (!item) form.reset(empty);
         onClose();
       }}
     >
@@ -191,7 +193,7 @@ export function ItemSheet({
         </Text>
       )}
       {loadError}
-      {error && error.message !== itemExists && (
+      {error && error.code !== itemNameTaken && (
         <ErrorCard error={error} retry={save} />
       )}
       <FormField control={form.control} name='name' label='Item name' sheet />

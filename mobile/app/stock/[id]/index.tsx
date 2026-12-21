@@ -26,18 +26,27 @@ import { SafeAreaView } from '@/ui/tab-screen';
 function Price({
   label,
   value,
+  detail,
   className,
 }: {
   label: string;
   value: string;
+  detail?: string;
   className?: string;
 }) {
   return (
-    <View className='flex-row items-center justify-between gap-2'>
+    <View className='flex-row items-start justify-between gap-3'>
       <Text className='shrink'>{label}</Text>
-      <Text variant='label' className={className}>
-        {value}
-      </Text>
+      <View className='shrink-0 items-end'>
+        <Text variant='label' className={className}>
+          {value}
+        </Text>
+        {!!detail && (
+          <Text variant='hint' className={className}>
+            {detail}
+          </Text>
+        )}
+      </View>
     </View>
   );
 }
@@ -96,7 +105,7 @@ function Details({ item, loadError }: ItemState) {
               variant='title'
               className={cn(
                 'text-[60px] leading-[76px]',
-                inStock <= 0 ? 'text-destructive' : low && 'text-amber'
+                inStock <= 0 ? 'text-red' : low && 'text-amber'
               )}
             >
               {quantity(inStock)}
@@ -105,8 +114,12 @@ function Details({ item, loadError }: ItemState) {
               {unit}
             </Text>
           </View>
-          <Text variant='hint' className='text-muted-foreground text-center'>
-            Items below {lowThreshold} show on Home under Running low.
+          <Text
+            variant='hint'
+            textBreakStrategy='balanced'
+            className='text-muted-foreground text-center'
+          >
+            {'Items below ' + lowThreshold + ' show on Home under Running\u00A0low.'}
           </Text>
           <View className='mt-2 flex-row flex-wrap gap-3'>
             <Button
@@ -130,12 +143,14 @@ function Details({ item, loadError }: ItemState) {
           <Price label='Selling price' value={money(sellingPrice)} />
           <Price label='Buying price' value={money(purchasePrice)} />
           <Price
-            label={'Profit per ' + (unit === 'pcs' ? 'piece' : unit)}
-            value={
-              money(profit / 100) +
-              (price ? ' · ' + Math.round((100 * profit) / price) + '%' : '')
+            label={'Profit per\u00A0' + (unit === 'pcs' ? 'piece' : unit)}
+            value={money(profit / 100)}
+            detail={
+              price
+                ? Math.round((100 * profit) / price) + '%'
+                : undefined
             }
-            className={profit < 0 ? 'text-destructive' : 'text-green'}
+            className={profit < 0 ? 'text-red' : 'text-green'}
           />
           <Separator />
           <Price
@@ -150,7 +165,7 @@ function Details({ item, loadError }: ItemState) {
             onPress={isLoading ? undefined : () => setConfirming(true)}
             leading={
               <Tile className='bg-rose'>
-                <Icon as={Trash} size={21} className='text-destructive' />
+                <Icon as={Trash} size={21} className='text-red' />
               </Tile>
             }
           />

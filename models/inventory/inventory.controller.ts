@@ -11,7 +11,10 @@ import {
   STOCK_DECIMALS_MESSAGE,
 } from '@/lib/stock-quantity';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
-import { Inventory as InventoryInterface } from '@/models/inventory/interface';
+import {
+  Inventory as InventoryInterface,
+  ITEM_NAME_TAKEN_CODE,
+} from '@/models/inventory/interface';
 import {
   addNewItemToInventory,
   addStock,
@@ -116,6 +119,7 @@ export const addInventoryItemHandler = async (
 
     return res.status(400).send({
       success: false,
+      code: ITEM_NAME_TAKEN_CODE,
       message: 'Item already exists in the inventory.',
     });
   } catch (error) {

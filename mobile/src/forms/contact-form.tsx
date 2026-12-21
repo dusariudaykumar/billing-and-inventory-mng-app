@@ -69,9 +69,19 @@ export function ContactFields({
         name='companyName'
         label='Business name'
         help={businessHelp}
+        // Shop and person names are rarely in the phone's dictionary; a red underline reads as an error.
+        autoCorrect={false}
+        spellCheck={false}
         sheet
       />
-      <FormField control={control} name='name' label='Contact person' sheet />
+      <FormField
+        control={control}
+        name='name'
+        label='Contact person'
+        autoCorrect={false}
+        spellCheck={false}
+        sheet
+      />
       <FormField
         control={control}
         name='phone'

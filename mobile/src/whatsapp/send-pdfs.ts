@@ -9,8 +9,13 @@ const packageOf: Record<WhatsAppApp, string> = {
   [Social.Whatsappbusiness]: 'com.whatsapp.w4b',
 };
 
-const whatsAppNotInstalled =
-  'WhatsApp is not installed on this phone. Use Other apps to send the PDF.';
+/** Lets a caller name its own way around a missing WhatsApp. */
+export class WhatsAppNotInstalledError extends Error {
+  constructor() {
+    super('WhatsApp is not installed on this phone. Use Other apps to send the PDF.');
+    this.name = 'WhatsAppNotInstalledError';
+  }
+}
 
 async function installedWhatsApps() {
   const apps = Object.keys(packageOf) as WhatsAppApp[];
@@ -46,7 +51,7 @@ export function useWhatsAppPicker() {
 
   async function pickWhatsApp(): Promise<WhatsAppApp | null> {
     const installed = await installedWhatsApps();
-    if (installed.length === 0) throw new Error(whatsAppNotInstalled);
+    if (installed.length === 0) throw new WhatsAppNotInstalledError();
     if (installed.length === 1) return installed[0];
     return new Promise((resolve) => setPending(() => resolve));
   }

@@ -122,9 +122,10 @@ export default function Suppliers() {
           <CardRow first={index === 0} last={index === rows.length - 1}>
             <ListRow
               title={item.companyName}
+              // The phone identifies the supplier for sure; the contact name gets the rest of the line.
               subtitle={[
-                item.name,
                 displayPhone(item.contactDetails?.phone ?? ''),
+                item.name,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -143,11 +144,7 @@ export default function Suppliers() {
               onPress={search.clear}
             />
           ) : (
-            <EmptyState
-              message='No suppliers yet.'
-              label='Add supplier'
-              onPress={() => setEditing({})}
-            />
+            <EmptyState message='No suppliers yet.' />
           )
         }
         ListFooterComponent={

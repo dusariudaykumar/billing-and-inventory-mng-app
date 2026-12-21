@@ -19,12 +19,13 @@ export function ErrorCard({
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   }, [error]);
   return (
-    <View className='bg-rose flex-row items-center gap-3 rounded-2xl p-3.5'>
-      <Text accessibilityLiveRegion='polite' className='text-destructive flex-1'>
+    // A reason longer than one line takes the full width and Retry moves under it.
+    <View className='bg-rose flex-row flex-wrap items-center gap-3 rounded-2xl p-3.5'>
+      <Text accessibilityLiveRegion='polite' className='text-destructive grow'>
         {error.message || 'Could not finish this. Try again.'}
       </Text>
       {retry && error.message !== conflict && (
-        <Button variant='secondary' size='sm' onPress={retry}>
+        <Button variant='secondary' size='sm' className='ml-auto' onPress={retry}>
           <Text>Retry</Text>
         </Button>
       )}
@@ -32,21 +33,24 @@ export function ErrorCard({
   );
 }
 
+/** Without a label, only the message: the screen's floating button is the way to add. */
 export function EmptyState({
   message,
   label,
   onPress,
 }: {
   message: string;
-  label: string;
-  onPress: () => void;
+  label?: string;
+  onPress?: () => void;
 }) {
   return (
     <Card className='gap-4 p-5'>
       <Text>{message}</Text>
-      <Button onPress={onPress}>
-        <Text>{label}</Text>
-      </Button>
+      {label && onPress && (
+        <Button onPress={onPress}>
+          <Text>{label}</Text>
+        </Button>
+      )}
     </Card>
   );
 }

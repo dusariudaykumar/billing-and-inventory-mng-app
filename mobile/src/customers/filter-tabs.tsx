@@ -34,13 +34,11 @@ export function FilterTabs({
           value={item}
           accessibilityLabel={labels[item]}
           className={cn(
-            'min-h-11 grow rounded-xl border-0',
-            filter === item ? 'bg-card' : 'bg-transparent'
+            'min-h-12 flex-1 basis-0 rounded-xl border-0 px-2',
+            filter !== item && 'bg-transparent'
           )}
         >
-          <Text numberOfLines={1} className='text-foreground'>
-            {labels[item]}
-          </Text>
+          <Text numberOfLines={1}>{labels[item]}</Text>
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
