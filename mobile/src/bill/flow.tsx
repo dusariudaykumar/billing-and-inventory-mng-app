@@ -20,6 +20,7 @@ import { api, conflict } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { CreatedInvoice, Sale } from '@/data/types';
 import { money } from '@/format';
+import { cn } from '@/lib/utils';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { ItemSheet } from '@/forms/item-sheet';
 import { Button } from '@/components/ui/button';
@@ -51,15 +52,17 @@ import { billNumberError, invoiceNumberStatus } from './invoice-number';
 import { ItemsStep } from './items-step';
 import { restoreLine, type RemovedLine } from './line-edits';
 import {
+  BarToast,
   BottomBar,
   LabelWithAmount,
-  RollingText,
   StepBar,
   type Measurable,
 } from './parts';
 import { blankCustomLine, DateSheet, LineSheet, TextSheet } from './sheets';
 
 type Step = 0 | 1 | 2;
+// The bill's top padding (pt-5): a field scrolled into view keeps this gap under the step bar.
+const contentTop = 20;
 const undoMilliseconds = 5000;
 // What the failure sheet offers: only a failure that sending again can cure offers Try again.
 type FailureAction = 'tryAgain' | 'changeNumber' | 'backToBill';
@@ -136,6 +139,8 @@ export function BillFlow({
   onCreated,
   onEdited,
   onReload,
+  restored = false,
+  onStartOver,
 }: {
   draft: Draft;
   mode: BillMode;
@@ -146,6 +151,9 @@ export function BillFlow({
   onCreated?: (invoice: CreatedInvoice, changes: PriceChangeInput[]) => void;
   onEdited?: (invoice: Sale, changes: PriceChangeInput[]) => void;
   onReload?: (reason: string) => void;
+  /** Set when the screen opened on a bill left unsaved earlier. */
+  restored?: boolean;
+  onStartOver?: () => void;
 }) {
   const editing = mode.kind === 'edit';
   const [step, setStep] = useState<Step>(initialStep);
@@ -162,6 +170,7 @@ export function BillFlow({
     attempt ? pendingFailure : undefined
   );
   const sending = useRef(false);
+  const [finished, setFinished] = useState(false);
   const locked = attempt !== null;
   const scroll = useRef<ScrollViewInstance>(null);
   const scrollBox = useRef<React.ComponentRef<typeof View>>(null);
@@ -183,6 +192,13 @@ export function BillFlow({
       else action(...args);
     };
   }
+
+  const [restoredNotice, setRestoredNotice] = useState(restored);
+  useEffect(() => {
+    if (!restoredNotice) return;
+    const timer = setTimeout(() => setRestoredNotice(false), undoMilliseconds);
+    return () => clearTimeout(timer);
+  }, [restoredNotice]);
 
   useEffect(() => {
     if (!removed) return;
@@ -234,7 +250,7 @@ export function BillFlow({
         const keyboardTop = Keyboard.metrics()?.screenY ?? Infinity;
         const bottom = Math.min(top + height, keyboardTop) - 12;
         const below = targetY + targetHeight - bottom;
-        const above = top + 12 - targetY;
+        const above = top + contentTop - targetY;
         const apply = (limit: number) => {
           const change =
             below > 0 ? Math.min(below, limit) : above > 0 ? -above : 0;
@@ -246,7 +262,7 @@ export function BillFlow({
         };
         if (!keepInView) return apply(Infinity);
         keepInView.measureInWindow((_l, keepY) =>
-          apply(Math.max(keepY - top, 0))
+          apply(Math.max(keepY - top - contentTop, 0))
         );
       });
     });
@@ -272,6 +288,9 @@ export function BillFlow({
   }
 
   function saveLine(changed: Line) {
+    if (!draft.lines.some((candidate) => candidate.key === changed.key)) {
+      void Haptics.selectionAsync();
+    }
     update((current) => {
       const exists = current.lines.some(
         (candidate) => candidate.key === changed.key
@@ -453,11 +472,15 @@ export function BillFlow({
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setFinished(true);
     onSaved?.(result.data, changes);
   }
 
+  // Mid-Generate the icon stays as it was: the screen changes as soon as the reply comes.
   const leftIcon =
-    locked || (editing ? step === 2 : step === 0) ? X : ArrowLeft;
+    (locked && !busy && !finished) || (editing ? step === 2 : step === 0)
+      ? X
+      : ArrowLeft;
   const count = draft.lines.length;
   const amount = money(
     attempt ? attempt.payload.totalAmount : total(draft) / 100
@@ -466,8 +489,15 @@ export function BillFlow({
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
-      <View className='gap-3.5 px-5 pt-2'>
-        <View className='flex-row items-center justify-between gap-2'>
+      {/* While typing, the header steps aside so a search match and its Add button fit above the keyboard. */}
+      <View
+        className={cn(
+          'border-border gap-3.5 border-b px-5',
+          keyboardHeight > 0 ? 'h-0 overflow-hidden' : 'pb-3 pt-2'
+        )}
+      >
+        {/* The title sits beside Back, so a changing invoice number never moves it. */}
+        <View className='flex-row items-center gap-3'>
           <Button
             size='icon'
             variant='outline'
@@ -476,26 +506,24 @@ export function BillFlow({
           >
             <Icon as={leftIcon} size={22} />
           </Button>
-          <Text variant='label' className='text-lg'>
+          <Text variant='label' className='flex-1 text-lg'>
             {editing ? `Edit bill #${shownNumber}` : 'New bill'}
           </Text>
-          {editing ? (
-            <View className='w-[46px]' />
-          ) : (
+          {!editing && (
             <Pressable
               accessibilityRole='button'
               accessibilityLabel='Change invoice number'
               onPress={unlessLocked(() => setDetail('number'))}
-              className='border-input bg-card min-h-[46px] flex-row items-center gap-1.5 rounded-[14px] border px-3'
+              className='border-input bg-card min-h-12 flex-row items-center gap-1.5 rounded-[14px] border px-3'
             >
               <Text variant='label' className='tabular-nums'>
                 {shownNumber
                   ? '#' + shownNumber
                   : invoiceNumber.loading
-                  ? '#…'
-                  : 'No.'}
+                    ? '#…'
+                    : 'No.'}
               </Text>
-              {step === 2 && <Icon as={Pencil} size={16} />}
+              <Icon as={Pencil} size={16} />
             </Pressable>
           )}
         </View>
@@ -578,48 +606,43 @@ export function BillFlow({
             </View>
           )}
         </ScrollView>
+        <BarToast
+          toast={
+            removed
+              ? { message: 'Line removed.', action: 'Undo', onAction: undoRemove }
+              : restoredNotice
+                ? {
+                    message: 'Unsaved bill restored.',
+                    action: 'Start over',
+                    onAction: () => {
+                      setRestoredNotice(false);
+                      onStartOver?.();
+                    },
+                  }
+                : null
+          }
+        />
       </View>
-      {removed && (
-        <View className='px-4 pb-2'>
-          <View className='bg-foreground flex-row items-center gap-3 rounded-[14px] py-1 pl-4 pr-1'>
-            <Text
-              accessibilityLiveRegion='polite'
-              className='text-background flex-1'
-            >
-              Line removed.
-            </Text>
-            <Pressable
-              accessibilityRole='button'
-              onPress={undoRemove}
-              className='min-h-12 justify-center px-3'
-            >
-              <Text className='font-label text-background'>Undo</Text>
-            </Pressable>
-          </View>
-        </View>
-      )}
       {step === 0 && (
         <BottomBar>
-          {/* The total keeps one size: when it does not fit beside Next, Next moves below it. */}
-          <View className='flex-row flex-wrap items-center gap-x-4 gap-y-2'>
-            <View className='grow'>
-              <Text variant='hint'>
-                {count} {count === 1 ? 'line' : 'lines'}
-              </Text>
-              <RollingText
-                value={amount}
-                variant='title'
-                className='text-2xl leading-9'
-              />
-            </View>
-            <Button
-              className='min-w-[150px] grow-[1.3]'
-              disabled={count === 0}
-              onPress={() => go(editing || draft.customer ? 2 : 1)}
-            >
-              <Text>{editing ? 'Done' : 'Next'}</Text>
-            </Button>
+          {/* One layout for every total: the total row above a full-width Next, so Next never moves. */}
+          <View className='flex-row flex-wrap items-baseline justify-between gap-x-4'>
+            <Text variant='hint'>
+              {count} {count === 1 ? 'line' : 'lines'}
+            </Text>
+            <Text variant='title' className='text-2xl leading-9'>
+              {amount}
+            </Text>
           </View>
+          <Button
+            disabled={count === 0}
+            className={cn(count === 0 && 'bg-muted')}
+            onPress={() => go(editing || draft.customer ? 2 : 1)}
+          >
+            <Text className={cn(count === 0 && 'text-muted-foreground')}>
+              {editing ? 'Done' : 'Next'}
+            </Text>
+          </Button>
         </BottomBar>
       )}
       {step === 2 && (
@@ -630,7 +653,7 @@ export function BillFlow({
               <Text variant='amount'>{amount}</Text>
             </View>
           )}
-          <Button busy={busy} onPress={submit}>
+          <Button busy={busy} className='overflow-hidden' onPress={submit}>
             <Icon as={FileText} size={22} />
             <LabelWithAmount
               words={editing ? 'Save changes' : 'Generate invoice'}
@@ -677,7 +700,7 @@ export function BillFlow({
       />
       <TextSheet
         open={detail === 'number'}
-        title='Invoice number'
+        title='Change invoice number'
         label='Invoice number'
         initial={shownNumber ?? ''}
         help={invoiceNumber.error?.message}
@@ -699,7 +722,11 @@ export function BillFlow({
           const discount = readPaise(value, { aboveZero: false });
           if (discount.value === undefined) return discount.error;
           if (discount.value > subtotal(draft.lines))
-            return 'The discount cannot be more than the subtotal.';
+            return (
+              'The discount cannot be more than the subtotal, ' +
+              money(subtotal(draft.lines) / 100) +
+              '.'
+            );
         }}
         onClose={() => setDetail(null)}
         onSave={(value) =>

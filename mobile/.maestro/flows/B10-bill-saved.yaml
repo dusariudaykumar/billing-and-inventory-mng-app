@@ -35,7 +35,7 @@ onFlowStart:
     id: "input-how-many"
 - eraseText: 30
 - inputText: "2"
-- tapOn: "Make ₹3,300 the usual price"
+- tapOn: "Make ₹3,300 the usual.price"
 - scrollUntilVisible:
     element: "Update line"
 - tapOn: "Update line"
@@ -49,16 +49,14 @@ onFlowStart:
     visible: "Invoice #${S1_NEXT_INVOICE} is ready"
     timeout: 15000
 - assertVisible: "Ravi Teja Borewells"
-- assertVisible:
-    text: "₹14,000"
-    rightOf: "Ravi Teja Borewells"
+- assertVisible: "₹14,000"
 - assertVisible: "Not paid yet"
 - scrollUntilVisible:
     element: "Getting paid now\\?"
 - assertVisible: "Getting paid now\\?"
 - scrollUntilVisible:
-    element: "Sends the invoice PDF to 98765.43210"
-- assertVisible: "Sends the invoice PDF to 98765.43210"
+    element: "Sends the invoice PDF to 98765 43210"
+- assertVisible: "Sends the invoice PDF to 98765 43210"
 - scrollUntilVisible:
     element: "Print"
 - assertVisible: "Print"

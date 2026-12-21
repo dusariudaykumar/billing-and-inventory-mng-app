@@ -26,7 +26,7 @@ export function deleteBillBody(
 
 /** The Delete bill row hint; a bill of only service or custom lines returns no stock, so it has none. */
 export function deleteBillHint(bill: Pick<Invoice, 'items'>) {
-  return hasStockLines(bill) ? 'Stock for its items goes back' : undefined;
+  return hasStockLines(bill) ? 'Items go back to stock' : undefined;
 }
 
 export function billDeletedToast(bill: Pick<Invoice, 'items'>) {

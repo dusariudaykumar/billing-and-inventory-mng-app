@@ -30,7 +30,7 @@ onFlowStart:
       QUERY: "Gopal"
       CUSTOMER: "Gopal Drilling"
 - assertVisible: "98765 55667"
-- assertVisible: "Already owes ₹9,170"
+- assertVisible: "Already owes.₹9,170"
 - assertVisible: "₹3,200 × 1.*"
 - assertVisible: "₹1,850 × 2.*"
 - scrollUntilVisible:

@@ -16,7 +16,7 @@ onFlowStart:
       ITEM: "Button bit 45 mm"
 - tapOn: "Button bit 45 mm"
 - extendedWaitUntil:
-    visible: "34 in stock · usual price ₹1,850"
+    visible: "34.*in stock · usual price ₹1,850"
     timeout: 5000
 - tapOn:
     id: "input-price-on-this-bill"
@@ -29,7 +29,7 @@ onFlowStart:
 - inputText: "2"
 - assertVisible: "Line total"
 - assertVisible: "₹3,800"
-- tapOn: "Make ₹1,900 the usual price"
+- tapOn: "Make ₹1,900 the usual.price"
 - assertVisible: "Stock price changes from ₹1,850 to ₹1,900 when the invoice is made. Leave this off for a one-time price."
 - takeScreenshot: B4-line-price
 - scrollUntilVisible:
@@ -78,7 +78,7 @@ onFlowStart:
     env:
       QUERY: "Ravi"
       CUSTOMER: "Ravi Teja Borewells"
-- assertVisible: ".*new usual price"
+- assertVisible: ".*new usual.price"
 - tapOn: "Generate invoice · ₹7,000"
 - extendedWaitUntil:
     visible: "Invoice #${S1_NEXT_INVOICE} is ready"

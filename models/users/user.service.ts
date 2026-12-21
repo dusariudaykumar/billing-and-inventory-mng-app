@@ -5,13 +5,26 @@ import mongoose from 'mongoose';
 
 export const WRONG_SIGN_IN_MESSAGE = 'Email or password is wrong.';
 
+// A cost-10 hash of a random string: an unknown email still pays for one compare, so the answer time does not reveal it.
+const UNKNOWN_USER_PASSWORD_HASH =
+  '$2b$10$oUOLHB.nW/T3bvfXUqiuWetdIHrypPXIR/BLbpQL.iRaboOd6xxjm';
+
+const isNonEmptyText = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0;
+
 /**
  * Authenticate User & Generate Token
  */
-export const authenticateUser = async (email: string, password: string) => {
+export const authenticateUser = async (email: unknown, password: unknown) => {
+  // Only text reaches the query and bcrypt: an object would run as a query, a number makes bcrypt throw its own text.
+  if (!isNonEmptyText(email) || !isNonEmptyText(password)) {
+    throw new Error(WRONG_SIGN_IN_MESSAGE);
+  }
   const user = await User.findOne({ email }).lean();
+  const passwordHash = user?.password ?? UNKNOWN_USER_PASSWORD_HASH;
+  const isPasswordRight = await bcrypt.compare(password, passwordHash);
   // One message for both cases, so the answer does not tell a stranger which emails have an account.
-  if (!user || !(await bcrypt.compare(password, user.password))) {
+  if (!user || !isPasswordRight) {
     throw new Error(WRONG_SIGN_IN_MESSAGE);
   }
 

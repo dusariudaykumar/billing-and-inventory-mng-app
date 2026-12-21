@@ -71,7 +71,7 @@ describe('sharing a bill image', () => {
 
     expect(response.status).toBe(500);
     expect(response.body.message).toBe(
-      'The bill image could not be uploaded for sharing: Request Timeout. Try again.'
+      'The bill image could not be uploaded for sharing. Try again.'
     );
   });
 });

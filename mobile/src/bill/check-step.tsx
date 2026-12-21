@@ -16,6 +16,12 @@ import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { Tile } from '@/ui/list';
 import {
+  addShopDays,
+  monthsShort,
+  sameShopDay,
+  shopDay,
+} from './shop-date';
+import {
   customerTitle,
   lineAmount,
   subtotal,
@@ -37,22 +43,12 @@ import {
 export type DetailSheet = 'discount' | 'vehicle' | 'date' | 'note' | 'number';
 
 function dateLabel(iso: string) {
-  const date = new Date(iso);
-  const day = date.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-  });
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) return 'Today, ' + day;
-  if (date.toDateString() === yesterday.toDateString())
-    return 'Yesterday, ' + day;
-  return date.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  const date = shopDay(new Date(iso));
+  const today = shopDay(new Date());
+  const day = `${date.day}\u00a0${monthsShort[date.month]}`;
+  if (sameShopDay(date, today)) return 'Today, ' + day;
+  if (sameShopDay(date, addShopDays(today, -1))) return 'Yesterday, ' + day;
+  return `${day} ${date.year}`;
 }
 
 function DetailRow({
@@ -112,8 +108,8 @@ function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
   return (
     <Text variant='hint' className='text-orange'>
       {mode.kind === 'edit'
-        ? 'Owes ' + money(due) + '\u00a0in\u00a0total'
-        : 'Already owes ' + money(due)}
+        ? 'Owes\u00a0' + money(due) + '\u00a0in\u00a0total'
+        : 'Already owes\u00a0' + money(due)}
     </Text>
   );
 }
@@ -140,8 +136,7 @@ function ItemLine({ line, onPress }: { line: Line; onPress: () => void }) {
           {rateText(line)}
           {newUsual && (
             <Text variant='hint' className='text-green'>
-              {' '}
-              · new usual price
+              {' · new usual\u00a0price'}
             </Text>
           )}
         </Text>
@@ -181,20 +176,19 @@ export function CheckStep({
         className='border-border bg-card flex-row items-center gap-3 overflow-hidden rounded-[18px] border p-4'
       >
         {customer ? (
+          // Change sits under the initials, so the name keeps the full width and is never cut.
           <>
-            <Initials name={customerTitle(customer)} />
+            <View className='items-center gap-1 self-start'>
+              <Initials name={customerTitle(customer)} />
+              <Text variant='link'>Change</Text>
+            </View>
             <View className='min-w-0 flex-1 gap-0.5'>
-              <View className='flex-row items-center gap-3'>
-                <Text variant='label' numberOfLines={1} className='flex-1'>
-                  {customerTitle(customer)}
-                </Text>
-                <Text variant='link' className='shrink-0'>
-                  Change
-                </Text>
-              </View>
-              <Text variant='hint' numberOfLines={1}>
-                {formatPhone(customer.phone)}
+              <Text variant='label' textBreakStrategy='balanced'>
+                {customerTitle(customer)}
               </Text>
+              {!!customer.phone && (
+                <Text variant='hint'>{formatPhone(customer.phone)}</Text>
+              )}
               <Owes customerId={customer.id} mode={mode} />
             </View>
           </>

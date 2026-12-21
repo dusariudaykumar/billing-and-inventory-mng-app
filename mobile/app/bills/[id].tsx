@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { toast } from 'sonner-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -20,6 +20,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { api, invoiceTags } from '@/data/api';
+import { cn } from '@/lib/utils';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
@@ -37,7 +38,9 @@ export default function BillDetail() {
     error,
     refetch,
     isLoading,
+    isFetching,
   } = api.useInvoiceQuery(id);
+  const isLargeText = useWindowDimensions().fontScale >= 1.4;
   useReloadOnReturn(refetch);
   const [confirm, setConfirm] = useState(false);
   const [remove, deletion] = api.useDeleteInvoiceMutation();
@@ -108,7 +111,10 @@ export default function BillDetail() {
       </View>
       <ScrollView contentContainerClassName='gap-3 p-5'>
         {isLoading && <SkeletonRows count={5} />}
-        {error && !missing && <ErrorCard error={error} retry={refetch} />}
+        {/* A refetch, such as after a payment, may clear the error, so the card waits for its result. */}
+        {error && !missing && !isFetching && (
+          <ErrorCard error={error} retry={refetch} />
+        )}
         {bill && (
           <>
             <BillSummary bill={bill} />
@@ -130,7 +136,9 @@ export default function BillDetail() {
               <ListRow
                 title='Edit bill'
                 subtitle={
-                  <Text variant='hint'>Change items, prices or customer</Text>
+                  <Text variant='hint' textBreakStrategy='balanced'>
+                    Change items, prices or customer
+                  </Text>
                 }
                 leading={
                   <Tile>
@@ -147,7 +155,9 @@ export default function BillDetail() {
                 title='Delete bill'
                 subtitle={
                   deleteBillHint(bill) && (
-                    <Text variant='hint'>{deleteBillHint(bill)}</Text>
+                    <Text variant='hint' textBreakStrategy='balanced'>
+                      {deleteBillHint(bill)}
+                    </Text>
                   )
                 }
                 leading={
@@ -163,22 +173,35 @@ export default function BillDetail() {
       </ScrollView>
       {bill && (
         <>
-          <View className='bg-card flex-row flex-wrap items-center gap-3 px-5 py-3'>
-            <Button onPress={send} className='bg-whatsapp grow'>
-              <Icon
-                as={MessageCircle}
-                size={20}
-                className='text-whatsapp-foreground'
-              />
-              <Text className='text-whatsapp-foreground'>Send</Text>
+          {/* One row at every text size: at large text the icons give their room to the labels. */}
+          <View className='bg-card flex-row items-center gap-3 px-5 py-3'>
+            <Button
+              onPress={send}
+              className={cn(
+                'bg-whatsapp',
+                bill.status === 'Paid'
+                  ? 'flex-1'
+                  : !isLargeText && 'min-w-[38%]'
+              )}
+            >
+              {!isLargeText && (
+                <Icon
+                  as={MessageCircle}
+                  size={20}
+                  className='text-whatsapp-foreground'
+                />
+              )}
+              <Text numberOfLines={1} className='text-whatsapp-foreground'>
+                Send
+              </Text>
             </Button>
             {bill.status !== 'Paid' && (
               <Button
                 onPress={() => router.push(`/bills/${id}/pay`)}
-                className='grow-2'
+                className='flex-1'
               >
-                <Icon as={Banknote} size={20} />
-                <Text>Take payment</Text>
+                {!isLargeText && <Icon as={Banknote} size={20} />}
+                <Text numberOfLines={1}>Take payment</Text>
               </Button>
             )}
           </View>

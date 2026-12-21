@@ -50,6 +50,6 @@ test('a bill with stock lines: the row and the toast mention stock', () => {
   const stock = { items: [stockLine, serviceLine] } as Parameters<
     typeof billDeletedToast
   >[0];
-  assert.equal(deleteBillHint(stock), 'Stock for its items goes back');
+  assert.equal(deleteBillHint(stock), 'Items go back to stock');
   assert.equal(billDeletedToast(stock), 'Bill deleted. Stock updated.');
 });

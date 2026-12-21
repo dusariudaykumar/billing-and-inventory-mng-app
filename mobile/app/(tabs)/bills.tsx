@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { withUniwind } from 'uniwind';
 import Search from 'lucide-react-native/icons/search';
 import X from 'lucide-react-native/icons/x';
 import { BillCard, DayHeader } from '@/bills/bill-row';
-import { groupBills, type BillRow } from '@/bills/days';
+import { groupBills, shownTime, type BillRow } from '@/bills/days';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -17,6 +17,14 @@ import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
 
 const List = withUniwind(FlashList) as typeof FlashList;
+
+function staleReason(error: { status?: unknown; message?: string }) {
+  const offline =
+    error.status === 'FETCH_ERROR' || error.status === 'TIMEOUT_ERROR';
+  return offline
+    ? 'Could not reach the server.'
+    : (error.message ?? 'Could not load the latest bills.');
+}
 
 function Row({ item, search }: { item: BillRow; search: string }) {
   if (item.type === 'day') {
@@ -36,6 +44,8 @@ function Row({ item, search }: { item: BillRow; search: string }) {
 
 export default function Bills() {
   const list = useRef<FlashListRef<BillRow>>(null);
+  // The full hint is cut in the box at large text.
+  const isLargeText = useWindowDimensions().fontScale >= 1.4;
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
   const input = text.trim().replace(/^#/, '');
@@ -81,7 +91,9 @@ export default function Bills() {
           <Icon as={Search} size={22} className='text-muted-foreground' />
           <Input
             accessibilityLabel='Search bills'
-            placeholder='Bill number, name or phone'
+            placeholder={
+              isLargeText ? 'Search bills' : 'Bill number, name or phone'
+            }
             value={text}
             onChangeText={setText}
             returnKeyType='search'
@@ -94,7 +106,7 @@ export default function Bills() {
               variant='ghost'
               accessibilityLabel='Clear search'
               onPress={clear}
-              hitSlop={10}
+              hitSlop={13}
               className='min-h-0 px-0'
             >
               <Icon as={X} size={22} className='text-body' />
@@ -102,7 +114,20 @@ export default function Bills() {
           )}
         </Card>
         {error && !query.isFetchNextPageError && (
-          <ErrorCard error={error} retry={refetch} />
+          <ErrorCard
+            error={
+              currentData && query.fulfilledTimeStamp
+                ? {
+                    message:
+                      'Showing bills from ' +
+                      shownTime(query.fulfilledTimeStamp) +
+                      '. ' +
+                      staleReason(error),
+                  }
+                : error
+            }
+            retry={refetch}
+          />
         )}
       </View>
       <List
@@ -126,11 +151,8 @@ export default function Bills() {
             ) : (
               !error &&
               (search ? (
-                <EmptyState
-                  message='No bills match your search.'
-                  label='Clear search'
-                  onPress={clear}
-                />
+                // The X in the search box clears it.
+                <EmptyState message='No bills match your search.' />
               ) : (
                 // The floating New bill button is the one way to add.
                 <Card className='p-5'>

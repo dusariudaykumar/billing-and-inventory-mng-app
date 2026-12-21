@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDispatch } from 'react-redux';
 import { api } from '@/data/api';
@@ -23,19 +23,11 @@ export default function NewBill() {
   const bill = useNewBill(storeId);
   const dispatch = useDispatch();
   const preset = api.useCustomerQuery(customerId ?? '', { skip: !customerId });
-  const opened = useRef(false);
+  const [restored, setRestored] = useState(() => hasUnsavedBill(storeId));
 
   useEffect(() => {
-    if (opened.current) return;
-    opened.current = true;
-    if (!hasUnsavedBill(storeId)) {
-      if (!bill) startNewBill(storeId);
-      return;
-    }
-    toast('Your unsaved bill is still here.', {
-      action: { label: 'Start over', onClick: () => startNewBill(storeId) },
-    });
-  }, [bill, storeId]);
+    if (!restored && !bill) startNewBill(storeId);
+  }, [restored, bill, storeId]);
 
   // The customer from the link is set once: after Generate the bill is gone, and after a failed one the choice stays.
   const presetDone = useRef(false);
@@ -65,6 +57,11 @@ export default function NewBill() {
         updateNewBill(storeId, change)
       }
       initialStep={bill.attempt ? 2 : 0}
+      restored={restored}
+      onStartOver={() => {
+        setRestored(false);
+        startNewBill(storeId);
+      }}
       attempt={bill.attempt}
       setAttempt={(attempt) => setCreateAttempt(storeId, attempt)}
       onCreated={(invoice, changes) => {

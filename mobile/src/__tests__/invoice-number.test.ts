@@ -20,6 +20,13 @@ test('a new bill shows the server next free number', () => {
   );
 });
 
+test('when the server has no next number, none is shown and the shop types one', () => {
+  assert.deepEqual(
+    invoiceNumberStatus(null, { currentData: null, isFetching: false }),
+    { number: null, loading: false }
+  );
+});
+
 test('a typed number wins over the server number', () => {
   assert.deepEqual(
     invoiceNumberStatus('A-7', { currentData: '0251', isFetching: false }),

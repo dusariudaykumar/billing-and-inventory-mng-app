@@ -11,7 +11,7 @@ import { peekGap } from './peek';
 // The row spans the screen; its first and last chip keep the screen padding (px-5).
 const inset = 20;
 
-/** New item to stock, Service and Custom item in one row that scrolls sideways. */
+/** New item to stock, Custom item and Service in one row that scrolls sideways. */
 export function AddChipRow({
   openNewItem,
   openCustom,
@@ -31,12 +31,12 @@ export function AddChipRow({
     );
   const chips = [
     { label: 'New item to stock', icon: Plus, onPress: openNewItem },
-    { label: 'Service', icon: Wrench, onPress: () => openCustom('service') },
     {
       label: 'Custom item',
       icon: PackagePlus,
       onPress: () => openCustom('custom'),
     },
+    { label: 'Service', icon: Wrench, onPress: () => openCustom('service') },
   ];
   return (
     <ScrollView
@@ -52,7 +52,7 @@ export function AddChipRow({
           key={label}
           variant='outline'
           size='sm'
-          className='min-h-12'
+          className='min-h-12 overflow-hidden'
           onPress={onPress}
           onLayout={(event) => measure(index)(event.nativeEvent.layout.width)}
         >

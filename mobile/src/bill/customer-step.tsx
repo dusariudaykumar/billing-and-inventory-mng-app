@@ -79,7 +79,9 @@ export function CustomerStep({
       <ListRow
         title='New customer'
         subtitle={
-          <Text variant='hint'>Add them and use them on this bill</Text>
+          <Text variant='hint'>
+            {'Add them and use them on this\u00a0bill'}
+          </Text>
         }
         onPress={onNewCustomer}
         leading={

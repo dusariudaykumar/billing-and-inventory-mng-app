@@ -13,6 +13,8 @@ import { Chip } from '@/bill/parts';
 import { cn } from '@/lib/utils';
 import { Tile } from '@/ui/list';
 import { billDate } from './days';
+import { moneyColumn } from './money-column';
+import { NameAndAmount } from './name-and-amount';
 import { StatusBadge } from './status';
 
 const keepTogether = (text: string) => text.replace(/ /g, '\u00A0');
@@ -52,7 +54,15 @@ function describeLine(line: InvoiceLine) {
 
 function CustomerBalance({ bill }: { bill: Invoice }) {
   const customer = bill.customerId;
-  if (!customer) return <Text>Customer unavailable.</Text>;
+  if (!customer) {
+    return (
+      <Card className='px-4 py-3'>
+        <Text variant='label' className='text-muted-foreground'>
+          Customer deleted
+        </Text>
+      </Card>
+    );
+  }
   const name = customer.companyName || customer.name;
   return (
     <Card>
@@ -66,7 +76,7 @@ function CustomerBalance({ bill }: { bill: Invoice }) {
           <Tile className='rounded-full'>
             <Text variant='label'>{initials(name)}</Text>
           </Tile>
-          <Text variant='label' numberOfLines={2} className='min-w-0 flex-1'>
+          <Text variant='label' className='min-w-0 flex-1'>
             {name}
           </Text>
           <Icon as={ChevronRight} className='text-muted-foreground' />
@@ -157,6 +167,14 @@ export function BillSummary({ bill }: { bill: Invoice }) {
     0
   );
   const balance = bill.status === 'Paid' ? 'text-green' : 'text-orange';
+  const [subtotalText, discountText, totalText, paidText, dueText] =
+    moneyColumn([
+      subtotal / 100,
+      discount,
+      bill.totalAmount,
+      bill.customerPaid,
+      bill.dueAmount,
+    ]);
   return (
     <>
       <View className='items-center gap-[5px]'>
@@ -176,36 +194,29 @@ export function BillSummary({ bill }: { bill: Invoice }) {
           return (
             <Fragment key={index}>
               {index > 0 && <Separator />}
-              <View className='gap-0.5 px-4 py-3'>
-                <View className='flex-row items-start gap-3'>
-                  <View className='flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-1'>
-                    <Text variant='label' numberOfLines={2}>
-                      {line.name}
-                    </Text>
+              <View className='gap-1 px-4 py-3'>
+                <NameAndAmount name={line.name} amount={money(line.amount)} />
+                {(chip || detail) && (
+                  <View className='flex-row flex-wrap items-center gap-x-2 gap-y-1'>
                     {chip && <Chip label={chip} />}
+                    {detail && <Text variant='hint'>{detail}</Text>}
                   </View>
-                  <Text variant='amount' numberOfLines={1} className='shrink-0'>
-                    {money(line.amount)}
-                  </Text>
-                </View>
-                {detail && <Text variant='hint'>{detail}</Text>}
+                )}
               </View>
             </Fragment>
           );
         })}
       </Card>
       <Card className='gap-2.5 p-4'>
-        <Amount label='Subtotal' value={money(subtotal / 100)} />
-        {discount > 0 && (
-          <Amount label='Discount' value={'− ' + money(discount)} />
-        )}
-        <Amount label='Total' value={money(bill.totalAmount)} strong />
+        <Amount label='Subtotal' value={subtotalText} />
+        {discount > 0 && <Amount label='Discount' value={'− ' + discountText} />}
+        <Amount label='Total' value={totalText} strong />
         <Separator />
         {/* The bill keeps only the last method, so a method here would be wrong for mixed payments. */}
-        <Amount label='Paid' value={money(bill.customerPaid)} />
+        {bill.customerPaid > 0 && <Amount label='Paid' value={paidText} />}
         <Amount
           label='Balance due'
-          value={money(bill.dueAmount)}
+          value={dueText}
           strong
           className={balance}
         />

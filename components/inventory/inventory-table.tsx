@@ -22,6 +22,9 @@ import {
 import { CirclePlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+const CHANGED_ITEM_MESSAGE =
+  'This item was changed on another device. Check the values and save again.';
+
 const InventoryTable = () => {
   const { hideLoader, showLoader } = useLoading();
   const [addNewItemToInventory] = useAddNewItemToInventoryMutation();
@@ -34,13 +37,14 @@ const InventoryTable = () => {
   const [selectedItem, setSelectedItem] = useState<Inventory | undefined>();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState<boolean>(false);
   const [itemToDelete, setItemToDelete] = useState<string | undefined>();
+  const [saveError, setSaveError] = useState<string | undefined>();
 
   const debouncedSearchValue = useDebounce(searchValue);
   useEffect(() => {
     setCurrentPage(1);
   }, [debouncedSearchValue]);
 
-  const { data } = useGetAllItemsFromInventoryQuery({
+  const { data, refetch } = useGetAllItemsFromInventoryQuery({
     search: debouncedSearchValue,
     page: currentPage,
   });
@@ -49,24 +53,44 @@ const InventoryTable = () => {
     try {
       showLoader();
       await addNewItemToInventory(newItem).unwrap();
+      return true;
     } catch (error) {
       logger(error);
+      return false;
     } finally {
       hideLoader();
     }
   };
 
-  const updateItem = async (item: AddNewItemToInventoryPayload) => {
-    if (!selectedItem) return;
+  // The next save must send the reloaded item's updatedAt, or it is refused again.
+  const reloadSelectedItem = async (itemId: string) => {
+    const reloaded = await refetch().unwrap();
+    const item = reloaded.data?.items.find((row) => row._id === itemId);
+    if (!item) {
+      throw new Error(`Item ${itemId} is not in the reloaded inventory list.`);
+    }
+    setSelectedItem(item);
+  };
+
+  const updateItem = async (changed: Partial<AddNewItemToInventoryPayload>) => {
+    if (!selectedItem) return false;
+    if (Object.keys(changed).length === 0) return true;
 
     try {
       showLoader();
+      setSaveError(undefined);
       await updateInventoryItem({
         id: selectedItem._id,
-        payload: { ...item, updatedAt: selectedItem.updatedAt },
+        payload: { ...changed, updatedAt: selectedItem.updatedAt },
       }).unwrap();
+      return true;
     } catch (error) {
       logger(error);
+      if ((error as { status?: unknown })?.status === 409) {
+        await reloadSelectedItem(selectedItem._id);
+        setSaveError(CHANGED_ITEM_MESSAGE);
+      }
+      return false;
     } finally {
       hideLoader();
     }
@@ -145,15 +169,16 @@ const InventoryTable = () => {
           OnClose={() => {
             setOpenInventoryModel(false);
             setSelectedItem(undefined);
+            setSaveError(undefined);
           }}
           isOpen={openInventoryModel}
           item={selectedItem}
-          onSubmit={async (item) => {
-            if (selectedItem) {
-              await updateItem(item);
-            } else {
-              await addNewItem(item);
-            }
+          formError={saveError}
+          onSubmit={async (item, changed) => {
+            const saved = selectedItem
+              ? await updateItem(changed)
+              : await addNewItem(item);
+            if (!saved) return;
             setOpenInventoryModel(false);
             setSelectedItem(undefined);
           }}

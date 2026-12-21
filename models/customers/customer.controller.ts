@@ -1,8 +1,7 @@
 import { sendErrorResponse } from '@/lib/api-error';
 import { InvoiceStatus } from '@/interfaces/response.interface';
 import { generateCustomerId } from '@/lib/generateCustomerId';
-import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
-import { toPhoneConditions } from '@/lib/phone-search';
+import { toCustomerSearchFilter } from '@/lib/customer-search';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import Sales from '@/models/sales/sales.modal';
 import { getUnpaidInvoicesByCustomerId } from '@/models/sales/sales.service';
@@ -57,12 +56,7 @@ export const getCustomersHandler = async (
     } = req.query;
 
     if (typeof search === 'string') {
-      const searchQuery = [
-        ...textToMongoRegExpStatements('name', search),
-        ...textToMongoRegExpStatements('companyName', search),
-        ...toPhoneConditions(search),
-      ];
-      if (searchQuery.length > 0) baseQuery = { $or: searchQuery };
+      baseQuery = toCustomerSearchFilter(search) ?? {};
     }
 
     if (withDues === 'true') {
@@ -100,7 +94,8 @@ export const getCustomersHandler = async (
       storeObjectId,
       baseQuery,
       Number(limit),
-      Number(page)
+      Number(page),
+      typeof search === 'string' ? search : undefined
     );
     return res.status(200).json({ success: true, data: customers });
   } catch (error) {

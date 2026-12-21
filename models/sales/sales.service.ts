@@ -13,16 +13,24 @@ import {
   STOCK_DECIMALS_MESSAGE,
 } from '@/lib/stock-quantity';
 import {
+  DISCOUNT_BELOW_ZERO_MESSAGE,
   INVOICE_NUMBER_LENGTH_MESSAGE,
   isAboveMaxBillTotal,
   isAboveMaxQuantity,
   isAboveMaxUnitPrice,
+  LINE_AMOUNT_BELOW_ZERO_MESSAGE,
   MAX_BILL_TOTAL_MESSAGE,
   MAX_INVOICE_NUMBER_LENGTH,
   MAX_QUANTITY_MESSAGE,
   MAX_UNIT_PRICE_MESSAGE,
+  PRICE_BELOW_ZERO_MESSAGE,
+  QUANTITY_BELOW_ZERO_MESSAGE,
   usedInvoiceNumberMessage,
 } from '@/lib/bill-limits';
+import {
+  parseOptionalRequestNumber,
+  refuseBelowZero,
+} from '@/lib/request-numbers';
 import { cleanParam, textToMongoRegExpStatements } from '@/lib/mongo-funs';
 import { toPhoneConditions } from '@/lib/phone-search';
 import { runInTransaction } from '@/lib/transaction';
@@ -43,6 +51,7 @@ import {
   toPaise,
 } from '@/models/sales/invoice-money';
 import Sales from '@/models/sales/sales.modal';
+import Store from '@/models/stores/store.model';
 import pick from 'lodash/pick';
 import mongoose, { ClientSession } from 'mongoose';
 
@@ -417,7 +426,9 @@ const billFingerprintOf = (payload: CreateInvoiceInput) =>
     paymentMethod: payload.paymentMethod,
   });
 
-const toCheckedInvoiceNumber = (invoiceNumber: unknown) => {
+/** The one form of an invoice number that is saved and compared: no space of any kind at either end, 1 to 20 characters. */
+export const normaliseInvoiceNumber = (invoiceNumber: unknown) => {
+  // String.prototype.trim removes every Unicode space, the no-break space included.
   const trimmed = typeof invoiceNumber === 'string' ? invoiceNumber.trim() : '';
   if (!trimmed || trimmed.length > MAX_INVOICE_NUMBER_LENGTH) {
     throw new ApiRequestError(400, INVOICE_NUMBER_LENGTH_MESSAGE);
@@ -425,30 +436,60 @@ const toCheckedInvoiceNumber = (invoiceNumber: unknown) => {
   return trimmed;
 };
 
-const checkLineLimits = (items: Item[]) => {
-  for (const line of items) {
-    if (
-      typeof line.sellingPrice === 'number' &&
-      isAboveMaxUnitPrice(line.sellingPrice)
-    ) {
-      throw new ApiRequestError(400, MAX_UNIT_PRICE_MESSAGE);
-    }
-    if (
-      typeof line.quantity === 'number' &&
-      isAboveMaxQuantity(line.quantity)
-    ) {
-      throw new ApiRequestError(400, MAX_QUANTITY_MESSAGE);
-    }
+const definedOnly = <T extends object>(fields: T) =>
+  Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined)
+  ) as Partial<T>;
+
+const toCheckedLine = (line: Item): Item => {
+  const numbers = {
+    sellingPrice: parseOptionalRequestNumber(line.sellingPrice, 'price'),
+    quantity: parseOptionalRequestNumber(line.quantity, 'quantity'),
+    amount: parseOptionalRequestNumber(line.amount, 'line amount'),
+    discount: parseOptionalRequestNumber(line.discount, 'line discount'),
+  };
+  if (
+    numbers.sellingPrice !== undefined &&
+    isAboveMaxUnitPrice(numbers.sellingPrice)
+  ) {
+    throw new ApiRequestError(400, MAX_UNIT_PRICE_MESSAGE);
   }
+  if (numbers.quantity !== undefined && isAboveMaxQuantity(numbers.quantity)) {
+    throw new ApiRequestError(400, MAX_QUANTITY_MESSAGE);
+  }
+  refuseBelowZero(numbers.sellingPrice, PRICE_BELOW_ZERO_MESSAGE);
+  refuseBelowZero(numbers.quantity, QUANTITY_BELOW_ZERO_MESSAGE);
+  refuseBelowZero(numbers.amount, LINE_AMOUNT_BELOW_ZERO_MESSAGE);
+  refuseBelowZero(numbers.discount, DISCOUNT_BELOW_ZERO_MESSAGE);
+  return { ...line, ...definedOnly(numbers) };
 };
 
-const checkBillTotalLimit = (totalAmount: unknown) => {
-  if (typeof totalAmount === 'number' && isAboveMaxBillTotal(totalAmount)) {
+/** Reads a bill request's number fields as numbers and applies their limits; the total and paid amount get their lower limit in getInvoiceBalance. */
+export const toCheckedBillNumbers = <T extends Partial<ISales>>(body: T): T => {
+  const numbers = {
+    totalAmount: parseOptionalRequestNumber(body.totalAmount, 'bill total'),
+    customerPaid: parseOptionalRequestNumber(body.customerPaid, 'paid amount'),
+    discount: parseOptionalRequestNumber(body.discount, 'discount'),
+  };
+  if (
+    numbers.totalAmount !== undefined &&
+    isAboveMaxBillTotal(numbers.totalAmount)
+  ) {
     throw new ApiRequestError(400, MAX_BILL_TOTAL_MESSAGE);
   }
+  refuseBelowZero(numbers.discount, DISCOUNT_BELOW_ZERO_MESSAGE);
+  return {
+    ...body,
+    ...definedOnly(numbers),
+    ...(Array.isArray(body.items) && { items: body.items.map(toCheckedLine) }),
+  };
 };
 
-// Saved numbers may carry spaces, so they are matched trimmed; the storeId index bounds the scan to one store.
+// Old numbers were saved untrimmed, so the match skips any Unicode space at both ends, as String.prototype.trim does.
+const EDGE_SPACES =
+  '[\\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*';
+
+// The storeId index bounds the scan to one store.
 export const usedInvoiceNumberFilter = (
   storeId: mongoose.Types.ObjectId,
   invoiceNumber: string,
@@ -456,9 +497,47 @@ export const usedInvoiceNumberFilter = (
 ) => ({
   storeId,
   isActive: true,
-  invoiceNumber: { $regex: `^\\s*${cleanParam(invoiceNumber)}\\s*$` },
+  invoiceNumber: {
+    $regex: `^${EDGE_SPACES}${cleanParam(invoiceNumber)}${EDGE_SPACES}$`,
+  },
   ...(exceptInvoiceId && { _id: { $ne: exceptInvoiceId } }),
 });
+
+const STORE_NOT_FOUND_MESSAGE = 'This store was not found.';
+const CUSTOMER_NOT_IN_STORE_MESSAGE =
+  'This customer was not found in this store.';
+
+/** Bill saves of one store write this field first, so two of them conflict and the retried one sees the other's number. */
+const lockStoreBillNumbers = async (
+  storeId: mongoose.Types.ObjectId,
+  session: ClientSession
+) => {
+  const locked = await Store.updateOne(
+    { _id: storeId },
+    { $inc: { billNumberLock: 1 } },
+    { session, timestamps: false }
+  );
+  if (locked.matchedCount === 0) {
+    throw new ApiRequestError(404, STORE_NOT_FOUND_MESSAGE);
+  }
+};
+
+const refuseCustomerOutsideStore = async (
+  storeId: mongoose.Types.ObjectId,
+  customerId: unknown,
+  session: ClientSession
+) => {
+  const isStoreCustomer =
+    mongoose.isObjectIdOrHexString(customerId) &&
+    (await Customer.exists({
+      _id: customerId,
+      storeId,
+      isActive: true,
+    }).session(session));
+  if (!isStoreCustomer) {
+    throw new ApiRequestError(400, CUSTOMER_NOT_IN_STORE_MESSAGE);
+  }
+};
 
 const refuseUsedInvoiceNumber = async (
   storeId: mongoose.Types.ObjectId,
@@ -479,16 +558,16 @@ const isUsedInvoiceNumberError = (error: unknown) =>
   error.status === 409 &&
   error.message.startsWith('Invoice number ');
 
-const PLAIN_DIGITS = /^\s*\d+\s*$/;
+const PLAIN_DIGITS = `^${EDGE_SPACES}\\d+${EDGE_SPACES}$`;
 
-/** The highest plain-digit bill number of the store plus one, as wide as that number ("0250" gives "0251"). */
+/** The highest plain-digit bill number of the store plus one, as wide as that number ("0250" gives "0251"); null when that is too long to save. */
 export const getNextInvoiceNumber = async (
   storeId: mongoose.Types.ObjectId
-) => {
+): Promise<string | null> => {
   const savedNumbers: string[] = await Sales.distinct('invoiceNumber', {
     storeId,
     isActive: true,
-    invoiceNumber: { $regex: PLAIN_DIGITS.source },
+    invoiceNumber: { $regex: PLAIN_DIGITS },
   });
   let highest: { value: bigint; width: number } | undefined;
   for (const saved of savedNumbers) {
@@ -503,7 +582,10 @@ export const getNextInvoiceNumber = async (
     }
   }
   if (!highest) return '1';
-  return (highest.value + BigInt(1)).toString().padStart(highest.width, '0');
+  const next = (highest.value + BigInt(1))
+    .toString()
+    .padStart(highest.width, '0');
+  return next.length > MAX_INVOICE_NUMBER_LENGTH ? null : next;
 };
 
 const CHANGED_BILL_REQUEST_MESSAGE =
@@ -533,10 +615,16 @@ export const createInvoice = async (
     }
     return saved;
   };
+  // A repeat reads its reply outside a transaction; a failure there answers 5xx and the same key can be sent again.
+  const repeatOf = async (saved: ISalesDoc) => ({
+    invoice: saved,
+    extras: await getCreatedInvoiceExtras(storeId, saved),
+    isRepeat: true,
+  });
   if (clientRequestId) {
     await waitForRequestKeyIndex();
     const saved = await findSaved();
-    if (saved) return { invoice: saved, isRepeat: true };
+    if (saved) return repeatOf(saved);
   }
 
   const {
@@ -549,15 +637,15 @@ export const createInvoice = async (
     isActive: _isActive,
     ...info
   } = payload;
-  const invoiceNumber = toCheckedInvoiceNumber(payload.invoiceNumber);
-  checkLineLimits(items);
-  checkBillTotalLimit(totalAmount);
+  const invoiceNumber = normaliseInvoiceNumber(payload.invoiceNumber);
   const balance = getInvoiceBalance(totalAmount, customerPaid);
   const formattedItems = formatItems(items);
 
   try {
-    const invoice = await runInTransaction(async (session) => {
+    return await runInTransaction(async (session) => {
+      await lockStoreBillNumbers(storeId, session);
       await refuseUsedInvoiceNumber(storeId, invoiceNumber, session);
+      await refuseCustomerOutsideStore(storeId, customerId, session);
       await moveStock(storeId, { sold: formattedItems }, session);
       const [created] = await Sales.create(
         [
@@ -573,9 +661,10 @@ export const createInvoice = async (
         ],
         { session }
       );
-      return created;
+      // Read in the save, so a failed read aborts it: a 5xx then always means nothing was saved.
+      const extras = await getCreatedInvoiceExtras(storeId, created, session);
+      return { invoice: created, extras, isRepeat: false };
     });
-    return { invoice, isRepeat: false };
   } catch (error) {
     // A retry sent alongside the first copy finds the bill saved: its key or its number is then taken.
     if (
@@ -583,7 +672,7 @@ export const createInvoice = async (
       (isDuplicateKeyError(error) || isUsedInvoiceNumberError(error))
     ) {
       const saved = await findSaved();
-      if (saved) return { invoice: saved, isRepeat: true };
+      if (saved) return repeatOf(saved);
     }
     throw error;
   }
@@ -609,11 +698,15 @@ export const updateInvoice = async (
     }
 
     const changes: Partial<ISales> = pick(payload, EDITABLE_INVOICE_FIELDS);
-    if (
-      payload.invoiceNumber !== undefined &&
-      String(payload.invoiceNumber).trim() !== existing.invoiceNumber.trim()
-    ) {
-      changes.invoiceNumber = toCheckedInvoiceNumber(payload.invoiceNumber);
+    const savedNumber = existing.invoiceNumber.trim();
+    const isSameNumber =
+      typeof payload.invoiceNumber === 'string' &&
+      payload.invoiceNumber.trim() === savedNumber;
+    // An old bill may hold a number longer than 20 characters; it stays editable while its number stays.
+    if (isSameNumber) changes.invoiceNumber = savedNumber;
+    else if (payload.invoiceNumber !== undefined) {
+      changes.invoiceNumber = normaliseInvoiceNumber(payload.invoiceNumber);
+      await lockStoreBillNumbers(storeId, session);
       await refuseUsedInvoiceNumber(
         storeId,
         changes.invoiceNumber,
@@ -621,8 +714,13 @@ export const updateInvoice = async (
         id
       );
     }
-    if (payload.items) checkLineLimits(payload.items);
-    checkBillTotalLimit(payload.totalAmount);
+    // A bill keeps its customer after that customer is deleted; only a new customer must be one of the store's.
+    if (
+      payload.customerId !== undefined &&
+      String(payload.customerId) !== existing.customerId.toString()
+    ) {
+      await refuseCustomerOutsideStore(storeId, payload.customerId, session);
+    }
     Object.assign(
       changes,
       getInvoiceBalance(
@@ -739,32 +837,44 @@ export const getInvoiceWithCustomerDues = async (
   if (!invoice) return null;
   const customerId = invoice.customerId.toString();
   const [customer, customerDues] = await Promise.all([
-    Customer.findById(customerId).select(INVOICE_CUSTOMER_FIELDS),
+    Customer.findOne({ _id: customerId, storeId }).select(
+      INVOICE_CUSTOMER_FIELDS
+    ),
     getUnpaidInvoicesByCustomerId(storeId, customerId),
   ]);
   return { ...invoice.toJSON(), customerId: customer, customerDues };
 };
 
 /** What a new bill's reply adds: its customer with their unpaid bills, and the stock items on it with their counts after the sale. */
-export const getCreatedInvoiceExtras = async (
+const getCreatedInvoiceExtras = async (
   storeId: mongoose.Types.ObjectId,
-  invoice: ISalesDoc
+  invoice: ISalesDoc,
+  session?: ClientSession
 ) => {
   const itemIds = invoice.items
     .filter((line) => !line.isCustomService)
     .map((line) => line.itemId);
   const customerId = invoice.customerId.toString();
-  const [customer, customerDues, stockAfterSave] = await Promise.all([
-    Customer.findById(customerId).select(INVOICE_CUSTOMER_FIELDS),
-    getUnpaidInvoicesByCustomerId(storeId, customerId),
-    Inventory.find({ _id: { $in: itemIds }, storeId }),
-  ]);
+  // One after another: a transaction's session takes one operation at a time.
+  const customer = await Customer.findOne({ _id: customerId, storeId })
+    .select(INVOICE_CUSTOMER_FIELDS)
+    .session(session ?? null);
+  const customerDues = await getUnpaidInvoicesByCustomerId(
+    storeId,
+    customerId,
+    session
+  );
+  const stockAfterSave = await Inventory.find({
+    _id: { $in: itemIds },
+    storeId,
+  }).session(session ?? null);
   return { customer, customerDues, stockAfterSave };
 };
 
 export const getUnpaidInvoicesByCustomerId = async (
   storeId: mongoose.Types.ObjectId,
-  customerId: string
+  customerId: string,
+  session?: ClientSession
 ) => {
   try {
     const unpaidInvoices = await Sales.find({
@@ -772,7 +882,9 @@ export const getUnpaidInvoicesByCustomerId = async (
       customerId: new mongoose.Types.ObjectId(customerId),
       status: { $in: [InvoiceStatus.UNPAID, InvoiceStatus.PARTIALLY_PAID] },
       isActive: true,
-    }).sort({ invoiceDate: -1 });
+    })
+      .sort({ invoiceDate: -1 })
+      .session(session ?? null);
 
     const totalInvoiceAmount = unpaidInvoices.reduce(
       (sum, invoice) => sum + invoice.totalAmount,
