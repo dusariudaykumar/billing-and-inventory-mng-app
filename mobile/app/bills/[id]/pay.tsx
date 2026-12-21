@@ -49,12 +49,17 @@ type Attempt = {
     clientRequestId: string;
   };
   // What the sheet showed when it was sent; a refresh after a lost reply may already include it.
-  shown: {
-    invoice: Invoice;
-    owed: number | null;
-    otherBills: number | undefined;
-  };
+  shown: { invoice: Invoice };
 };
+
+function customerDuesOf(invoice: Invoice) {
+  return {
+    owed: toPaise(invoice.customerDues.stats.totalDueAmount),
+    otherBills: invoice.customerDues.invoices.filter(
+      (bill) => bill.id !== invoice._id && bill.dueAmount > 0
+    ).length,
+  };
+}
 
 // No reply, or the server's deadline answered first: the payment may already be saved.
 function isResultUnknown(status: unknown) {
@@ -88,15 +93,6 @@ export default function TakePayment() {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const data =
     attempt?.shown.invoice ?? (loaded ? invoice.currentData : undefined);
-  const customerId = data?.customerId?._id;
-  const customer = api.useCustomerQuery(customerId ?? '', {
-    skip: !customerId,
-    ...fresh,
-  });
-  const unpaid = api.useUnpaidInvoicesQuery(customerId ?? '', {
-    skip: !customerId,
-    ...fresh,
-  });
   const [pay, payment] = api.useAddPaymentMutation();
   const [amount, setAmount] = useState<string>();
   const [method, setMethod] = useState<PaymentMethod>('Cash');
@@ -118,27 +114,12 @@ export default function TakePayment() {
   const valid = paise !== null && paise > 0 && !tooMuch;
   const left = valid ? Math.max(due - paise, 0) : due;
   const result: InvoiceStatus = left === 0 ? 'Paid' : 'Partially Paid';
-  const owed = attempt
-    ? attempt.shown.owed
-    : customer.currentData
-    ? toPaise(customer.currentData.stats.dueAmount)
-    : null;
-  const otherBills = attempt
-    ? attempt.shown.otherBills
-    : unpaid.currentData?.invoices.filter(
-        (bill) => bill.id !== id && bill.dueAmount > 0
-      ).length;
   const name = data?.customerId
     ? customerTitle(data.customerId)
     : 'The customer';
 
-  function owesText() {
-    if (owed === null || otherBills === undefined) {
-      const error = customer.error ?? unpaid.error;
-      return error
-        ? `Could not load what ${name} owes: ${error.message}`
-        : `Loading what ${name} owes…`;
-    }
+  function owesText(shown: Invoice) {
+    const { owed, otherBills } = customerDuesOf(shown);
     const after = owed - (valid ? paise : 0);
     const bills = otherBills + (left > 0 ? 1 : 0);
     return after > 0 && bills > 0
@@ -172,7 +153,7 @@ export default function TakePayment() {
         paymentMethod: method,
         clientRequestId: newKey(),
       },
-      shown: { invoice: data, owed, otherBills },
+      shown: { invoice: data },
     };
     setAttempt(next);
     void send(next);
@@ -368,7 +349,7 @@ export default function TakePayment() {
                       {money(left / 100)} still due
                     </Text>
                   )}
-                  <Text>{owesText()}</Text>
+                  <Text>{owesText(data)}</Text>
                 </View>
               </>
             )}

@@ -127,8 +127,15 @@ export type Sales = Totals & {
   sales: (Sale & { customerInfo?: Customer })[];
 };
 export type BillPage = Sales & { dayTotals: DayTotal[] };
+type InvoiceCustomer = Omit<Customer, 'createdAt' | 'updatedAt'> | null;
 export type Invoice = Omit<Sale, 'customerId'> & {
-  customerId: Omit<Customer, 'createdAt' | 'updatedAt'> | null;
+  customerId: InvoiceCustomer;
+  customerDues: UnpaidInvoices;
+};
+export type CreatedInvoice = Sale & {
+  customer: InvoiceCustomer;
+  customerDues: UnpaidInvoices;
+  stockAfterSave: Item[];
 };
 export type ShareRequest = {
   invoiceId: string;

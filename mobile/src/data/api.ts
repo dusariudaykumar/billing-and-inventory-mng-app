@@ -248,7 +248,10 @@ export const api = createApi({
       providesTags: ['Sales'],
     }),
     invoice: build.query<Invoice, string>({
-      query: (id) => ({ url: 'sales', params: { id } }),
+      query: (id) => ({
+        url: 'sales',
+        params: { id, withCustomerDues: true },
+      }),
       providesTags: queryTags('Sales'),
     }),
     createInvoice: build.mutation<
@@ -296,6 +299,11 @@ export const api = createApi({
     }),
     inventory: build.query<Inventory, Page>({
       query: (params) => ({ url: 'inventory', params }),
+      providesTags: queryTags('Inventory'),
+    }),
+    stock: build.query<Item[], void>({
+      query: () => ({ url: 'inventory', params: { all: true } }),
+      transformResponse: (data: Inventory) => data.items,
       providesTags: queryTags('Inventory'),
     }),
     createItem: build.mutation<Item, ItemInput>({

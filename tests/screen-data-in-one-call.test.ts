@@ -175,6 +175,7 @@ describe('the reply to a new bill', () => {
     expect(created.status).toBe(201);
     expect(created.body.data.customerId).toBe(ravi._id);
     expect(created.body.data.customer.companyName).toBe('Ravi Borewells');
+    expect(created.body.data.customerDues.stats.totalDueAmount).toBe(150);
     expect(
       created.body.data.stockAfterSave.map(
         (stock: { _id: string; quantity: number }) => [

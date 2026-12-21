@@ -621,7 +621,7 @@ export const getInvoiceWithCustomerDues = async (
   return { ...invoice.toJSON(), customerId: customer, customerDues };
 };
 
-/** What a new bill's reply adds: its customer, and the stock items on it with their counts after the sale. */
+/** What a new bill's reply adds: its customer with their unpaid bills, and the stock items on it with their counts after the sale. */
 export const getCreatedInvoiceExtras = async (
   storeId: mongoose.Types.ObjectId,
   invoice: ISalesDoc
@@ -629,11 +629,13 @@ export const getCreatedInvoiceExtras = async (
   const itemIds = invoice.items
     .filter((line) => !line.isCustomService)
     .map((line) => line.itemId);
-  const [customer, stockAfterSave] = await Promise.all([
-    Customer.findById(invoice.customerId).select(INVOICE_CUSTOMER_FIELDS),
+  const customerId = invoice.customerId.toString();
+  const [customer, customerDues, stockAfterSave] = await Promise.all([
+    Customer.findById(customerId).select(INVOICE_CUSTOMER_FIELDS),
+    getUnpaidInvoicesByCustomerId(storeId, customerId),
     Inventory.find({ _id: { $in: itemIds }, storeId }),
   ]);
-  return { customer, stockAfterSave };
+  return { customer, customerDues, stockAfterSave };
 };
 
 export const getUnpaidInvoicesByCustomerId = async (

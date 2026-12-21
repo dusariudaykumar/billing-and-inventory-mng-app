@@ -6,12 +6,10 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-import { api } from '@/data/api';
 import type { Invoice, InvoiceLine, UnpaidInvoices } from '@/data/types';
 import { initials, money, toPaise } from '@/format';
 import { Chip } from '@/bill/parts';
 import { cn } from '@/lib/utils';
-import { ErrorCard } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
 import { billDate } from './days';
 import { StatusBadge } from './status';
@@ -53,17 +51,13 @@ function describeLine(line: InvoiceLine) {
 
 function CustomerBalance({ bill }: { bill: Invoice }) {
   const customer = bill.customerId;
-  const { currentData, error, refetch } = api.useUnpaidInvoicesQuery(
-    customer?._id ?? '',
-    { skip: !customer }
-  );
   if (!customer) return <Text>Customer unavailable.</Text>;
   const name = customer.companyName || customer.name;
   return (
     <Card>
       <ListRow
         title={name}
-        subtitle={currentData && otherDues(currentData, bill._id)}
+        subtitle={otherDues(bill.customerDues, bill._id)}
         leading={
           <Tile className='rounded-full'>
             <Text variant='label'>{initials(name)}</Text>
@@ -72,7 +66,6 @@ function CustomerBalance({ bill }: { bill: Invoice }) {
         trailing={<Icon as={ChevronRight} className='text-muted-foreground' />}
         onPress={() => router.push(`/customers/${customer._id}`)}
       />
-      {error && <ErrorCard error={error} retry={refetch} />}
     </Card>
   );
 }

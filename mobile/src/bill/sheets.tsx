@@ -14,7 +14,6 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { FormField } from '@/ui/form-field';
 import { Sheet } from '@/ui/sheet';
-import { allItemsQuery } from './after-save';
 import {
   changeLine,
   lineAmount,
@@ -64,12 +63,10 @@ const customCopy = {
 // Lines from a saved bill carry no stock record; look the item up by ID when its sheet opens.
 function useStock(line: Line) {
   const itemId = line.kind === 'stock' && !line.stock ? line.itemId : null;
-  const lookup = api.useInventoryQuery(allItemsQuery, { skip: !itemId });
+  const lookup = api.useStockQuery(undefined, { skip: !itemId });
   if (line.kind !== 'stock') return { stock: undefined, lookup: null };
   if (line.stock) return { stock: line.stock, lookup: null };
-  const items = lookup.data?.items ?? [];
-  const found = items.find((item) => item._id === itemId);
-  const listCut = !!lookup.data && lookup.data.totalResults > items.length;
+  const found = lookup.data?.find((item) => item._id === itemId);
   return {
     stock: found as StockSnapshot | undefined,
     lookup: lookup.isFetching
@@ -78,9 +75,7 @@ function useStock(line: Line) {
         ? lookup.error
         : found
           ? null
-          : listCut
-            ? { message: `The store has more than ${items.length} items.` }
-            : 'missing',
+          : 'missing',
   } as const;
 }
 
