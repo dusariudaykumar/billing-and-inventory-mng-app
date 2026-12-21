@@ -51,9 +51,6 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Delete item"
 - assertVisible: "Delete item"
-- scrollUntilVisible:
-    element: "Old bills keep their lines"
-- assertVisible: "Old bills keep their lines"
 - takeScreenshot: S3-item
 - back
 - tapOn:
@@ -79,7 +76,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Delete item\\?"
     timeout: 5000
-- assertVisible: "Old bills keep their lines."
+- assertVisible: "Old bills keep their lines. You cannot undo this."
 - tapOn: "Cancel"
 - assertVisible: "In stock"
 - tapOn: "Delete item"

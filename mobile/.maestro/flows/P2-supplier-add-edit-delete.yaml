@@ -56,7 +56,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Delete supplier\\?"
     timeout: 5000
-- assertVisible: "Deccan Drill Spares leaves the Suppliers list\\. You cannot undo this\\."
+- assertVisible: "This supplier leaves the Suppliers list\\. You cannot undo this\\."
 - tapOn:
     id: "confirm-delete-supplier"
 - extendedWaitUntil:

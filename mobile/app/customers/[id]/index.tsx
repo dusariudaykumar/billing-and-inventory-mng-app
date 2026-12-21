@@ -32,7 +32,10 @@ import { DueBills, PaidBills, takePayment } from '@/customers/detail-bills';
 import { DetailsCard } from '@/customers/details-card';
 import { goBackToCustomers } from '@/customers/navigation';
 import { useSendReminder } from '@/customers/reminder';
-import { totalsFitInColumns } from '@/customers/row-layout';
+import {
+  totalsFitBesideLabels,
+  totalsFitInColumns,
+} from '@/customers/row-layout';
 import { billCount, shortDate } from '@/customers/words';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
@@ -74,7 +77,9 @@ function OwesCard({
           <Text variant='label'>Owes you</Text>
           <HeroAmount amount={totalDueAmount} />
           <Text className='text-foreground'>
-            on {billCount(invoiceCount)} · oldest from {shortDate(oldest)}
+            {invoiceCount === 1
+              ? 'on 1 bill from ' + shortDate(oldest)
+              : 'on ' + billCount(invoiceCount) + ' · oldest from ' + shortDate(oldest)}
           </Text>
           <Button
             className='mt-2.5'
@@ -108,13 +113,10 @@ function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
     { name: 'Paid', value: money(stats.totalPaid) },
     { name: 'Bills', value: String(stats.totalInvoices) },
   ];
-  const columns =
-    !width ||
-    totalsFitInColumns(
-      tiles.map((tile) => tile.value),
-      width,
-      fontScale
-    );
+  const values = tiles.map((tile) => tile.value);
+  const columns = !width || totalsFitInColumns(values, width, fontScale);
+  // When one value cannot sit beside its label, every value goes under its label, so the rows match.
+  const stacked = !!width && !totalsFitBesideLabels(tiles, width, fontScale);
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       {columns ? (
@@ -133,11 +135,15 @@ function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
           {tiles.map((tile, index) => (
             <View key={tile.name}>
               {index > 0 && <Separator />}
-              <View className='flex-row flex-wrap items-center justify-between gap-x-3 px-4 py-3'>
+              <View
+                className={
+                  stacked
+                    ? 'gap-0.5 px-4 py-3'
+                    : 'flex-row items-center justify-between gap-3 px-4 py-3'
+                }
+              >
                 <Text variant='hint'>{tile.name}</Text>
-                <Text variant='amount' className='ml-auto'>
-                  {tile.value}
-                </Text>
+                <Text variant='amount'>{tile.value}</Text>
               </View>
             </View>
           ))}
@@ -257,9 +263,7 @@ export default function CustomerDetail() {
             className='gap-4'
           >
             <View className='gap-1'>
-              <Text variant='title' numberOfLines={2}>
-                {customer.companyName}
-              </Text>
+              <Text variant='title'>{customer.companyName}</Text>
               {!!customer.phone && (
                 <Text variant='hint'>{displayPhone(customer.phone)}</Text>
               )}
@@ -298,7 +302,12 @@ export default function CustomerDetail() {
             )}
             <Totals stats={customer.stats} />
             {dues.data && <DueBills invoices={dues.data.invoices} />}
-            <PaidBills bills={customer.paidSales} />
+            <PaidBills
+              bills={customer.paidSales}
+              paidCount={
+                customer.stats.totalInvoices - (dues.data?.stats.invoiceCount ?? 0)
+              }
+            />
             <DetailsCard customer={customer} />
             <Button
               variant='destructive'

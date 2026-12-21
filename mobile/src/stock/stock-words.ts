@@ -1,12 +1,12 @@
 import { quantity, unitLabel } from '../format.ts';
 
-/** The list badge: "4 left", "Out", or "600.25 pcs short" when sales ran past zero. */
+/** The list badge: "4 pcs left", "Out", or "600.25 pcs short" when sales ran past zero. */
 export function stockBadgeText(value: number, units: string) {
   const unit = unitLabel(units);
   const rounded = Number(value.toFixed(3));
   if (rounded < 0) return quantity(-rounded) + ' ' + unit + ' short';
   if (rounded === 0) return 'Out';
-  return quantity(rounded) + (unit === 'pcs' ? '' : ' ' + unit) + ' left';
+  return quantity(rounded) + ' ' + unit + ' left';
 }
 
 /** The item screen's state badge. */
@@ -28,4 +28,13 @@ export function runningLowText(lowCount: number, shownCount?: number) {
   return lowCount === 1
     ? '1 item is running\u00A0low'
     : lowCount + ' items are running\u00A0low';
+}
+
+/** The stock line under the item name on Change stock: "6 pcs in stock now", or "6.375 pcs short now" below zero. */
+export function stockNowText(current: number, units: string) {
+  const rounded = Number(current.toFixed(3));
+  const unit = unitLabel(units);
+  return rounded < 0
+    ? quantity(-rounded) + ' ' + unit + ' short now'
+    : quantity(rounded) + ' ' + unit + ' in stock now';
 }

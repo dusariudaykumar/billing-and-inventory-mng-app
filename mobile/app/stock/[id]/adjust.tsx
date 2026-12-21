@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { ItemRoute, type ItemState } from '@/stock/item-route';
 import { readQuantity, stockAfterAddingError } from '@/numbers';
 import { isPieces, roundQuantity } from '@/stock/quantity';
-import { removeLimitText } from '@/stock/stock-words';
+import { removeLimitText, stockNowText } from '@/stock/stock-words';
 import { ErrorCard } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { Sheet, SheetFieldBox } from '@/ui/sheet';
@@ -33,6 +33,45 @@ function isUnknownResult(error: object) {
     !('status' in error) ||
     typeof error.status !== 'number' ||
     error.status >= 500
+  );
+}
+
+function ResultPanel({
+  current,
+  after,
+  unit,
+  hidden,
+}: {
+  current: number;
+  after: number;
+  unit: string;
+  hidden: boolean;
+}) {
+  const tone = after < 0 ? 'text-red' : 'text-green';
+  return (
+    <View
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      className={cn(
+        'items-center gap-0.5 rounded-2xl p-3.5',
+        after < 0 ? 'bg-rose' : 'bg-mint',
+        hidden && 'opacity-0'
+      )}
+    >
+      {/* "after saving" has a line of its own, so the panel keeps one height whatever the numbers. */}
+      <View className='flex-row flex-wrap items-center justify-center gap-x-2'>
+        <Text variant='heading'>{formatQuantity(current)}</Text>
+        <Icon as={ChevronRight} size={20} className={tone} />
+        <Animated.View key={after} entering={FadeInDown.duration(motion.step)}>
+          <Text variant='heading' className={tone}>
+            {formatQuantity(after)} {unit}
+          </Text>
+        </Animated.View>
+      </View>
+      <Text variant='hint' className={tone}>
+        after saving
+      </Text>
+    </View>
   );
 }
 
@@ -62,6 +101,8 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   const current = roundQuantity(item.quantity);
   const change = action === 'Remove' ? -value : value;
   const after = roundQuantity(current + change);
+  // A field stepped down to 0 is as good as empty: no error, nothing to discard.
+  const isZero = amount.trim() !== '' && Number(amount) === 0;
   const invalid =
     typed.error ??
     (action === 'Remove' && fresh && value > current
@@ -75,8 +116,12 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
     setAmount(next);
   }
   function step(by: number) {
+    const next = String(
+      Math.max(0, roundQuantity((typed.error ? 0 : value) + by))
+    );
+    if (next === amount) return;
     void Haptics.selectionAsync();
-    edit(String(Math.max(0, roundQuantity((typed.error ? 0 : value) + by))));
+    edit(next);
   }
   async function save() {
     if (invalid || !fresh || saving.current) return;
@@ -98,7 +143,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
       open
       title='Change stock'
       busy={isLoading}
-      hasChanges={amount !== ''}
+      hasChanges={amount !== '' && !isZero}
       footer={
         !unknown && (
           <Button
@@ -116,15 +161,9 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
       }}
     >
       {!error && loadError}
-      <View className='flex-row'>
-        <Text numberOfLines={1} className='shrink'>
-          {item.name}
-        </Text>
-        {fresh && (
-          <Text className='shrink-0'>
-            {' · ' + formatQuantity(current) + ' ' + unit + ' now'}
-          </Text>
-        )}
+      <View className='gap-0.5'>
+        <Text variant='label'>{item.name}</Text>
+        {fresh && <Text variant='hint'>{stockNowText(current, item.units)}</Text>}
       </View>
       <SheetFieldBox className='gap-5'>
         <View pointerEvents={locked ? 'none' : 'auto'} className='gap-5'>
@@ -159,6 +198,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
               variant='outline'
               className='size-12'
               accessibilityLabel='Less'
+              disabled={value === 0}
               onPress={() => step(-1)}
             >
               <Icon as={Minus} size={22} />
@@ -212,42 +252,29 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
         </View>
         {error ? (
           <ErrorCard error={error} retry={unknown ? save : undefined} />
-        ) : !fresh ? (
-          <Skeleton className='h-[54px] rounded-2xl' />
-        ) : isLoading ? null : amount && invalid ? (
-          <Text variant='hint' className='text-red'>
-            {invalid}
-          </Text>
-        ) : value === 0 ? null : (
-          <View
-            className={cn(
-              'flex-row flex-wrap items-center justify-center gap-x-2 rounded-2xl p-3.5',
-              after < 0 ? 'bg-rose' : 'bg-mint'
-            )}
-          >
-            <Text variant='heading'>{formatQuantity(current)}</Text>
-            <Icon
-              as={ChevronRight}
-              size={20}
-              className={after < 0 ? 'text-red' : 'text-green'}
+        ) : (
+          // The slot keeps the result panel's height, so the sheet and its buttons never move.
+          <View>
+            <ResultPanel
+              current={current}
+              after={after}
+              unit={unit}
+              hidden={!fresh || isLoading || !!invalid || value === 0}
             />
-            <Animated.View
-              key={after}
-              entering={FadeInDown.duration(motion.step)}
-            >
-              <Text
-                variant='heading'
-                className={after < 0 ? 'text-red' : 'text-green'}
-              >
-                {formatQuantity(after)} {unit}
-              </Text>
-            </Animated.View>
-            <Text
-              variant='hint'
-              className={after < 0 ? 'text-red' : 'text-green'}
-            >
-              after saving
-            </Text>
+            {!fresh ? (
+              <Skeleton className='absolute inset-0 rounded-2xl' />
+            ) : (
+              !isLoading &&
+              amount &&
+              !isZero &&
+              invalid && (
+                <View className='absolute inset-0 justify-center'>
+                  <Text variant='hint' className='text-red'>
+                    {invalid}
+                  </Text>
+                </View>
+              )
+            )}
           </View>
         )}
       </SheetFieldBox>

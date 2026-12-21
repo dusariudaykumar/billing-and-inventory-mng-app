@@ -18,7 +18,6 @@ import { Avatar } from '@/customers/avatar';
 import { displayPhone } from '@/customers/contact';
 import { SupplierSheet } from '@/suppliers/supplier-sheet';
 import { CardRow } from '@/ui/card-row';
-import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SearchBox, useSearch } from '@/ui/search';
 import { SafeAreaView } from '@/ui/tab-screen';
@@ -65,7 +64,6 @@ type Editing = { supplier?: Supplier } | null;
 
 export default function Suppliers() {
   const [editing, setEditing] = useState<Editing>(null);
-  const [deleting, setDeleting] = useState<Supplier | null>(null);
   const [failedDelete, setFailedDelete] = useState<Supplier | null>(null);
   const insets = useSafeAreaInsets();
   const toastAfterSheet = useToastAfterSheet(!!editing);
@@ -93,7 +91,6 @@ export default function Suppliers() {
   async function confirmDelete(supplier: Supplier) {
     if (deleteSent.current) return;
     deleteSent.current = true;
-    setDeleting(null);
     setFailedDelete(null);
     const result = await remove(supplier._id);
     deleteSent.current = false;
@@ -196,24 +193,11 @@ export default function Suppliers() {
           onSaved={() => toastAfterSheet('Supplier saved.', overHeader)}
           onDelete={(supplier) => {
             setEditing(null);
-            setDeleting(supplier);
+            void confirmDelete(supplier);
           }}
           onClose={() => setEditing(null)}
         />
       )}
-      <ConfirmDialog
-        open={!!deleting}
-        title='Delete supplier?'
-        body={
-          (deleting?.companyName ?? '') +
-          ' leaves the Suppliers list. You cannot undo this.'
-        }
-        action='Delete'
-        destructive
-        testID='confirm-delete-supplier'
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => deleting && void confirmDelete(deleting)}
-      />
     </SafeAreaView>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, View } from 'react-native';
+import { Keyboard, useWindowDimensions, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { router, useLocalSearchParams } from 'expo-router';
 import { withUniwind } from 'uniwind';
@@ -8,7 +8,7 @@ import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { CustomerWithDues, DueFilter } from '@/data/types';
-import { money } from '@/format';
+import { figuresTime, indiaDay, money } from '@/format';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { CustomerRow } from '@/customers/customer-row';
 import { FilterTabs } from '@/customers/filter-tabs';
@@ -64,6 +64,9 @@ export default function Customers() {
   const query = filter === 'due' ? owing : all;
   useReloadOnReturn(query.refetch);
   const { data, currentData, error, isFetching, isFetchingNextPage } = query;
+  const { width, fontScale } = useWindowDimensions();
+  // A display-size change keeps the screen open; a fresh mount lays the list and search out at the new size at once.
+  const layoutKey = width + ' ' + fontScale;
   const rows = data?.pages.flatMap((page) => page.customers) ?? [];
   const summary = data?.pages[0]?.summary;
   const pending = search.typing || (isFetching && !currentData);
@@ -74,7 +77,10 @@ export default function Customers() {
     }
   }
 
-  const empty = search.search
+  const noCustomers = summary?.all === 0;
+  const empty = noCustomers
+    ? { message: 'No customers yet.' }
+    : search.search
     ? {
         message: 'No customers match your search.',
         label: 'Clear search',
@@ -87,10 +93,20 @@ export default function Customers() {
           onPress: () => changeFilter('all'),
         }
       : { message: 'No customers yet.' };
+  // After a failed refresh the last list stays; the message says how old it is, as on Home.
+  const listError =
+    error && data && query.fulfilledTimeStamp
+      ? {
+          message:
+            'Showing customers from ' +
+            figuresTime(query.fulfilledTimeStamp, indiaDay()) +
+            '. Could not reach the server.',
+        }
+      : error;
 
   return (
     <TabScreen label='New customer' onPress={() => setSheetOpen(true)}>
-      <View className='gap-4 px-5 pt-5 pb-3'>
+      <View key={layoutKey} className='gap-4 px-5 pt-5 pb-3'>
         {/* With the keyboard up at a large font, the title and total would leave no room for a whole result. */}
         {!keyboardOpen && <Text variant='title'>Customers</Text>}
         <SearchBox
@@ -99,9 +115,17 @@ export default function Customers() {
           search={search}
           busy={pending}
         />
-        <FilterTabs filter={filter} counts={summary} onChange={changeFilter} />
+        {/* While typing at a large font, the tabs would push the first result under the keyboard. */}
+        {!keyboardOpen && (
+          <FilterTabs
+            filter={filter}
+            counts={search.search ? undefined : summary}
+            onChange={changeFilter}
+          />
+        )}
       </View>
       <List
+        key={layoutKey}
         ref={list}
         data={error && !currentData ? [] : rows}
         keyExtractor={(customer) => customer._id}
@@ -139,8 +163,8 @@ export default function Customers() {
                 </Text>
               </View>
             )}
-            {error && !query.isFetchNextPageError && (
-              <ErrorCard error={error} retry={query.refetch} />
+            {listError && !query.isFetchNextPageError && (
+              <ErrorCard error={listError} retry={query.refetch} />
             )}
           </View>
         }

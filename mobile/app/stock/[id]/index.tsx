@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { toast } from 'sonner-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -20,7 +20,6 @@ import { LowBadge } from '@/stock/low-badge';
 import { lowThreshold, roundQuantity } from '@/stock/quantity';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard } from '@/ui/feedback';
-import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
 
 function Price({
@@ -59,6 +58,8 @@ function Details({ item, loadError }: ItemState) {
   const price = toPaise(sellingPrice);
   const profit = price - toPaise(purchasePrice);
   const path = '/stock/' + _id;
+  // Above font 1.3 the two labels need the icons' room to stay whole on one row.
+  const showIcons = useWindowDimensions().fontScale <= 1.3;
   const [confirming, setConfirming] = useState(false);
   const [remove, { isLoading, error }] = api.useDeleteItemMutation();
 
@@ -93,12 +94,13 @@ function Details({ item, loadError }: ItemState) {
         </View>
         {loadError}
         {low && <LowBadge value={inStock} />}
-        <Text variant='title' numberOfLines={2}>
-          {name}
-        </Text>
+        <Text variant='title'>{name}</Text>
         <Card className='items-center gap-2 p-4'>
-          <Text variant='hint' className='text-muted-foreground'>
-            In stock
+          <Text
+            variant='hint'
+            className={inStock < 0 ? 'text-red' : 'text-muted-foreground'}
+          >
+            {inStock < 0 ? 'Short' : 'In stock'}
           </Text>
           <View className='max-w-full flex-row flex-wrap items-baseline justify-center gap-x-2'>
             <Text
@@ -108,7 +110,7 @@ function Details({ item, loadError }: ItemState) {
                 inStock <= 0 ? 'text-red' : low && 'text-amber'
               )}
             >
-              {quantity(inStock)}
+              {quantity(Math.abs(inStock))}
             </Text>
             <Text className='text-muted-foreground text-2xl leading-8'>
               {unit}
@@ -121,20 +123,22 @@ function Details({ item, loadError }: ItemState) {
           >
             {'Items below ' + lowThreshold + ' show on Home under Running\u00A0low.'}
           </Text>
-          <View className='mt-2 flex-row flex-wrap gap-3'>
+          <View className='mt-2 flex-row gap-3 self-stretch'>
             <Button
-              className='grow'
+              className='flex-1 gap-1.5 px-2'
               onPress={() => router.push(path + '/adjust')}
             >
-              <Icon as={Plus} size={20} className='text-primary-foreground' />
+              {showIcons && (
+                <Icon as={Plus} size={20} className='text-primary-foreground' />
+              )}
               <Text>Add stock</Text>
             </Button>
             <Button
               variant='secondary'
-              className='grow'
+              className='flex-1 gap-1.5 px-2'
               onPress={() => router.push(path + '/adjust?mode=remove')}
             >
-              <Icon as={Minus} size={20} />
+              {showIcons && <Icon as={Minus} size={20} />}
               <Text>Remove</Text>
             </Button>
           </View>
@@ -152,30 +156,32 @@ function Details({ item, loadError }: ItemState) {
             }
             className={profit < 0 ? 'text-red' : 'text-green'}
           />
-          <Separator />
-          <Price
-            label='Stock value at buying price'
-            value={money(inStock * purchasePrice)}
-          />
+          {/* A value of stock below zero means nothing to the owner. */}
+          {inStock >= 0 && (
+            <>
+              <Separator />
+              <Price
+                label='Stock value at buying price'
+                value={money(inStock * purchasePrice)}
+              />
+            </>
+          )}
         </Card>
-        <Card>
-          <ListRow
-            title={isLoading ? 'Deleting…' : 'Delete item'}
-            subtitle='Old bills keep their lines'
-            onPress={isLoading ? undefined : () => setConfirming(true)}
-            leading={
-              <Tile className='bg-rose'>
-                <Icon as={Trash} size={21} className='text-red' />
-              </Tile>
-            }
-          />
-        </Card>
+        <Button
+          variant='destructive'
+          className='mt-2'
+          busy={isLoading}
+          onPress={() => setConfirming(true)}
+        >
+          <Icon as={Trash} className='text-destructive' />
+          <Text>Delete item</Text>
+        </Button>
         {error && <ErrorCard error={error} retry={deleteItem} />}
       </ScrollView>
       <ConfirmDialog
         open={confirming}
         title='Delete item?'
-        body='Old bills keep their lines.'
+        body='Old bills keep their lines. You cannot undo this.'
         action='Delete'
         destructive
         testID='confirm-delete-item'

@@ -10,11 +10,10 @@ import { router } from 'expo-router';
 import { Text } from '@/components/ui/text';
 import type { CustomerWithDues, DueFilter } from '@/data/types';
 import { money } from '@/format';
-import { Avatar } from './avatar';
-import { fitCustomerRow, type CustomerRowStep } from './row-layout';
+import { mayFitBeside, placeCustomerAmount, type AmountPlace } from './row-layout';
 import { billCount, lastBillText } from './words';
 
-/** Name and amount on line 1, detail and "due" on line 2; a long name or amount takes the initials' room, then the amount moves to a line of its own. */
+/** Name and amount on line 1, detail and "due" on line 2; when the name needs more than two lines beside the amount, the amount moves to a line of its own. */
 export function CustomerRow({
   customer,
   filter,
@@ -22,30 +21,42 @@ export function CustomerRow({
   customer: CustomerWithDues;
   filter: DueFilter;
 }) {
-  const { fontScale } = useWindowDimensions();
-  // Keyed by customer: the list reuses a row for another customer.
-  const [fitted, setFitted] = useState({ id: customer._id, step: 0 as CustomerRowStep });
-  const step = fitted.id === customer._id ? fitted.step : 0;
-  // Widths are the row's layout, which a reused row keeps; the line widths belong to one name.
-  const nameWidth = useRef({ step: -1, width: 0 });
-  const amountWidth = useRef(0);
-  const textWidth = useRef({ id: customer._id, width: 0 });
-  function measure(change: { name?: number; amount?: number; text?: number }) {
-    if (change.name) nameWidth.current = { step, width: change.name };
-    if (change.amount) amountWidth.current = change.amount;
-    if (change.text) textWidth.current = { id: customer._id, width: change.text };
-    const text =
-      textWidth.current.id === customer._id ? textWidth.current.width : 0;
-    // A reused row's width from another layout step is stale until its next onLayout.
-    if (!text || nameWidth.current.step !== step || !amountWidth.current) return;
-    const next = fitCustomerRow({
-      step,
-      nameWidth: nameWidth.current.width,
-      textWidth: text,
-      amountWidth: amountWidth.current,
-      fontScale,
-    });
-    if (next !== step) setFitted({ id: customer._id, step: next });
+  const { fontScale, width } = useWindowDimensions();
+  // The list reuses a row for another customer, and a size change needs a fresh measure.
+  const layoutKey = [customer._id, fontScale, width].join(' ');
+  const [placed, setPlaced] = useState({
+    key: layoutKey,
+    place: 'beside' as AmountPlace,
+    triedBesideAgain: false,
+  });
+  const current =
+    placed.key === layoutKey
+      ? placed
+      : { key: layoutKey, place: 'beside' as AmountPlace, triedBesideAgain: false };
+  const place = current.place;
+  // Android reports the lines and the boxes in either order; decide once all belong to this layout.
+  const measured = useRef({ key: '', nameLines: 0, nameWidth: 0, textWidth: 0, amountWidth: 0 });
+  function measure(change: Partial<Omit<typeof measured.current, 'key'>>) {
+    if (measured.current.key !== layoutKey + place) {
+      measured.current = { key: layoutKey + place, nameLines: 0, nameWidth: 0, textWidth: 0, amountWidth: 0 };
+    }
+    Object.assign(measured.current, change);
+    const { nameLines, nameWidth, textWidth, amountWidth } = measured.current;
+    if (!nameLines || !nameWidth) return;
+    if (place === 'beside') {
+      if (placeCustomerAmount({ nameLines, nameWidth, fontScale }) === 'below') {
+        setPlaced({ ...current, place: 'below' });
+      }
+      return;
+    }
+    // A measure taken while the font or screen size was still changing can move a row below by mistake; try beside once.
+    if (
+      !current.triedBesideAgain &&
+      amountWidth &&
+      mayFitBeside({ textWidth, nameWidth, amountWidth, fontScale })
+    ) {
+      setPlaced({ ...current, place: 'beside', triedBesideAgain: true });
+    }
   }
 
   const bills = filter === 'due' ? customer.dueBills : customer.bills;
@@ -53,7 +64,7 @@ export function CustomerRow({
     ? billCount(bills) + ' · ' + lastBillText(customer.lastBillDate)
     : 'No bills yet';
   const owes = customer.dueAmount > 0;
-  const amountBelow = step === 2;
+  const amountBelow = place === 'below';
   const amount = owes ? (
     <Text variant='amount' className='text-orange'>
       {money(customer.dueAmount)}
@@ -68,37 +79,27 @@ export function CustomerRow({
       accessibilityRole='button'
       onPress={() => router.push(`/customers/${customer._id}`)}
       android_ripple={{ color: '#80808033' }}
-      className='bg-card min-h-[66px] flex-row items-center gap-3 px-4 py-3'
+      className='bg-card min-h-[66px] justify-center px-4 py-3'
     >
-      {step === 0 && <Avatar name={customer.companyName} />}
-      <View className='min-w-0 flex-1 gap-0.5'>
+      <View className='gap-0.5'>
         <View className='flex-row items-start gap-3'>
           <Text
             variant='label'
             className='min-w-0 flex-1'
             onLayout={(event: LayoutChangeEvent) =>
-              measure({ name: event.nativeEvent.layout.width })
+              measure({ nameWidth: event.nativeEvent.layout.width })
             }
             onTextLayout={(event: TextLayoutEvent) =>
               measure({
-                text: event.nativeEvent.lines.reduce(
-                  (sum, line) => sum + line.width,
-                  0
-                ),
+                nameLines: event.nativeEvent.lines.length,
+                textWidth: event.nativeEvent.lines.reduce((sum, line) => sum + line.width, 0),
               })
             }
           >
             {customer.companyName}
           </Text>
           {!amountBelow && (
-            <View
-              className='shrink-0'
-              onLayout={(event: LayoutChangeEvent) =>
-                measure({ amount: event.nativeEvent.layout.width })
-              }
-            >
-              {amount}
-            </View>
+            <View className='shrink-0'>{amount}</View>
           )}
         </View>
         <View className='flex-row items-start gap-3'>
@@ -109,7 +110,13 @@ export function CustomerRow({
         </View>
         {amountBelow && (
           <View className='flex-row items-baseline justify-end gap-1'>
-            {amount}
+            <View
+              onLayout={(event: LayoutChangeEvent) =>
+                measure({ amountWidth: event.nativeEvent.layout.width })
+              }
+            >
+              {amount}
+            </View>
             {dueWord}
           </View>
         )}
