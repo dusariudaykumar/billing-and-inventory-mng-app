@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "C3 Customer detail: phone, call, WhatsApp, owes total, reminder message, totals, bills with dues with Take payment, paid bills, new bill for them"
+name: "C3 Customer detail: phone, call, WhatsApp, owes total, reminder button with no message preview, totals, bills with dues with Take payment, paid bills, new bill for them"
 tags: [u4b, customers]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -26,7 +26,7 @@ onFlowStart:
 - assertVisible: "₹9,170"
 - assertVisible: "on 3 bills · oldest from ${S1_DATE_0011}"
 - assertVisible: "Send reminder on WhatsApp"
-- assertVisible: ".*Namaste\\. ₹9,170 is pending on 3 bills at SRD Pedda Amberpet\\. Please pay when you can\\..*"
+- assertNotVisible: "Message:.*"
 - assertVisible: "Business"
 - assertVisible: "₹26,870"
 - assertVisible: "₹17,700"

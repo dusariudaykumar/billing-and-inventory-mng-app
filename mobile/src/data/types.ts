@@ -130,12 +130,6 @@ export type BillPage = Sales & { dayTotals: DayTotal[] };
 export type Invoice = Omit<Sale, 'customerId'> & {
   customerId: Omit<Customer, 'createdAt' | 'updatedAt'> | null;
 };
-export type ShareRequest = {
-  invoiceId: string;
-  invoiceNumber: string;
-  fileBase64: string;
-  fileType: 'pdf' | 'jpg';
-};
 export type Dashboard = {
   stats: {
     totalRevenue: number;

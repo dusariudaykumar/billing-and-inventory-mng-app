@@ -41,7 +41,7 @@ Each row: ID, requirement with its source and owner unit, and status. Status nam
 | B9 | Generate is idempotent (`clientRequestId`), buttons lock, server down keeps the bill with error and Retry. Brief. U3a | Built (#2, #7) |
 | B10 | Bill saved: stock changes, price changes, optional Take payment before sending, Send on WhatsApp, Print, Other apps, Start next bill. Spec BillSaved. U3a | Built (#7) |
 | B11 | Payment sheet: due, Full, amount, method (Cash, UPI, Card, Bank), result status, what the customer still owes. Used after generate, from bill detail, from Home, from customer detail. Spec BillPayment, RecordPayment. U3a | Built (#7) |
-| B12 | Invoice PDF in today's web layout (`components/sales/view-invoice/`); save, print, share; WhatsApp via share-link then `wa.me`; upload failure says so and keeps the invoice. Spec InvoicePdf, brief. U3a | Built (#7) |
+| B12 | Invoice PDF in today's web layout (`components/sales/view-invoice/`); save, print, share; WhatsApp opens with the PDF attached and no text (WhatsApp or WhatsApp Business; a sentence when neither is installed). Spec InvoicePdf, brief. U3a | Built (#7) |
 | B13 | Bill detail: lines, totals, paid and due, method, vehicle number, customer's other dues, Send, Take payment, Edit bill, Delete bill. Spec BillDetail, web `view-invoice`. U3b | Built (#4) |
 | B14 | Edit bill: items, prices, customer, discount, vehicle number, date, note; sends `updatedAt`; 409 reloads with the note. Spec BillDetail, web `edit-invoice`. U3a | Built (#2, #7) |
 | B15 | Delete bill with a confirm; stock goes back. Brief, spec BillDetail. U3b | Built (#4) |
@@ -62,7 +62,7 @@ Each row: ID, requirement with its source and owner unit, and status. Status nam
 | --- | --- | --- |
 | C1 | Customers tab: Owe money and All with counts, total to collect, rows (due, bills, last bill), search, FAB "New customer". Spec Customers, web `customer-table`. U4b | Built (#9) |
 | C2 | Customer form: name, company, phone, email (the web model's fields). Web `customer-model`, spec NewCustomer. U2 create, U4b edit | Built (#3, #9) |
-| C3 | Customer detail: phone, Call, WhatsApp, New bill for them, owes total, Send reminder on WhatsApp, business and paid totals, bills with dues with Take payment, last paid bills. Spec CustomerDetail, web `customer-details`. U4b | Built (#9) |
+| C3 | Customer detail: phone, Call, WhatsApp, New bill for them, owes total, Send reminder on WhatsApp (one PDF per unpaid bill, no text), business and paid totals, bills with dues with Take payment, last paid bills. Spec CustomerDetail, web `customer-details`. U4b | Built (#9) |
 | C4 | Delete customer with a confirm (as on the web). Web `customer-table`. U4b | Built (#9) |
 
 ## Suppliers (web feature with no canvas screen; reached from More)
