@@ -17,7 +17,7 @@ onFlowStart:
     visible: "Bill #0011"
     timeout: 15000
 - assertVisible: "Partly paid"
-- assertVisible: "₹4,900 due"
+- assertVisible: "₹4,900.due"  # the status chip joins amount and "due" with a no-break space
 - assertVisible: ".*${S1_DATE_0011}.*"
 - assertVisible: "Gopal Drilling"
 - assertVisible: "Owes ₹4,270 on 2 other bills"
