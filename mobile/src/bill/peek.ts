@@ -14,10 +14,7 @@ function peeks(widths: number[], viewport: number, inset: number, gap: number) {
   return true;
 }
 
-/**
- * The gap between chips in a sideways row, closest to `gap`, at which all chips fit or the last one
- * on screen is cut with at least 24 dp showing and 24 dp hidden, so the user sees more exists.
- */
+/** The chip gap closest to `gap` at which all chips fit, or the last one on screen shows and hides 24 dp or more. */
 export function peekGap(
   widths: number[],
   viewport: number,
