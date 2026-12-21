@@ -36,10 +36,13 @@ onFlowStart:
 - scrollUntilVisible:
     element: "#0011 · ${S1_DATE_0011}"
 - assertVisible: "#0020 · ${S1_DATE_0020}"
-- assertVisible: ".*not paid.*₹320.*"
+- assertVisible: "Not paid"
+- assertVisible: "· Bill ₹320"
 - assertVisible: "#0019 · ${S1_DATE_0019}"
-- assertVisible: ".*₹3,950 due.*₹6,650.*"
-- assertVisible: ".*₹4,900 due.*₹8,100.*"
+- assertVisible: "₹3,950 due"
+- assertVisible: "of ₹6,650"
+- assertVisible: "₹4,900 due"
+- assertVisible: "of ₹8,100"
 - scrollUntilVisible:
     element: "#0022 · ${S1_DATE_0022}"
 - assertVisible: "Paid bills"

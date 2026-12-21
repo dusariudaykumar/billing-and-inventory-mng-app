@@ -60,14 +60,15 @@ function DueBillRow({ bill }: { bill: UnpaidInvoices['invoices'][number] }) {
       android_ripple={{ color: '#80808033' }}
       className='gap-1 px-4 py-3'
     >
-      <View className='flex-row items-center gap-3'>
-        <Text variant='label' className='min-w-0 flex-1'>
+      {/* The bill number keeps its natural width; at a large font Take payment moves under it. */}
+      <View className='flex-row flex-wrap items-center gap-x-3 gap-y-1'>
+        <Text variant='label'>
           {billTitle(bill.invoiceNumber, bill.date)}
         </Text>
         <Button
           variant='secondary'
           size='sm'
-          className='min-h-12 px-3.5'
+          className='ml-auto min-h-12 px-3.5'
           onPress={() => takePayment(bill.id)}
         >
           <Text>Take payment</Text>
@@ -78,7 +79,9 @@ function DueBillRow({ bill }: { bill: UnpaidInvoices['invoices'][number] }) {
         <Text variant='hint' className={notPaid ? 'text-red' : 'text-orange'}>
           {notPaid ? 'Not paid' : money(bill.dueAmount) + ' due'}
         </Text>
-        <Text variant='hint'>{'· Bill ' + money(bill.totalAmount)}</Text>
+        <Text variant='hint'>
+          {(notPaid ? '· Bill ' : 'of ') + money(bill.totalAmount)}
+        </Text>
       </View>
     </Pressable>
   );

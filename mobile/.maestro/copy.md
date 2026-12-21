@@ -53,7 +53,7 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 - To collect card: `To collect`, `₹57,880`, `8 customers`, `See who owes` **(decided: no Take payment button on the card; payments start from a bill or a customer)**.
 - Today card **(decided, from U2 fix 1)**: `Today`, `1 bill`, `₹5,740` (bills by invoice date, today in India).
 - `Sales in December`, `4 bills`, `₹19,490`, `₹7,340 more than November` (or `less than`, or `Same as November`); chart month labels `Jul` … `Dec`. **(decided: the full month name, as in the title `Sales in December`; the dashboard API gives `Nov`, so the app maps it)**
-- `Running low`, `All stock`; rows lowest first: `Coupling sleeve R32`, `₹780 each`, `0 left`; each row has `Add stock`. Empty: `No items are running low.`
+- `Running low`, `All stock`; rows lowest first: `Coupling sleeve R32`, `₹780 each`, `Out` (`600.25 pcs short` below zero, in red); each row has `Add stock`. Empty: `No items are running low.`
 - `Collect from`, `All dues`; rows: business name, `3 bills` (bills with dues), due `₹9,170`.
 - `Recent bills`, `All bills`; rows: business name, `#0030 · <date or time>`, total, status word.
 - `All time` **(decided, H7)**: `Revenue` `₹1,59,480`, `Customers` `12`, `Items` `25`, then `Paid` `₹84,200`, `Partly paid` `₹43,750`, `Not paid` `₹31,530`.
@@ -186,17 +186,17 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 ## Stock tab
 
-- Title `Stock`; banner `16 items are running low` with `Show`; while filtered the button reads `Show all`.
+- Title `Stock`; banner `16 items are running low` with `Show`; while filtered the button reads `Show all`, and a search in the filter reads `1 of 16 running low`. `running low` never breaks across lines. An empty store shows `No items in stock yet.` with `Add item` and no banner.
 - Search placeholder `Search stock`; `Clear search`; no match: `No matching items.`; empty store: `No items in stock yet.` with `Add item`.
-- Row: name, `₹1,650 each` (`₹280 per KG` for KG), right side `8 left` when under 10, else `<qty> <unit>` (`35 L`, `29 KG`).
+- Row: name, `₹1,650 each` (`₹280 per KG` for KG), right side `8 left` when under 10 (`Out` at zero, `600.25 pcs short` below zero, in red), else `<qty> <unit>` (`35 L`, `29 KG`).
 - Order: newest first, as the server returns.
 - Button `Add item`.
 
 ## Item detail
 
-- `Running low` (under 10); name; `In stock`, `6`, `pcs`; `Items below 10 show on Home under Running low.`
+- `Running low` (under 10; `Out` at zero or below); name; `In stock`, `6`, `pcs`; `Items below 10 show on Home under Running low.`
 - `Add stock`, `Remove`; button `Edit item`.
-- `Selling price` `₹1,450`; `Buying price` `₹1,120`; `Profit per piece` (`Profit per KG`) `₹330 · 23%` (percent of the selling price, rounded); `Stock value at buying price` `₹6,720`.
+- `Selling price` `₹1,450`; `Buying price` `₹1,120`; `Profit per piece` (`Profit per KG`) `₹330` with `23%` under it (percent of the selling price, rounded); `Stock value at buying price` `₹6,720`.
 - `Delete item`, `Old bills keep their lines`.
 - Delete dialog: `Delete item?`, `Old bills keep their lines.`, `Cancel`, `Delete` (`confirm-delete-item`); toast `Item deleted.`
 
@@ -204,7 +204,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 - `Change stock`; `Button bit 38 mm` (one line, ends in … when long) and ` · 6 pcs now` (never cut); `Add` / `Remove`; field `Quantity`; chips `+5`, `+10`, `+20`, `+50` (each adds to the field).
 - Result `21 pcs` (`2.625 KG`) and `after saving`; button `Save`; toast `Stock updated.`
-- Remove more than in stock: `Only 17 pcs in stock.` under the field, `Save` disabled. A server refusal (stock changed on another device) is shown as is, `Only 17 in stock. Cannot remove 30.`, and `Save` stays on screen, disabled until the amount changes.
+- With nothing typed, no before-and-after line. Remove more than in stock: `Only 17 pcs in stock.` under the field (`No stock to remove.` at zero or below), `Save` disabled. A server refusal (stock changed on another device) is shown as is, `Only 17 in stock. Cannot remove 30.`, and `Save` stays on screen, disabled until the amount changes.
 
 ## Item form (create and edit)
 
@@ -213,25 +213,25 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - Stock field `Pieces in stock now` / `KG in stock now` (create only).
 - Button `Save item`; toast `Item saved.`
 - Checks: `Enter an item name.`; prices and stock follow the number rule at the top of this file.
-- A name already used: the server's `Item already exists in the inventory.` under `Item name`, no Retry; it goes when the name changes.
+- A name already used (letter case and spaces do not count, on add and on rename): the server's `An item named Bit already exists.` under `Item name`, no Retry; it goes when the name changes. The app knows it by the server's code `ITEM_NAME_TAKEN`.
 
 ## Customers tab
 
-- Title `Customers`; filters `Owe money · 8`, `All · 12`; `Total to collect` `₹57,880`.
+- Title `Customers` (hidden while the keyboard is open); filters `Owe money · 8`, `All · 12` (at a large font the count goes under the name); `Total to collect` `₹57,880`, `Total to collect, all customers` while a search is typed.
 - `Total to collect` counts every unpaid bill in the store, also bills of deleted customers, the same as Home's To collect, the web dashboard and the Bills tab. The customer counts (`Owe money · 8`, Home's `8 customers`) count customers who are not deleted. No line under the total says how much of it is from deleted customers. **(decided by the owner, 21 Dec)**
-- Row: business name; `2 bills · last on 13 Nov` (bills with dues on Owe money, all bills on All; last = their latest bill; `last today` / `last yesterday`); right side the due, or `No dues`. A customer without bills: `No bills yet`.
-- Search placeholder `Name or phone number`; no match `No customers match your search.`; empty Owe money `Nobody owes you money right now.`; empty store `No customers yet.` with `New customer`.
+- Row: business name; `2 bills · last on 13 Nov` (bills with dues on Owe money, all bills on All; last = their latest bill; `last today` / `last yesterday`); right side the due with `due` under it in grey, or `No dues`. A long name drops the initials, then the amount moves to a line of its own under the detail. A customer without bills: `No bills yet`.
+- Search placeholder `Name or phone number`; no match `No customers match your search.`; empty Owe money `Nobody owes you money right now.`; empty store `No customers yet.` (the floating `New customer` is the way to add).
 - Button `New customer`.
 
 ## Customer detail
 
 - Name (up to 2 lines); `98765 55667` under it.
 - `Details` card, one row per fact that has a value, label above value: `Business name`, `Contact person`, `Phone`, `Email`, `Address`, `Customer since` (`<Month YYYY>`).
-- Buttons `New bill` (opens a bill with this customer chosen), `Call`, `WhatsApp`.
+- Buttons `New bill` (opens a bill with this customer chosen), `Call`, `WhatsApp` in one row that scrolls sideways, the next button partly in view when they do not all fit. Totals `Business`, `Paid`, `Bills` as three tiles, or as three rows of label and amount when an amount does not fit a tile.
 - `Owes you` `₹9,170`, `on 3 bills · oldest from 24 Aug`.
-- `Send reminder on WhatsApp`: attaches one PDF per unpaid bill and adds no text; no message preview under it.
+- `Send reminder` (spoken `Send reminder on WhatsApp`): attaches one PDF per unpaid bill and adds no text; no message preview under it. A failure shows under the button until the next try or leaving the screen; no WhatsApp: `WhatsApp is not installed on this phone. To send a bill another way, open a bill below, tap Send and choose Other apps.`
 - `Business` `₹26,870`, `Paid` `₹17,700`, `Bills` `4`.
-- `Bills with dues` (newest first): `#0020 · 19 Oct`, `not paid · Bill ₹320` or `₹3,950 due · Bill ₹6,650` (the due first, one line), `Take payment` each (under the text when both do not fit).
+- `Bills with dues` (newest first): `#0020 · 19 Oct`, `Not paid` `· Bill ₹320` or `₹3,950 due` `of ₹6,650` on the line under the bill number (a break only between the two), `Take payment` beside the bill number (under it when both do not fit).
 - `Paid bills`, `Last 10 shown`: `#0022 · 31 Oct`, `3 items`, `₹11,800`, `Paid`.
 - `Edit customer`; `Delete customer` with dialog `Delete customer?`, `Their bills stay in Bills. You cannot undo this.`, `Cancel`, `Delete` (`confirm-delete-customer`); toast `Customer deleted.`
 - A customer who owes cannot be deleted **(decided by the owner, 21 Dec)**: `Delete customer` opens a dialog with no delete button: `Cannot delete customer`, `Gopal Drilling still owes ₹9,170 on 3 bills. Take the payment first.` (`1 bill` for one), `Cancel`, `Take payment` (the payment sheet of their newest bill with a due). If the server still refuses, its sentence shows: `This customer owes ₹9,170 on 3 bills. Clear the dues before you delete the customer.`
@@ -248,4 +248,4 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - Button `Add supplier`; sheet `New supplier` / `Edit supplier` with the customer form's fields; `Save supplier`; toast `Supplier saved.`
 - Tapping a supplier opens `Edit supplier`, which has `Delete supplier`; dialog `Delete supplier?`, `Deccan Drill Spares leaves the Suppliers list. You cannot undo this.`, `Cancel`, `Delete` (`confirm-delete-supplier`); toast `Supplier deleted.`
 - A failed delete: one card `Deccan Drill Spares was not deleted. Could not reach the server. Check your connection and try again.` with `Retry`, which sends the delete again.
-- No match `No suppliers match your search.`; empty `No suppliers yet.`
+- No match `No suppliers match your search.`; empty `No suppliers yet.` (no button; the floating `Add supplier` adds). Row detail: phone first, then the contact name.

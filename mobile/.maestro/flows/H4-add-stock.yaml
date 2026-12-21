@@ -34,7 +34,7 @@ onFlowStart:
       QUANTITY: "5"
 - tapOn: "All stock"
 - extendedWaitUntil:
-    visible: "16 items are running low"
+    visible: "16 items are running.low"
     timeout: 15000
 - assertVisible: "Show all"
 - assertNotVisible: "Button bit 45 mm"
