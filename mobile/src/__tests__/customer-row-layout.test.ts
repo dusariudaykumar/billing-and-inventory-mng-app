@@ -24,8 +24,13 @@ test('at font 1.3 a name line under 12 letters moves on even when the name is sh
   );
 });
 
-test('a row never goes back to an earlier layout', () => {
-  assert.equal(fitCustomerRow({ ...measured, step: 1, nameWidth: 300, textWidth: 40 }), 1);
+test('a row measured too narrow once comes back when the room is clearly there', () => {
+  assert.equal(fitCustomerRow({ ...measured, step: 2, nameWidth: 286, textWidth: 45 }), 0);
+});
+
+test('a row at the edge of fitting stays where it is instead of flipping back', () => {
+  // Fits two lines at step 0 with 2% to spare, short of the 10% a move back needs.
+  assert.equal(fitCustomerRow({ ...measured, step: 1, nameWidth: 194, textWidth: 245 }), 1);
 });
 
 test('customer totals: lakh amounts fit three tiles, crore amounts take rows', () => {

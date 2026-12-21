@@ -12,7 +12,7 @@ const wrapWaste = 1.15;
 
 /**
  * The first layout that keeps the whole name in two lines beside the amount, with at least 12 letters a line.
- * Measured once at `step`: `nameWidth` is the name's box then, `textWidth` the sum of its line widths.
+ * Measured at `step`: `nameWidth` is the name's box then, `textWidth` the sum of its line widths.
  */
 export function fitCustomerRow({
   step,
@@ -30,11 +30,16 @@ export function fitCustomerRow({
   const extraRoom = [0, avatarRoom, avatarRoom + amountWidth + amountGap];
   const widthAt = (candidate: CustomerRowStep) =>
     nameWidth - extraRoom[step] + extraRoom[candidate];
-  const fits = (candidate: CustomerRowStep) =>
-    widthAt(candidate) >= shortestNameLine * fontScale &&
-    textWidth * wrapWaste <= 2 * widthAt(candidate);
+  // Going back to an earlier layout needs 10% to spare, so a row never flips between two.
+  const fits = (candidate: CustomerRowStep) => {
+    const spare = candidate < step ? 1.1 : 1;
+    return (
+      widthAt(candidate) >= shortestNameLine * fontScale * spare &&
+      textWidth * wrapWaste * spare <= 2 * widthAt(candidate)
+    );
+  };
   for (const candidate of [0, 1] as const) {
-    if (candidate >= step && fits(candidate)) return candidate;
+    if (fits(candidate)) return candidate;
   }
   return 2;
 }

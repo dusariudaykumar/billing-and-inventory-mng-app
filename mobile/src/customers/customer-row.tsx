@@ -27,7 +27,7 @@ export function CustomerRow({
   const [fitted, setFitted] = useState({ id: customer._id, step: 0 as CustomerRowStep });
   const step = fitted.id === customer._id ? fitted.step : 0;
   // Widths are the row's layout, which a reused row keeps; the line widths belong to one name.
-  const nameWidth = useRef({ step: 0 as CustomerRowStep, width: 0 });
+  const nameWidth = useRef({ step: -1, width: 0 });
   const amountWidth = useRef(0);
   const textWidth = useRef({ id: customer._id, width: 0 });
   function measure(change: { name?: number; amount?: number; text?: number }) {
@@ -36,15 +36,16 @@ export function CustomerRow({
     if (change.text) textWidth.current = { id: customer._id, width: change.text };
     const text =
       textWidth.current.id === customer._id ? textWidth.current.width : 0;
-    if (!text || !nameWidth.current.width || !amountWidth.current) return;
+    // A reused row's width from another layout step is stale until its next onLayout.
+    if (!text || nameWidth.current.step !== step || !amountWidth.current) return;
     const next = fitCustomerRow({
-      step: nameWidth.current.step,
+      step,
       nameWidth: nameWidth.current.width,
       textWidth: text,
       amountWidth: amountWidth.current,
       fontScale,
     });
-    if (next > step) setFitted({ id: customer._id, step: next });
+    if (next !== step) setFitted({ id: customer._id, step: next });
   }
 
   const bills = filter === 'due' ? customer.dueBills : customer.bills;

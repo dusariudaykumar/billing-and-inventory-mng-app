@@ -22,7 +22,6 @@ import { LowBadge } from '@/stock/low-badge';
 import { lowThreshold, roundQuantity } from '@/stock/quantity';
 import { runningLowText } from '@/stock/stock-words';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { ListRow } from '@/ui/list';
 import { fabClearance, TabScreen } from '@/ui/tab-screen';
 import { useToastAfterSheet } from '@/ui/toaster';
 
@@ -32,23 +31,30 @@ function isLow(item: Item) {
   return roundQuantity(item.quantity) < lowThreshold;
 }
 
+/** The name beside the stock; the price on a full-width line under them, so neither is cut. */
 function StockRow({ item }: { item: Item }) {
   return (
-    <ListRow
+    <Pressable
+      accessibilityRole='button'
       onPress={() => router.push('/stock/' + item._id)}
-      title={item.name}
-      subtitle={pricePer(item.sellingPrice, item.units)}
-      trailing={
-        isLow(item) ? (
+      android_ripple={{ color: '#80808033' }}
+      className='bg-card min-h-[66px] gap-0.5 px-4 py-3'
+    >
+      <View className='flex-row items-start gap-3'>
+        <Text variant='label' className='min-w-0 flex-1'>
+          {item.name}
+        </Text>
+        {isLow(item) ? (
           <LowBadge value={item.quantity} units={item.units} />
         ) : (
-          <Text variant='amount'>
+          <Text variant='amount' className='shrink-0'>
             {quantity(item.quantity)}{' '}
             <Text variant='hint'>{unitLabel(item.units)}</Text>
           </Text>
-        )
-      }
-    />
+        )}
+      </View>
+      <Text variant='hint'>{pricePer(item.sellingPrice, item.units)}</Text>
+    </Pressable>
   );
 }
 

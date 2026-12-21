@@ -35,7 +35,7 @@ export function FilterTabs({
           value={item}
           accessibilityLabel={label(item)}
           className={cn(
-            'min-h-12 flex-1 basis-0 flex-row flex-wrap justify-center rounded-xl border-0 px-2',
+            'min-h-12 flex-1 basis-0 flex-row flex-wrap content-center items-center justify-center rounded-xl border-0 px-2',
             filter !== item && 'bg-transparent'
           )}
         >
