@@ -1,4 +1,4 @@
-import { Text, TextClassContext } from '@/components/ui/text';
+import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { View } from 'react-native';
 
@@ -7,15 +7,13 @@ function Card({
   ...props
 }: React.ComponentProps<typeof View> & React.RefAttributes<View>) {
   return (
-    <TextClassContext.Provider value="text-card-foreground">
-      <View
-        className={cn(
-          'bg-card border-border flex flex-col overflow-hidden rounded-[18px] border',
-          className
-        )}
-        {...props}
-      />
-    </TextClassContext.Provider>
+    <View
+      className={cn(
+        'bg-card border-border flex flex-col overflow-hidden rounded-[18px] border',
+        className
+      )}
+      {...props}
+    />
   );
 }
 
@@ -36,7 +34,7 @@ function CardTitle({
       ref={ref}
       role="heading"
       aria-level={3}
-      className={cn('font-semibold leading-none', className)}
+      className={cn('font-label text-foreground leading-none', className)}
       {...props}
     />
   );
