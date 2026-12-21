@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
   Pressable,
@@ -46,10 +46,18 @@ import {
   type Line,
 } from './draft';
 import { ItemsStep } from './items-step';
-import { BottomBar, LabelWithAmount, RollingText, StepBar } from './parts';
+import {
+  BottomBar,
+  LabelWithAmount,
+  RollingText,
+  StepBar,
+  type Measurable,
+} from './parts';
 import { blankCustomLine, DateSheet, LineSheet, TextSheet } from './sheets';
 
 type Step = 0 | 1 | 2;
+type RemovedLine = { line: Line; index: number };
+const undoMilliseconds = 5000;
 type Failure = { title: string; message: string };
 type ApiError = { status: unknown; message: string };
 
@@ -130,6 +138,11 @@ export function BillFlow({
   const sending = useRef(false);
   const locked = attempt !== null;
   const scroll = useRef<ScrollViewInstance>(null);
+  const scrollBox = useRef<React.ComponentRef<typeof View>>(null);
+  const scrollY = useRef(0);
+  const stepScrollY = useRef<Partial<Record<Step, number>>>({});
+  const [removed, setRemoved] = useState<RemovedLine | null>(null);
+  const [hiddenAmount, setHiddenAmount] = useState<string | null>(null);
   const [create, created] = api.useCreateInvoiceMutation();
   const [save, saved] = api.useUpdateInvoiceMutation();
   const busy = created.isLoading || saved.isLoading;
@@ -144,32 +157,67 @@ export function BillFlow({
     };
   }
 
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(null), undoMilliseconds);
+    return () => clearTimeout(timer);
+  }, [removed]);
+
+  // A step opens at its top going forward, and where it was left going back.
+  const showStep = useCallback(
+    (next: Step) => {
+      stepScrollY.current[step] = scrollY.current;
+      const y = next > step ? 0 : (stepScrollY.current[next] ?? 0);
+      setDirection(next > step ? 1 : -1);
+      setStep(next);
+      requestAnimationFrame(() =>
+        scroll.current?.scrollTo({ y, animated: false })
+      );
+    },
+    [step]
+  );
+
   function go(next: Step) {
     if (locked && next !== 2) {
       setFailure(pendingFailure);
       return;
     }
-    setDirection(next > step ? 1 : -1);
-    setStep(next);
+    showStep(next);
     setProblem(undefined);
-    void Haptics.selectionAsync();
   }
 
   const back = useCallback(() => {
     if (busy) return true;
     if (locked) return false;
     if (editing && step !== 2) {
-      setDirection(-1);
-      setStep(2);
+      showStep(2);
       return true;
     }
     if (!editing && step > 0) {
-      setDirection(-1);
-      setStep((step - 1) as Step);
+      showStep((step - 1) as Step);
       return true;
     }
     return false;
-  }, [busy, editing, locked, step]);
+  }, [busy, editing, locked, step, showStep]);
+
+  /** Scrolls the bill so `target` sits inside the visible area, never so far that `keepInView` leaves the top. */
+  function scrollIntoView(target: Measurable, keepInView?: Measurable) {
+    scrollBox.current?.measureInWindow((_x, top, _width, height) => {
+      target.measureInWindow((_left, targetY, _w, targetHeight) => {
+        const bottom = top + height - 12;
+        const below = targetY + targetHeight - bottom;
+        const above = top + 12 - targetY;
+        const apply = (limit: number) => {
+          const change = below > 0 ? Math.min(below, limit) : above > 0 ? -above : 0;
+          if (change !== 0) {
+            scroll.current?.scrollTo({ y: Math.max(scrollY.current + change, 0) });
+          }
+        };
+        if (!keepInView) return apply(Infinity);
+        keepInView.measureInWindow((_l, keepY) => apply(Math.max(keepY - top, 0)));
+      });
+    });
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -211,6 +259,10 @@ export function BillFlow({
   }
 
   function finishRemove(target: Line) {
+    const index = draft.lines.findIndex(
+      (candidate) => candidate.key === target.key
+    );
+    if (index >= 0) setRemoved({ line: target, index });
     update((current) => ({
       ...current,
       lines: current.lines.filter((candidate) => candidate.key !== target.key),
@@ -219,6 +271,25 @@ export function BillFlow({
       const next = new Set(current);
       next.delete(target.key);
       return next;
+    });
+  }
+
+  function undoRemove() {
+    if (!removed) return;
+    const { line: restored, index } = removed;
+    setRemoved(null);
+    update((current) => {
+      const isBack = current.lines.some(
+        (candidate) =>
+          candidate.key === restored.key ||
+          (restored.kind === 'stock' &&
+            candidate.kind === 'stock' &&
+            candidate.itemId === restored.itemId)
+      );
+      if (isBack) return current;
+      const lines = [...current.lines];
+      lines.splice(Math.min(index, lines.length), 0, restored);
+      return { ...current, lines };
     });
   }
 
@@ -390,17 +461,18 @@ export function BillFlow({
         </View>
         <StepBar step={step} />
       </View>
+      <View ref={scrollBox} collapsable={false} className='flex-1'>
+      {/* No side padding here: each step pads itself, so the chip row can run to the screen edges. */}
       <ScrollView
         ref={scroll}
         keyboardShouldPersistTaps='handled'
-        contentContainerClassName='gap-4 p-5 pb-8'
+        onScroll={(event) => {
+          scrollY.current = event.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={32}
+        contentContainerClassName='gap-4 py-5 pb-8'
       >
-        {/* Visible overflow lets the New bill chip row run past the screen padding to the edges. */}
-        <Animated.View
-          key={step}
-          entering={Entering.duration(motion.progress)}
-          style={{ overflow: 'visible' }}
-        >
+        <Animated.View key={step} entering={Entering.duration(motion.progress)}>
           {step === 0 && (
             <ItemsStep
               draft={draft}
@@ -414,6 +486,7 @@ export function BillFlow({
                 setLine({ line: blankCustomLine(kind), isNew: true })
               }
               openNewItem={() => setItemSheet(true)}
+              scrollIntoView={scrollIntoView}
             />
           )}
           {step === 1 && (
@@ -422,6 +495,7 @@ export function BillFlow({
               onPick={pickCustomer}
               onNewCustomer={() => setCustomerSheet(true)}
               onShowItems={() => go(0)}
+              scrollToTop={() => scroll.current?.scrollTo({ y: 0 })}
             />
           )}
           {step === 2 && (
@@ -439,7 +513,7 @@ export function BillFlow({
           )}
         </Animated.View>
         {problem && (
-          <View className='flex-row items-start gap-2'>
+          <View className='flex-row items-start gap-2 px-5'>
             <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
             <Text accessibilityLiveRegion='polite' className='text-red flex-1'>
               {problem}
@@ -447,10 +521,28 @@ export function BillFlow({
           </View>
         )}
       </ScrollView>
+      </View>
+      {removed && (
+        <View className='px-4 pb-2'>
+          <View className='bg-foreground flex-row items-center gap-3 rounded-[14px] py-1 pl-4 pr-1'>
+            <Text accessibilityLiveRegion='polite' className='text-background flex-1'>
+              Line removed.
+            </Text>
+            <Pressable
+              accessibilityRole='button'
+              onPress={undoRemove}
+              className='min-h-12 justify-center px-3'
+            >
+              <Text className='font-label text-background'>Undo</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
       {step === 0 && (
         <BottomBar>
-          <View className='flex-row items-center gap-4'>
-            <View className='flex-1'>
+          {/* The total keeps one size: when it does not fit beside Next, Next moves below it. */}
+          <View className='flex-row flex-wrap items-center gap-x-4 gap-y-2'>
+            <View className='grow'>
               <Text variant='hint'>
                 {count} {count === 1 ? 'line' : 'lines'}
               </Text>
@@ -458,11 +550,10 @@ export function BillFlow({
                 value={amount}
                 variant='title'
                 className='text-2xl leading-9'
-                fit
               />
             </View>
             <Button
-              className='flex-[1.3]'
+              className='min-w-[150px] grow-[1.3]'
               disabled={count === 0}
               onPress={() => go(editing || draft.customer ? 2 : 1)}
             >
@@ -473,17 +564,28 @@ export function BillFlow({
       )}
       {step === 2 && (
         <BottomBar>
+          {hiddenAmount === amount && (
+            <View className='flex-row flex-wrap items-baseline justify-between gap-x-2'>
+              <Text variant='label'>Total</Text>
+              <Text variant='amount'>{amount}</Text>
+            </View>
+          )}
           <Button busy={busy} onPress={submit}>
             <Icon as={FileText} size={22} />
             <LabelWithAmount
               words={editing ? 'Save changes' : 'Generate invoice'}
               amount={amount}
+              onAmountHidden={setHiddenAmount}
             />
           </Button>
-          <Text variant='hint' className='text-center text-[13px]'>
+          <Text
+            variant='hint'
+            textBreakStrategy='balanced'
+            className='text-center text-[13px]'
+          >
             {editing
-              ? 'Stock moves only if you changed the items.'
-              : 'Stock goes down now. You can take payment next, or later.'}
+              ? 'Stock moves only if you changed\u00a0the\u00a0items.'
+              : 'Stock goes down now. You can take payment next,\u00a0or\u00a0later.'}
           </Text>
         </BottomBar>
       )}

@@ -110,7 +110,7 @@ function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
   return (
     <Text variant='hint' className='text-orange'>
       {mode.kind === 'edit'
-        ? 'Owes ' + money(due) + ' in total'
+        ? 'Owes ' + money(due) + '\u00a0in\u00a0total'
         : 'Already owes ' + money(due)}
     </Text>
   );
@@ -172,7 +172,7 @@ export function CheckStep({
   const customer = draft.customer;
   const paid = mode.kind === 'edit' ? Math.round(mode.customerPaid * 100) : 0;
   return (
-    <View className='gap-3.5'>
+    <View className='gap-3.5 px-5'>
       <Pressable
         accessibilityRole='button'
         onPress={onCustomer}
@@ -181,18 +181,21 @@ export function CheckStep({
         {customer ? (
           <>
             <Initials name={customerTitle(customer)} />
+            {/* Change sits on the name row only; phone and dues use the full width below. */}
             <View className='min-w-0 flex-1 gap-0.5'>
-              <Text variant='label' numberOfLines={1}>
-                {customerTitle(customer)}
-              </Text>
+              <View className='flex-row items-center gap-3'>
+                <Text variant='label' numberOfLines={1} className='flex-1'>
+                  {customerTitle(customer)}
+                </Text>
+                <Text variant='link' className='shrink-0'>
+                  Change
+                </Text>
+              </View>
               <Text variant='hint' numberOfLines={1}>
                 {formatPhone(customer.phone)}
               </Text>
               <Owes customerId={customer.id} mode={mode} />
             </View>
-            <Text variant='link' className='shrink-0'>
-              Change
-            </Text>
           </>
         ) : (
           <>

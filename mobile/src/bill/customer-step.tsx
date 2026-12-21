@@ -1,4 +1,5 @@
-import { Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, Pressable, View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import Search from 'lucide-react-native/icons/search';
 import Plus from 'lucide-react-native/icons/plus';
@@ -21,19 +22,29 @@ import {
   type BillCustomer,
   type Draft,
 } from './draft';
-import { formatPhone, Initials, useDebounced } from './parts';
+import { formatPhone, Initials, useDebounced, WrapPair } from './parts';
 
 export function CustomerStep({
   draft,
   onPick,
   onNewCustomer,
   onShowItems,
+  scrollToTop,
 }: {
   draft: Draft;
   onPick: (customer: BillCustomer) => void;
   onNewCustomer: () => void;
   onShowItems: () => void;
+  scrollToTop: () => void;
 }) {
+  // While typing, the bill summary steps aside so the matches sit right under the search box.
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const hide = Keyboard.addListener('keyboardDidHide', () =>
+      setSearching(false)
+    );
+    return () => hide.remove();
+  }, []);
   const form = useForm({ defaultValues: { search: '' } });
   const search = useWatch({ control: form.control, name: 'search' });
   const query = useDebounced(search.trim());
@@ -47,45 +58,57 @@ export function CustomerStep({
     ? (found.currentData?.customers ?? []).map(customerFromRecord)
     : lastBilledCustomers(recent.currentData?.sales ?? []);
   const count = draft.lines.length;
+  const newCustomer = (
+    <Card key='new'>
+      <ListRow
+        title='New customer'
+        subtitle={
+          <Text variant='hint'>Add them and use them on this bill</Text>
+        }
+        onPress={onNewCustomer}
+        leading={
+          <Tile className='bg-primary rounded-full'>
+            <Icon as={Plus} size={22} className='text-primary-foreground' />
+          </Tile>
+        }
+        trailing={<Icon as={ChevronRight} size={20} className='text-body' />}
+      />
+    </Card>
+  );
 
   return (
-    <View className='gap-3.5'>
-      <Pressable
-        accessibilityRole='button'
-        onPress={onShowItems}
-        className='border-border bg-muted flex-row items-center justify-between gap-2 overflow-hidden rounded-[18px] border p-4'
-      >
-        <Text numberOfLines={1} className='shrink'>
-          {count} {count === 1 ? 'line' : 'lines'} on this bill
-        </Text>
-        <View className='shrink-0 flex-row items-center gap-1.5'>
-          <Text variant='amount'>{money(total(draft) / 100)}</Text>
+    <View className='gap-3.5 px-5'>
+      {!searching && (
+        <Pressable
+          accessibilityRole='button'
+          onPress={onShowItems}
+          className='border-border bg-muted flex-row items-center gap-2 rounded-[18px] border p-4'
+        >
+          {/* The amount moves under the words when both do not fit; neither is cut or shrunk. */}
+          <View className='flex-1 flex-row flex-wrap items-center justify-between gap-x-2'>
+            <Text>
+              {count} {count === 1 ? 'line' : 'lines'} on this bill
+            </Text>
+            <Text variant='amount'>{money(total(draft) / 100)}</Text>
+          </View>
           <Icon as={ChevronRight} size={18} className='text-body' />
-        </View>
-      </Pressable>
+        </Pressable>
+      )}
       <FormField
         control={form.control}
         name='search'
         label='Find a customer'
         placeholder='Name or phone number'
         autoCorrect={false}
+        onFocus={() => {
+          setSearching(true);
+          scrollToTop();
+        }}
         suffix={
           <Icon as={Search} size={20} className='text-muted-foreground' />
         }
       />
-      <Card>
-        <ListRow
-          title='New customer'
-          subtitle='Add them and use them on this bill'
-          onPress={onNewCustomer}
-          leading={
-            <Tile className='bg-primary rounded-full'>
-              <Icon as={Plus} size={22} className='text-primary-foreground' />
-            </Tile>
-          }
-          trailing={<Icon as={ChevronRight} size={20} className='text-body' />}
-        />
-      </Card>
+      {!query && newCustomer}
       <Text variant='label'>
         {query ? 'Customers matching “' + query + '”' : 'Recent customers'}
       </Text>
@@ -116,6 +139,7 @@ export function CustomerStep({
           ))}
         </Card>
       )}
+      {!!query && newCustomer}
     </View>
   );
 }
@@ -148,26 +172,27 @@ function CustomerRow({
   const due = details.currentData?.stats.dueAmount;
   const phone = formatPhone(customer.phone);
   const dues =
-    due === undefined ? null : due > 0 ? money(due) + ' due' : 'no dues';
+    due === undefined ? null : due > 0 ? money(due) + '\u00a0due' : 'no dues';
+  const duesText = dues && (
+    <Text variant='hint' className={due ? 'font-label text-orange' : undefined}>
+      {dues}
+    </Text>
+  );
   return (
     <ListRow
       title={customerTitle(customer)}
       subtitle={
         details.error ? (
           'dues not loaded: ' + details.error.message
+        ) : phone && duesText ? (
+          <WrapPair
+            key={phone + dues}
+            hint
+            first={<Text variant='hint'>{phone}</Text>}
+            second={duesText}
+          />
         ) : (
-          <Text variant='hint' numberOfLines={1}>
-            {phone}
-            {phone && dues && ' · '}
-            {dues && (
-              <Text
-                variant='hint'
-                className={due ? 'font-label text-orange' : undefined}
-              >
-                {dues}
-              </Text>
-            )}
-          </Text>
+          (duesText ?? <Text variant='hint'>{phone}</Text>)
         )
       }
       leading={<Initials name={customerTitle(customer)} />}
