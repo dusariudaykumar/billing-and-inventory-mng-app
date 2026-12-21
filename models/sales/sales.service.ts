@@ -168,6 +168,7 @@ const buildSalesListFilter = async (
   if (customerConditions.length === 0) return activeStoreSales;
 
   const matchingCustomerIds = await Customer.distinct('_id', {
+    storeId,
     $or: customerConditions,
   });
   return {
@@ -418,7 +419,11 @@ export const createInvoice = async (
     ? billFingerprintOf(payload)
     : undefined;
   const findSaved = async () => {
-    const saved = await Sales.findOne({ storeId, clientRequestId });
+    // $type matches the unique index's partial filter, so the look-up uses that index.
+    const saved = await Sales.findOne({
+      storeId,
+      clientRequestId: { $eq: clientRequestId, $type: 'string' },
+    });
     // Bills saved before fingerprints have none, and keep replaying.
     if (
       saved?.clientRequestFingerprint &&
@@ -578,6 +583,8 @@ export const addPayment = async (
   );
 };
 
+const INVOICE_CUSTOMER_FIELDS = '-createdAt -updatedAt -__v';
+
 export const getSalesById = async (
   storeId: mongoose.Types.ObjectId,
   id: mongoose.Types.ObjectId
@@ -589,7 +596,7 @@ export const getSalesById = async (
       isActive: true,
     }).populate({
       path: 'customerId',
-      select: '-createdAt -updatedAt -__v',
+      select: INVOICE_CUSTOMER_FIELDS,
     });
     return sales;
   } catch (error: any) {
@@ -597,6 +604,36 @@ export const getSalesById = async (
       cause: error,
     });
   }
+};
+
+/** The bill as `getSalesById` returns it, plus its customer's unpaid bills, in two database trips. */
+export const getInvoiceWithCustomerDues = async (
+  storeId: mongoose.Types.ObjectId,
+  id: mongoose.Types.ObjectId
+) => {
+  const invoice = await Sales.findOne({ _id: id, storeId, isActive: true });
+  if (!invoice) return null;
+  const customerId = invoice.customerId.toString();
+  const [customer, customerDues] = await Promise.all([
+    Customer.findById(customerId).select(INVOICE_CUSTOMER_FIELDS),
+    getUnpaidInvoicesByCustomerId(storeId, customerId),
+  ]);
+  return { ...invoice.toJSON(), customerId: customer, customerDues };
+};
+
+/** What a new bill's reply adds: its customer, and the stock items on it with their counts after the sale. */
+export const getCreatedInvoiceExtras = async (
+  storeId: mongoose.Types.ObjectId,
+  invoice: ISalesDoc
+) => {
+  const itemIds = invoice.items
+    .filter((line) => !line.isCustomService)
+    .map((line) => line.itemId);
+  const [customer, stockAfterSave] = await Promise.all([
+    Customer.findById(invoice.customerId).select(INVOICE_CUSTOMER_FIELDS),
+    Inventory.find({ _id: { $in: itemIds }, storeId }),
+  ]);
+  return { customer, stockAfterSave };
 };
 
 export const getUnpaidInvoicesByCustomerId = async (
@@ -611,7 +648,6 @@ export const getUnpaidInvoicesByCustomerId = async (
       isActive: true,
     }).sort({ invoiceDate: -1 });
 
-    // Calculate total stats
     const totalInvoiceAmount = unpaidInvoices.reduce(
       (sum, invoice) => sum + invoice.totalAmount,
       0
@@ -623,7 +659,15 @@ export const getUnpaidInvoicesByCustomerId = async (
     );
 
     return {
-      invoices: unpaidInvoices,
+      invoices: unpaidInvoices.map((invoice) => ({
+        id: invoice._id,
+        invoiceNumber: invoice.invoiceNumber,
+        date: invoice.invoiceDate,
+        totalAmount: invoice.totalAmount,
+        customerPaid: invoice.customerPaid,
+        dueAmount: invoice.dueAmount,
+        status: invoice.status,
+      })),
       stats: {
         totalInvoiceAmount,
         totalDueAmount,

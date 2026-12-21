@@ -12,12 +12,13 @@ export const getAllSuppliers = async (
   page: number
 ) => {
   const filter = { isActive: true, storeId, ...query };
-  const suppliers = await Supplier.find(filter)
-    .limit(limit)
-    .skip((page - 1) * limit)
-    .sort({ createdAt: -1 });
-
-  const count = await Supplier.countDocuments(filter);
+  const [suppliers, count] = await Promise.all([
+    Supplier.find(filter)
+      .limit(limit)
+      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 }),
+    Supplier.countDocuments(filter),
+  ]);
   return {
     suppliers,
     totalPages: Math.ceil(count / limit),

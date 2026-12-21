@@ -66,10 +66,10 @@ export const getCustomersHandler = async (
     }
 
     if (withDues === 'true') {
-      if (filter !== 'due' && filter !== 'all') {
+      if (filter !== 'due' && filter !== 'all' && filter !== 'recent') {
         return res.status(400).json({
           success: false,
-          message: 'filter must be "due" or "all".',
+          message: 'filter must be "due", "all" or "recent".',
         });
       }
       const pageSize = Number(limit);
@@ -203,22 +203,16 @@ export const getCustomerDetailsHandler = async (
         .json({ success: false, message: 'Customer not found' });
     }
 
-    // Get customer's sales history
-    const sales = await Sales.find({
+    const customerSales = {
       storeId: storeObjectId,
       customerId: new mongoose.Types.ObjectId(id as string),
       isActive: true,
-    })
-      .sort({ invoiceDate: -1 })
-      .limit(10); // Get last 10 sales
-
-    // Calculate customer statistics
-    const allSales = await Sales.find({
-      storeId: storeObjectId,
-      customerId: new mongoose.Types.ObjectId(id as string),
-      isActive: true,
-    });
-    const paidSales = await getRecentPaidSales(storeObjectId, id as string);
+    };
+    const [sales, allSales, paidSales] = await Promise.all([
+      Sales.find(customerSales).sort({ invoiceDate: -1 }).limit(10),
+      Sales.find(customerSales),
+      getRecentPaidSales(storeObjectId, id as string),
+    ]);
 
     const stats = {
       totalBusiness: allSales.reduce((sum, sale) => sum + sale.totalAmount, 0),
@@ -402,28 +396,11 @@ export const getCustomerUnpaidInvoicesHandler = async (
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
 
-    const { invoices, stats } = await getUnpaidInvoicesByCustomerId(
+    const unpaidInvoices = await getUnpaidInvoicesByCustomerId(
       storeObjectId,
       id as string
     );
-
-    const formattedInvoices = invoices.map((invoice) => ({
-      id: invoice._id,
-      invoiceNumber: invoice.invoiceNumber,
-      date: invoice.invoiceDate,
-      totalAmount: invoice.totalAmount,
-      customerPaid: invoice.customerPaid,
-      dueAmount: invoice.dueAmount,
-      status: invoice.status,
-    }));
-
-    return res.status(200).json({
-      success: true,
-      data: {
-        invoices: formattedInvoices,
-        stats,
-      },
-    });
+    return res.status(200).json({ success: true, data: unpaidInvoices });
   } catch (error) {
     return sendErrorResponse(res, error, 'Customers API Error:');
   }
