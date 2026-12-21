@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: "H4 Running low shows the 5 lowest items with price and count left"
+tags: [u2, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- scrollUntilVisible:
+    element: "Running low"
+    timeout: 45000
+- scrollUntilVisible:
+    element: "All stock"
+- assertVisible: "All stock"
+- scrollUntilVisible:
+    element: "Button bit 38 mm"
+- assertVisible: "Coupling sleeve R32"
+- assertVisible: "₹780 each"
+- assertVisible: "0 left"
+- assertVisible: "DTH hammer 4 in"
+- assertVisible: "2 left"
+- assertVisible: "Shank adaptor R32"
+- assertVisible: "3 left"
+- assertVisible: "DTH hammer 5 in"
+- assertVisible: "4 left"
+- scrollUntilVisible:
+    element: "6 left"
+- assertVisible: "6 left"
+- takeScreenshot: H4-running-low

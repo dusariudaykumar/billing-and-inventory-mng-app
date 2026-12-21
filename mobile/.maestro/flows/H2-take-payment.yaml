@@ -1,0 +1,49 @@
+appId: ${APP_ID}
+name: "H2 Take payment from Home: pick a customer with dues, pick their bill, pay it in full"
+tags: [u3a, home, payment]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Take payment"
+- extendedWaitUntil:
+    visible: "Venkata Ramana Rigs"
+    timeout: 15000
+- assertVisible: "Gopal Drilling"
+- tapOn: "Gopal Drilling"
+- extendedWaitUntil:
+    visible: "#0019.*"
+    timeout: 15000
+- assertVisible: "#0020.*"
+- assertVisible: "#0011.*"
+- assertNotVisible: "#0022.*"
+- tapOn: "#0019.*"
+- extendedWaitUntil:
+    visible: "Invoice #0019 · Gopal Drilling"
+    timeout: 15000
+- assertVisible: "Still due"
+- assertVisible: "₹3,950"
+- assertVisible: "of ₹6,650"
+- tapOn: "Full ₹3,950"
+- tapOn: "Cash"
+- assertVisible: "This invoice will be"
+- assertVisible: "Paid"
+- assertVisible: "Gopal Drilling will still owe ₹5,220 on 2 bills."
+- takeScreenshot: H2-payment-sheet
+- tapOn: "Save payment"
+- extendedWaitUntil:
+    visible: "Payment saved. This bill is paid."
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-due
+      INVOICE: "0019"
+      DUE: "0"
+      STATUS: "Paid"
+- extendedWaitUntil:
+    visible: "₹53,930"
+    timeout: 15000

@@ -1,0 +1,87 @@
+appId: ${APP_ID}
+name: "B12 Send a saved invoice: PDF preview in the web layout, Save PDF, Print, Other apps; a failed WhatsApp upload says so and keeps the bill"
+tags: [u3a, send]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Bills"
+- scrollUntilVisible:
+    element: "#0011 · 2 items"
+    timeout: 60000
+- tapOn: "#0011 · 2 items"
+- extendedWaitUntil:
+    visible: "Bill #0011"
+    timeout: 15000
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Send invoice #0011"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "ESTIMATE"
+    timeout: 15000
+- assertVisible: ".*M/s\\..*"
+- assertVisible: ".*Gopal Drilling.*"
+- assertVisible: ".*TG 08 M 4521.*"
+- assertVisible: "DISCOUNT:"
+- assertVisible: "SUB TOTAL:"
+- assertVisible: "₹8,500\\.00"
+- assertVisible: "- ₹400\\.00"
+- assertVisible: "- ₹3,200\\.00"
+- assertVisible: "TOTAL:"
+- assertVisible: "₹4,900\\.00"
+- takeScreenshot: B12-preview
+- tapOn: "Save PDF"
+- extendedWaitUntil:
+    visible: "(?i)use this folder"
+    timeout: 15000
+- tapOn: "Documents"
+- extendedWaitUntil:
+    visible: "Files in Documents"
+    timeout: 10000
+- tapOn: "(?i)use this folder"
+- extendedWaitUntil:
+    visible: "(?i)allow|Saved .*"
+    timeout: 10000
+- runFlow:
+    when:
+      visible: "(?i)allow"
+    commands:
+      - tapOn: "(?i)allow"
+- scrollUntilVisible:
+    element: "Saved .*"
+    timeout: 20000
+- takeScreenshot: B12-saved-pdf
+- tapOn: "Send on WhatsApp"
+- extendedWaitUntil:
+    visible: "The invoice could not be uploaded for WhatsApp. It is still saved. Try again or use Other apps."
+    timeout: 30000
+- takeScreenshot: B12-whatsapp-failed
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-count
+      COUNT: "30"
+- tapOn: "Other apps"
+# This phone has one app for PDFs (the print service), so Android opens it in place of the chooser.
+- extendedWaitUntil:
+    visible: "(?i).*(share with|select a printer).*"
+    timeout: 15000
+- takeScreenshot: B12-other-apps
+- back
+- runFlow:
+    when:
+      notVisible: "Other apps"
+    commands:
+      - back
+- extendedWaitUntil:
+    visible: "Other apps"
+    timeout: 10000
+- tapOn: "Print"
+- extendedWaitUntil:
+    visible: "(?i).*(save as pdf|select a printer).*"
+    timeout: 15000
+- takeScreenshot: B12-print

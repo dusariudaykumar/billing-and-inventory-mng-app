@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: "H3 Today card counts today's bills by bill date in India time"
+tags: [u2, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- assertVisible: "Today"
+- assertVisible: ${S1_TODAY_BILLS}
+- assertVisible: ${S1_TODAY_TOTAL}
+- assertNotVisible: "30 bills"
+- takeScreenshot: H3-today

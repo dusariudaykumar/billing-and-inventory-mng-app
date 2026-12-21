@@ -1,0 +1,56 @@
+appId: ${APP_ID}
+name: "S2 Add item from the Stock button: checks, profit line, save once, item exists"
+tags: [u2, stock, forms]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Stock"
+- tapOn: "Add item"
+- extendedWaitUntil:
+    visible: "New item"
+    timeout: 10000
+- assertVisible: "Sold by"
+- assertVisible: "Piece"
+- assertVisible: "KG"
+- assertVisible: "Buying price is not printed on bills."
+- tapOn: "Save item"
+- extendedWaitUntil:
+    visible: "Enter an item name."
+    timeout: 5000
+- tapOn:
+    id: "input-item-name"
+- eraseText: 30
+- inputText: "Hand drill 20 mm"
+- tapOn:
+    id: "input-selling-price"
+- eraseText: 30
+- inputText: "1200"
+- tapOn:
+    id: "input-buying-price"
+- eraseText: 30
+- inputText: "900"
+- assertVisible: "Profit ₹300 per piece \\(25%\\)"
+- tapOn:
+    id: "input-pieces-in-stock-now"
+- eraseText: 30
+- inputText: "15"
+- takeScreenshot: S2-item-form
+- tapOn:
+    text: "Save item"
+    repeat: 3
+    delay: 50
+- extendedWaitUntil:
+    visible: "Item saved."
+    timeout: 15000
+- assertNotVisible: "Save item"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-item
+      NAME: "Hand drill 20 mm"
+      UNITS: "Piece"
+      QUANTITY: "15"

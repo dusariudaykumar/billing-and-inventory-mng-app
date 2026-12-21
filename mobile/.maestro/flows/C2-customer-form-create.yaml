@@ -1,0 +1,55 @@
+appId: ${APP_ID}
+name: "C2 New customer from the Customers button: checks, help lines, save once, customer exists"
+tags: [u2, customers, forms]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Customers"
+- tapOn: "New customer"
+- extendedWaitUntil:
+    visible:
+      id: "input-business-name"
+    timeout: 10000
+- assertVisible: "Printed on the invoice after \"M/s\\.\""
+- assertVisible: "Invoices and reminders go to this number on WhatsApp."
+- tapOn:
+    id: "input-business-name"
+- eraseText: 30
+- inputText: "Kaveri Rigs"
+- tapOn:
+    id: "input-contact-person"
+- eraseText: 30
+- inputText: "Kaveri Devi"
+- tapOn:
+    id: "input-phone"
+- eraseText: 30
+- inputText: "12345"
+- tapOn: "Save customer"
+- extendedWaitUntil:
+    visible: "Enter a 10-digit phone number."
+    timeout: 5000
+- tapOn:
+    id: "input-phone"
+- eraseText: 30
+- inputText: "9876501234"
+- tapOn:
+    id: "input-email-optional"
+- eraseText: 30
+- inputText: "kaveri@example.test"
+- takeScreenshot: C2-customer-form
+- tapOn:
+    text: "Save customer"
+    repeat: 3
+    delay: 50
+- extendedWaitUntil:
+    visible: "Customer saved."
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-customer
+      NAME: "Kaveri Rigs"

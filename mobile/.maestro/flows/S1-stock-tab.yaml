@@ -1,0 +1,54 @@
+appId: ${APP_ID}
+name: "S1 Stock tab: running-low banner with Show, rows with price and count, search, endless scroll"
+tags: [u4a, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Stock"
+- extendedWaitUntil:
+    visible: "16 items are running low"
+    timeout: 15000
+- assertVisible: "Air filter element"
+- assertVisible: "₹1,650 each"
+- assertVisible: "8 left"
+- assertVisible: "Drill grease"
+- assertVisible: "29 KG"
+- takeScreenshot: S1-stock
+- tapOn: "Show"
+- extendedWaitUntil:
+    visible: "Show all"
+    timeout: 10000
+- assertNotVisible: "Drill grease"
+- scrollUntilVisible:
+    element: "Coupling sleeve R32"
+- assertVisible: "0 left"
+- tapOn: "Show all"
+- tapOn: "Search stock"
+- inputText: "grinding"
+- extendedWaitUntil:
+    visible: "Grinding cup"
+    timeout: 15000
+- assertVisible: "Grinding wheel"
+- assertNotVisible: "Air filter element"
+- tapOn:
+    text: "Clear search"
+    index: 0
+- tapOn: "Search stock"
+- inputText: "zzzz"
+- extendedWaitUntil:
+    visible: "No matching items."
+    timeout: 15000
+- tapOn:
+    text: "Clear search"
+    index: 0
+- extendedWaitUntil:
+    visible: "Air filter element"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Button bit 38 mm"
+    timeout: 60000
+- takeScreenshot: S1-stock-end

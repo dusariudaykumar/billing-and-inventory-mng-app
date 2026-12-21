@@ -1,0 +1,57 @@
+appId: ${APP_ID}
+name: "B5 A service line has a name, price and quantity, counts price x quantity once, and moves no stock"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- tapOn: "Service"
+- tapOn:
+    id: "input-service-name"
+- eraseText: 30
+- inputText: "Bit grinding"
+- tapOn:
+    id: "input-price"
+- eraseText: 30
+- inputText: "150"
+- tapOn:
+    id: "input-how-many"
+- eraseText: 30
+- inputText: "4"
+- tapOn: "Add to bill"
+- extendedWaitUntil:
+    visible: "₹150 × 4 ="
+    timeout: 5000
+- assertVisible: "Bit grinding"
+- assertVisible: "₹600"
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Drill rod 6"
+      ITEM: "Drill rod 6 ft"
+- assertVisible: "₹3,800"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- tapOn: "Generate invoice · ₹3,800"
+- extendedWaitUntil:
+    visible: "Invoice #${S1_NEXT_INVOICE} is ready"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Drill rod 6 ft"
+      QUANTITY: "8"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-item
+      NAME: "Bit grinding"
+      EXISTS: "false"

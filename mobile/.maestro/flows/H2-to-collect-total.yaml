@@ -1,0 +1,13 @@
+appId: ${APP_ID}
+name: "H2 To collect card shows the store's total due"
+tags: [u2, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- assertVisible: "To collect"
+- assertVisible: "₹57,880"
+- takeScreenshot: H2-to-collect

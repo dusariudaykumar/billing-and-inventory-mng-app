@@ -1,0 +1,108 @@
+appId: ${APP_ID}
+name: "B4 Line price sheet: one-time price, back to usual, make it the usual price (only new bills), remove a line"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "45 mm"
+      ITEM: "Button bit 45 mm"
+- tapOn: "Button bit 45 mm"
+- extendedWaitUntil:
+    visible: "34 in stock · usual price ₹1,850"
+    timeout: 5000
+- tapOn:
+    id: "input-price-on-this-bill"
+- eraseText: 30
+- inputText: "1900"
+- assertVisible: "Back to usual ₹1,850"
+- tapOn:
+    id: "input-how-many"
+- eraseText: 30
+- inputText: "2"
+- assertVisible: "Line total"
+- assertVisible: "₹3,800"
+- tapOn: "Make ₹1,900 the usual price"
+- assertVisible: "Stock price changes from ₹1,850 to ₹1,900 when the invoice is made. Leave this off for a one-time price."
+- takeScreenshot: B4-line-price
+- scrollUntilVisible:
+    element: "Update line"
+- tapOn: "Update line"
+- extendedWaitUntil:
+    visible: "₹1,900 × 2 ="
+    timeout: 5000
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Drill rod 6"
+      ITEM: "Drill rod 6 ft"
+- scrollUntilVisible:
+    element: "Drill rod 6 ft"
+- tapOn: "Drill rod 6 ft"
+- tapOn:
+    id: "input-price-on-this-bill"
+- eraseText: 30
+- inputText: "3000"
+- tapOn: "Back to usual ₹3,200"
+- scrollUntilVisible:
+    element: "Update line"
+- tapOn: "Update line"
+- extendedWaitUntil:
+    visible: "₹3,200 × 1 ="
+    timeout: 5000
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Grinding cup"
+      ITEM: "Grinding cup"
+- scrollUntilVisible:
+    element: "Grinding cup"
+- tapOn: "Grinding cup"
+- scrollUntilVisible:
+    element: "Remove from bill"
+- tapOn: "Remove from bill"
+- extendedWaitUntil:
+    notVisible: "Grinding cup"
+    timeout: 5000
+- assertVisible: "2 lines"
+- assertVisible: "₹7,000"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- assertVisible: ".*new usual price"
+- tapOn: "Generate invoice · ₹7,000"
+- extendedWaitUntil:
+    visible: "Invoice #${S1_NEXT_INVOICE} is ready"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Button bit 45 mm price"
+- assertVisible: "Button bit 45 mm price"
+- assertVisible: "₹1,850 → ₹1,900"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-price
+      NAME: "Button bit 45 mm"
+      PRICE: "1900"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-price
+      NAME: "Drill rod 6 ft"
+      PRICE: "3200"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-line
+      INVOICE: "0025"
+      NAME: "Button bit 45 mm"
+      PRICE: "1850"

@@ -1,0 +1,13 @@
+appId: ${APP_ID}
+name: "H1 Home shows the store name and today's date"
+tags: [u2, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- assertVisible: "Pedda Amberpet"
+- assertVisible: ${TODAY_LONG}
+- takeScreenshot: H1-home-header

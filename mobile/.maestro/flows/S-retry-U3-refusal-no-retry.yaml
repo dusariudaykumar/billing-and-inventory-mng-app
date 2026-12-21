@@ -1,0 +1,28 @@
+appId: ${APP_ID}
+name: "U4a fix 2: a refused removal offers no Retry; editing the amount saves"
+tags: [u4a, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow: { file: ../subflows/sign-in.yaml, env: { STORE: "Pedda Amberpet" } }
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "38 mm"
+- extendedWaitUntil: { visible: "Button bit 38 mm", timeout: 15000 }
+- tapOn: "Button bit 38 mm"
+- extendedWaitUntil: { visible: "In stock", timeout: 15000 }
+- tapOn: "Remove"
+- extendedWaitUntil: { visible: "Button bit 38 mm · 6 pcs now", timeout: 15000 }
+- tapOn: { id: "input-quantity" }
+- inputText: "10"
+- tapOn: "Save"
+- extendedWaitUntil: { visible: ".*Only 6 in stock\\. Cannot remove 10\\..*", timeout: 15000 }
+- assertNotVisible: "Retry"
+- takeScreenshot: U3-refused-no-retry
+- tapOn: { id: "input-quantity" }
+- eraseText: 5
+- inputText: "2"
+- assertVisible: "4 pcs"
+- tapOn: "Save"
+- extendedWaitUntil: { visible: "Stock updated.", timeout: 20000 }
+- runScript: { file: ../scripts/act.js, env: { ACTION: assert-stock, NAME: "Button bit 38 mm", QUANTITY: "4" } }

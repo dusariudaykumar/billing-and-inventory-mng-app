@@ -1,0 +1,28 @@
+appId: ${APP_ID}
+name: "U4a fix 2: an item sold by L shows L in the edit form and keeps it after saving"
+tags: [u4a, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow: { file: ../subflows/sign-in.yaml, env: { STORE: "Pedda Amberpet" } }
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "Hammer"
+- extendedWaitUntil: { visible: "Hammer oil", timeout: 15000 }
+- tapOn: "Hammer oil"
+- extendedWaitUntil: { visible: "In stock", timeout: 15000 }
+- tapOn: "Edit item"
+- extendedWaitUntil: { visible: "Save item", timeout: 5000 }
+- assertVisible: "Piece"
+- assertVisible: "KG"
+- assertVisible: "L"
+- assertVisible: "Profit ₹110 per L \\(26%\\)"
+- takeScreenshot: U4-edit-sold-by-L
+- tapOn: { id: "input-selling-price" }
+- eraseText: 30
+- inputText: "430"
+- tapOn: "Save item"
+- extendedWaitUntil: { visible: "Item saved.", timeout: 20000 }
+- extendedWaitUntil: { visible: "₹430", timeout: 15000 }
+- runScript: { file: ../scripts/act.js, env: { ACTION: assert-item, NAME: "Hammer oil", UNITS: "L" } }
+- runScript: { file: ../scripts/act.js, env: { ACTION: assert-price, NAME: "Hammer oil", PRICE: "430" } }

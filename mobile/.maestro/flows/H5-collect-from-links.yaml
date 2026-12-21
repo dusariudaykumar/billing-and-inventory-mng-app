@@ -1,0 +1,25 @@
+appId: ${APP_ID}
+name: "H5 A Collect from row opens the customer; All dues opens Customers on Owe money"
+tags: [u4b, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- scrollUntilVisible:
+    element: "Gopal Drilling"
+- tapOn: "Gopal Drilling"
+- extendedWaitUntil:
+    visible: "Owes you"
+    timeout: 15000
+- assertVisible: "₹9,170"
+- back
+- scrollUntilVisible:
+    element: "All dues"
+- tapOn: "All dues"
+- extendedWaitUntil:
+    visible: "Owe money · 8"
+    timeout: 15000
+- assertVisible: "₹57,880"

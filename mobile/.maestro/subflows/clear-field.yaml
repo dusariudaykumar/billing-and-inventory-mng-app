@@ -1,0 +1,10 @@
+# Empties the text input with test ID FIELD. A tap puts the cursor where it lands and eraseText deletes only before it;
+# after the first erase the rest of the text is shorter than half the field, so the second tap lands after it.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: ${FIELD}
+- eraseText: 60
+- tapOn:
+    id: ${FIELD}
+- eraseText: 60

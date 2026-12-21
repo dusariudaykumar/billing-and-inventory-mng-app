@@ -1,0 +1,27 @@
+appId: ${APP_ID}
+name: "H3 Sales this month: bill count, total, difference from last month and the monthly chart"
+tags: [u2, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- scrollUntilVisible:
+    element: ${S1_MONTH_TITLE}
+- scrollUntilVisible:
+    element: ${S1_MONTH_BILLS}
+- assertVisible: ${S1_MONTH_BILLS}
+- scrollUntilVisible:
+    element: ${S1_MONTH_TOTAL}
+- assertVisible: ${S1_MONTH_TOTAL}
+- scrollUntilVisible:
+    element: ${S1_MONTH_DIFF}
+- scrollUntilVisible:
+    element: "Jul"
+- assertVisible: "Jul"
+- scrollUntilVisible:
+    element: "Dec"
+- assertVisible: "Dec"
+- takeScreenshot: H3-sales-this-month

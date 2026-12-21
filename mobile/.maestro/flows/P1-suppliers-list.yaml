@@ -1,0 +1,36 @@
+appId: ${APP_ID}
+name: "P1 Suppliers row in More opens the suppliers list with search"
+tags: [u4b, suppliers]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "Suppliers"
+- assertVisible: "Who you buy stock from"
+- tapOn: "Suppliers"
+- extendedWaitUntil:
+    visible: "Hyderabad Rock Tools"
+    timeout: 15000
+- assertVisible: "Narsimha Rao · 98480 11111"
+- assertVisible: "Deccan Drill Spares"
+- assertVisible: "Vizag Pneumatics"
+- takeScreenshot: P1-suppliers
+- tapOn: "Name or business"
+- inputText: "Vizag"
+- extendedWaitUntil:
+    notVisible: "Hyderabad Rock Tools"
+    timeout: 15000
+- assertVisible: "Vizag Pneumatics"
+- tapOn:
+    text: "Clear search"
+    index: 0
+- tapOn: "Name or business"
+- inputText: "zzzz"
+- extendedWaitUntil:
+    visible: "No suppliers match your search."
+    timeout: 15000

@@ -1,0 +1,20 @@
+# On step 1 of a bill: searches stock for QUERY and adds ITEM once. The search box clears after an add.
+# The result row is picked below the "Stock matching" heading: the search box holds the typed text and can match ITEM too.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element: "Search stock, or type a new item"
+    direction: UP
+- tapOn: "Search stock, or type a new item"
+- inputText: ${QUERY}
+- extendedWaitUntil:
+    visible:
+      text: ${ITEM}
+      below: "Stock matching .*"
+    timeout: 10000
+- tapOn:
+    text: ${ITEM}
+    below: "Stock matching .*"
+- extendedWaitUntil:
+    visible: "Search stock, or type a new item"
+    timeout: 5000

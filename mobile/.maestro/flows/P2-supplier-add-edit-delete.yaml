@@ -1,0 +1,65 @@
+appId: ${APP_ID}
+name: "P2 Add, edit and delete a supplier"
+tags: [u4b, suppliers]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "Suppliers"
+- tapOn: "Suppliers"
+- extendedWaitUntil:
+    visible: "Vizag Pneumatics"
+    timeout: 15000
+- tapOn: "Add supplier"
+- extendedWaitUntil:
+    visible: "New supplier"
+    timeout: 5000
+- tapOn:
+    id: "input-business-name"
+- eraseText: 30
+- inputText: "Kurnool Compressors"
+- tapOn:
+    id: "input-contact-person"
+- eraseText: 30
+- inputText: "Ramesh Babu"
+- tapOn:
+    id: "input-phone"
+- eraseText: 30
+- inputText: "9848044444"
+- tapOn: "Save supplier"
+- extendedWaitUntil:
+    visible: "Kurnool Compressors"
+    timeout: 15000
+- assertVisible: "Ramesh Babu · 98480 44444"
+- tapOn: "Vizag Pneumatics"
+- extendedWaitUntil:
+    visible: "Edit supplier"
+    timeout: 5000
+- tapOn:
+    id: "input-phone"
+- eraseText: 30
+- inputText: "9848055555"
+- tapOn: "Save supplier"
+- extendedWaitUntil:
+    visible: "Murali Krishna · 98480 55555"
+    timeout: 15000
+- tapOn: "Deccan Drill Spares"
+- extendedWaitUntil:
+    visible: "Edit supplier"
+    timeout: 5000
+- tapOn: "Delete supplier"
+- extendedWaitUntil:
+    visible: "Delete Deccan Drill Spares\\?"
+    timeout: 5000
+- assertVisible: "They leave the Suppliers list. You cannot undo this."
+- tapOn:
+    id: "confirm-delete-supplier"
+- extendedWaitUntil:
+    visible: "Supplier deleted."
+    timeout: 15000
+- assertNotVisible: "Deccan Drill Spares"

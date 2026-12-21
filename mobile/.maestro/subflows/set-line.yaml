@@ -1,0 +1,17 @@
+# On step 1 of a bill: opens the line for ITEM and sets how many.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element: ${ITEM}
+- tapOn: ${ITEM}
+- extendedWaitUntil:
+    visible:
+      id: "input-how-many"
+    timeout: 5000
+- tapOn:
+    id: "input-how-many"
+- eraseText: 10
+- inputText: ${QUANTITY}
+- scrollUntilVisible:
+    element: "Update line"
+- tapOn: "Update line"

@@ -1,0 +1,81 @@
+appId: ${APP_ID}
+name: "B13 Bill detail: lines, totals, paid with method, due, vehicle, customer's dues, actions; service lines; paid bills hide Take payment"
+tags: [u3b, bills]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Bills"
+- scrollUntilVisible:
+    element: "#0011 · 2 items"
+    timeout: 60000
+- tapOn: "#0011 · 2 items"
+- extendedWaitUntil:
+    visible: "Bill #0011"
+    timeout: 15000
+- assertVisible: "Partly paid"
+- assertVisible: "₹4,900 due"
+- assertVisible: ".*${S1_DATE_0011}.*"
+- assertVisible: "Gopal Drilling"
+- assertVisible: "Owes ₹4,270 on 2 other bills"
+- assertVisible: "Drill rod 6 ft"
+- assertVisible: "₹3,200 × 2.*"
+- assertVisible: "₹6,400"
+- assertVisible: "Button bit 51 mm"
+- assertVisible: "₹2,100 × 1.*"
+- takeScreenshot: B13-detail-top
+- scrollUntilVisible:
+    element: "Balance due"
+- assertVisible: "Subtotal"
+- assertVisible: "₹8,500"
+- assertVisible: "− ₹400"
+- assertVisible: "Total"
+- assertVisible: "₹8,100"
+- assertVisible: "Paid \\(Card\\)"
+- assertVisible: "₹3,200"
+- assertVisible: "₹4,900"
+- scrollUntilVisible:
+    element: "Delete bill"
+- assertVisible: "TG 08 M 4521"
+- assertVisible: "Vehicle number"
+- assertVisible: "Edit bill"
+- assertVisible: "Change items, prices or customer"
+- assertVisible: "Stock for its items goes back"
+- assertVisible: "Send"
+- assertVisible: "Take payment"
+- takeScreenshot: B13-detail-bottom
+- back
+- scrollUntilVisible:
+    element: "#0019 · 3 items"
+    direction: UP
+    timeout: 60000
+- tapOn: "#0019 · 3 items"
+- extendedWaitUntil:
+    visible: "Bill #0019"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Bit grinding"
+- scrollUntilVisible:
+    element: ".*Service.*"
+- assertVisible: ".*Service.*"
+- scrollUntilVisible:
+    element: ".*₹150 × 4.*"
+- assertVisible: ".*₹150 × 4.*"
+- scrollUntilVisible:
+    element: "₹600"
+- assertVisible: "₹600"
+- back
+- scrollUntilVisible:
+    element: "#0030 · 2 items"
+    direction: UP
+    timeout: 60000
+- tapOn: "#0030 · 2 items"
+- extendedWaitUntil:
+    visible: "Bill #0030"
+    timeout: 15000
+- assertVisible: "No other dues"
+- assertVisible: "Send"
+- assertNotVisible: "Take payment"
