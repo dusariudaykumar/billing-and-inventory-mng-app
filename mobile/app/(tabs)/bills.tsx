@@ -51,16 +51,20 @@ function Row({ item, searching }: { item: BillRow; searching: boolean }) {
           'Customer unavailable'
         }
         subtitle={
-          '#' + bill.invoiceNumber + ' · ' + count + (count === 1 ? ' item' : ' items')
+          '#' +
+          bill.invoiceNumber +
+          ' · ' +
+          count +
+          (count === 1 ? ' item' : ' items')
         }
         onPress={() => router.push(`/bills/${bill._id}`)}
         trailing={
-          <View className='shrink-0 items-end gap-1'>
+          <>
             <Text variant='amount' numberOfLines={1}>
               {money(bill.totalAmount)}
             </Text>
             <StatusBadge status={bill.status} due={bill.dueAmount} />
-          </View>
+          </>
         }
       />
     </Card>

@@ -22,7 +22,11 @@ export function StatusBadge({
   return (
     <Badge variant={variant} className={cn('self-auto py-[3px]', className)}>
       {status === 'Partially Paid' && due !== undefined ? (
-        <Text variant='hint' numberOfLines={1} className='font-label text-orange'>
+        <Text
+          variant='hint'
+          numberOfLines={1}
+          className='font-label text-orange'
+        >
           {money(due) + '\u00A0due'}
         </Text>
       ) : (

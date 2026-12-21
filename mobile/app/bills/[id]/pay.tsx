@@ -68,11 +68,14 @@ const smallestAmountSize = 24;
 
 // The amount is the one figure here that may shrink, so a crore amount stays on one line.
 function fitAmountSize(width: number, characters: number) {
-  // Room left after the ₹ sign, the gap and the padding; a digit is about 0.62 of the font size wide.
-  const room = width - 72 * PixelRatio.getFontScale();
-  const size = room / (Math.max(characters, 4) * 0.62 * PixelRatio.getFontScale());
   if (!width) return largestAmountSize;
-  return Math.max(smallestAmountSize, Math.min(largestAmountSize, Math.floor(size)));
+  const scale = PixelRatio.getFontScale();
+  // 72 is the ₹ sign, the gap and the padding; a digit is about 0.62 em wide.
+  const size = (width - 72 * scale) / (Math.max(characters, 4) * 0.62 * scale);
+  return Math.max(
+    smallestAmountSize,
+    Math.min(largestAmountSize, Math.floor(size))
+  );
 }
 
 export default function TakePayment() {

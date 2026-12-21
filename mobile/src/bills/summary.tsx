@@ -180,27 +180,29 @@ export function BillSummary({ bill }: { bill: Invoice }) {
       </View>
       <CustomerBalance bill={bill} />
       <Card>
-        {bill.items.map((line, index) => (
-          <Fragment key={index}>
-            {index > 0 && <Separator />}
-            <View className='flex-row items-center gap-3 px-4 py-3'>
-              <View className='flex-1 gap-0.5'>
-                <View className='flex-row flex-wrap items-center gap-x-2 gap-y-1'>
-                  <Text variant='label' numberOfLines={2}>
-                    {line.name}
-                  </Text>
-                  {lineChip(line) && <Chip label={lineChip(line)!} />}
+        {bill.items.map((line, index) => {
+          const chip = lineChip(line);
+          const detail = describeLine(line);
+          return (
+            <Fragment key={index}>
+              {index > 0 && <Separator />}
+              <View className='flex-row items-center gap-3 px-4 py-3'>
+                <View className='flex-1 gap-0.5'>
+                  <View className='flex-row flex-wrap items-center gap-x-2 gap-y-1'>
+                    <Text variant='label' numberOfLines={2}>
+                      {line.name}
+                    </Text>
+                    {chip && <Chip label={chip} />}
+                  </View>
+                  {detail && <Text variant='hint'>{detail}</Text>}
                 </View>
-                {describeLine(line) && (
-                  <Text variant='hint'>{describeLine(line)}</Text>
-                )}
+                <Text variant='amount' numberOfLines={1} className='shrink-0'>
+                  {money(line.amount)}
+                </Text>
               </View>
-              <Text variant='amount' numberOfLines={1} className='shrink-0'>
-                {money(line.amount)}
-              </Text>
-            </View>
-          </Fragment>
-        ))}
+            </Fragment>
+          );
+        })}
       </Card>
       <Card className='gap-2.5 p-4'>
         <Amount label='Subtotal' value={money(subtotal / 100)} />

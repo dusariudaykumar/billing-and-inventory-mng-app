@@ -24,7 +24,10 @@ export default function SendInvoice() {
   const html = useMemo(() => data && invoiceHtml(data), [data]);
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className='bg-foreground flex-1'>
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      className='bg-primary dark:bg-background flex-1'
+    >
       <View className='flex-row items-center justify-between gap-2 p-4'>
         <Button
           size='icon'
@@ -34,7 +37,10 @@ export default function SendInvoice() {
         >
           <Icon as={ArrowLeft} size={22} />
         </Button>
-        <Text variant='label' className='text-lg text-white'>
+        <Text
+          variant='label'
+          className='text-primary-foreground dark:text-foreground text-lg'
+        >
           Send invoice {data ? '#' + data.invoiceNumber : ''}
         </Text>
         <Button
@@ -61,7 +67,9 @@ export default function SendInvoice() {
           />
         )}
         {send.notice && (
-          <Text className='text-mint text-center'>{send.notice}</Text>
+          <Text className='text-mint dark:text-green text-center'>
+            {send.notice}
+          </Text>
         )}
         {send.error && (
           <ErrorCard
@@ -70,7 +78,7 @@ export default function SendInvoice() {
           />
         )}
       </View>
-      <View className='gap-2 border-t border-white/15 p-4'>
+      <View className='border-primary-foreground/15 dark:border-foreground/15 gap-2 border-t p-4'>
         <View className='flex-row flex-wrap items-center gap-2'>
           <Button
             className='bg-whatsapp grow'
