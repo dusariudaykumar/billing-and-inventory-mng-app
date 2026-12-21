@@ -77,11 +77,14 @@ export default function Stores() {
               }}
               className={cn(
                 'border-border bg-card mb-3 flex-row items-center gap-3 overflow-hidden rounded-[18px] border p-4',
-                selected && 'border-foreground border-2'
+                selected && 'border-foreground border-2',
               )}
             >
               <Tile className={cn(selected && 'bg-yellow')}>
-                <Icon as={Shop} />
+                <Icon
+                  as={Shop}
+                  className={cn(selected && 'text-accent-foreground')}
+                />
               </Tile>
               <View className='min-w-0 flex-1'>
                 <Text variant='label' numberOfLines={2}>

@@ -25,7 +25,7 @@ export default function RootLayout() {
   } as const;
   return (
     <GestureHandlerRootView className='flex-1'>
-      <StatusBar style='dark' />
+      <StatusBar style='auto' />
       <DataProvider>
         <Stack
           screenOptions={{

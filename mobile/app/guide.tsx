@@ -46,7 +46,9 @@ export default function Guide() {
         {steps.map(([title, body], index) => (
           <View key={title} className='flex-row items-start gap-3'>
             <Tile className='bg-yellow rounded-full'>
-              <Text variant='heading'>{index + 1}</Text>
+              <Text variant='heading' className='text-accent-foreground'>
+                {index + 1}
+              </Text>
             </Tile>
             <View className='flex-1 gap-1'>
               <Text variant='label'>{title}</Text>

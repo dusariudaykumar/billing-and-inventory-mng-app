@@ -51,7 +51,7 @@ export function ConfirmDelete({
             className='bg-destructive'
             onPress={onConfirm}
           >
-            <Text className='text-white'>Delete {thing}</Text>
+            <Text className='text-destructive-foreground'>Delete {thing}</Text>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
