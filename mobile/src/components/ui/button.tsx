@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-primary',
-        destructive: 'border border-[#F1C7C2] bg-card',
+        destructive: 'border border-destructive/30 bg-card',
         outline: 'border border-input bg-card',
         secondary: 'border border-input bg-secondary',
         ghost: 'active:bg-muted',
@@ -71,7 +71,7 @@ function Button({ className, variant, size, busy, children, ...props }: ButtonPr
       >
         {busy ? (
           <ActivityIndicator
-            colorClassName={variant && variant !== 'default' ? 'accent-foreground' : 'accent-white'}
+            colorClassName={variant && variant !== 'default' ? 'accent-foreground' : 'accent-primary-foreground'}
           />
         ) : (
           children

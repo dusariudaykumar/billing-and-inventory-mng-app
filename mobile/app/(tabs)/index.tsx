@@ -7,6 +7,7 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { ScopedTheme } from 'uniwind';
 import { router } from 'expo-router';
 import Box from 'lucide-react-native/icons/box';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
@@ -130,38 +131,44 @@ export default function Home() {
         {loadError && <ErrorCard error={loadError} retry={refresh} />}
         {isLoading && <SkeletonRows />}
         {data && (
-          <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
-            <View className='flex-row items-center justify-between'>
-              <Text variant='label'>To collect</Text>
-              <Badge className='bg-foreground/10'>
-                <Text className='text-foreground'>
-                  {data.stats.customersWithDuesCount}{' '}
-                  {data.stats.customersWithDuesCount === 1
-                    ? 'customer'
-                    : 'customers'}
-                </Text>
-              </Badge>
-            </View>
-            <Text
-              variant='title'
-              adjustsFontSizeToFit
-              numberOfLines={1}
-              className='text-[44px] leading-[65px]'
-            >
-              {money(data.stats.totalDue)}
-            </Text>
-            <View className='mt-1.5 flex-row justify-end'>
-              <Button
-                variant='link'
-                size='sm'
-                accessibilityRole='link'
-                onPress={() => router.navigate('/customers?filter=due')}
+          <ScopedTheme theme='light'>
+            <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
+              <View className='flex-row items-center justify-between'>
+                <Text variant='label'>To collect</Text>
+                <Badge className='bg-foreground/10'>
+                  <Text className='text-foreground'>
+                    {data.stats.customersWithDuesCount}{' '}
+                    {data.stats.customersWithDuesCount === 1
+                      ? 'customer'
+                      : 'customers'}
+                  </Text>
+                </Badge>
+              </View>
+              <Text
+                variant='title'
+                adjustsFontSizeToFit
+                numberOfLines={1}
+                className='text-[44px] leading-[65px]'
               >
-                <Text className='text-foreground'>See who owes</Text>
-                <Icon as={ChevronRight} size={18} />
-              </Button>
+                {money(data.stats.totalDue)}
+              </Text>
+              <View className='mt-1.5 flex-row justify-end'>
+                <Button
+                  variant='link'
+                  size='sm'
+                  accessibilityRole='link'
+                  onPress={() => router.navigate('/customers?filter=due')}
+                >
+                  <Text className='text-foreground'>See who owes</Text>
+                  <Icon
+                    as={ChevronRight}
+                    size={18}
+                    className='text-foreground'
+                  />
+                </Button>
+              </View>
             </View>
-          </View>
+          </ScopedTheme>
         )}
         {today.currentData && (
           <Card className='gap-1.5 p-4'>
