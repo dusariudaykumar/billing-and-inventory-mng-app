@@ -9,7 +9,7 @@ onFlowStart:
     env:
       STORE: "Pedda Amberpet"
 - tapOn: "Customers"
-- tapOn: "All · 12"
+- tapOn: "All, 12"
 - tapOn: "Name or phone number"
 - inputText: "Gopal"
 - extendedWaitUntil:
