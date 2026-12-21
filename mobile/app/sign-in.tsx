@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   Image,
   Keyboard,
@@ -46,6 +46,16 @@ export default function SignIn() {
   const [login, loginState] = api.useLoginMutation();
   const [signup, signupState] = api.useSignupMutation();
   const { isLoading, error } = register ? signupState : loginState;
+  // A wrong password or email cannot succeed again; only a failed connection can.
+  const canRetry =
+    !!error &&
+    'status' in error &&
+    (typeof error.status !== 'number' || error.status >= 500);
+  const clearError = useEffectEvent(() => {
+    loginState.reset();
+    signupState.reset();
+  });
+  useEffect(() => clearError(), [name, email, password]);
   const disabled = !email.trim() || !password || (register && !name.trim());
   const insets = useSafeAreaInsets();
   const compact = useWindowDimensions().height < 740;
@@ -173,7 +183,9 @@ export default function SignIn() {
             </Pressable>
           }
         />
-        {error && <ErrorCard error={error} retry={submit} />}
+        {error && (
+          <ErrorCard error={error} retry={canRetry ? submit : undefined} />
+        )}
         <Button disabled={disabled} busy={isLoading} onPress={submit}>
           <Text>{register ? 'Create account' : 'Sign in'}</Text>
         </Button>
