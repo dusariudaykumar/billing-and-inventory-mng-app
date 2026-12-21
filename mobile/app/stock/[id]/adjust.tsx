@@ -17,7 +17,8 @@ import { api } from '@/data/api';
 import { quantity as formatQuantity, unitLabel } from '@/format';
 import { cn } from '@/lib/utils';
 import { ItemRoute, type ItemState } from '@/stock/item-route';
-import { isPieces, quantityError, roundQuantity } from '@/stock/quantity';
+import { readQuantity } from '@/numbers';
+import { isPieces, roundQuantity } from '@/stock/quantity';
 import { ErrorCard } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { Sheet } from '@/ui/sheet';
@@ -52,11 +53,13 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   const locked = isLoading || unknown;
 
   const unit = unitLabel(item.units);
-  const value = Number(amount);
+  const typed = readQuantity(amount, {
+    pieces: isPieces(item.units),
+    aboveZero: true,
+  });
+  const value = typed.value ?? 0;
   const current = roundQuantity(item.quantity);
-  const invalid =
-    quantityError(amount, item.units) ??
-    (value <= 0 ? 'Enter a quantity above zero.' : undefined);
+  const invalid = typed.error;
   const change = action === 'Remove' ? -value : value;
   const after = roundQuantity(current + change);
 

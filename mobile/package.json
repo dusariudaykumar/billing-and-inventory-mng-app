@@ -6,7 +6,8 @@
   "scripts": {
     "start": "expo start",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "node --experimental-strip-types --test src/__tests__/*.test.ts"
   },
   "dependencies": {
     "@expo-google-fonts/archivo": "^0.4.2",

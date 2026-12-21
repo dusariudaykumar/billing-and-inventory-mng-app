@@ -3,7 +3,6 @@ import Box from 'lucide-react-native/icons/box';
 import House from 'lucide-react-native/icons/house';
 import ReceiptText from 'lucide-react-native/icons/receipt-text';
 import Users from 'lucide-react-native/icons/users';
-import * as Haptics from 'expo-haptics';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -73,7 +72,6 @@ function NavigationBar({
               if (!active && !event.defaultPrevented) {
                 navigateToTab(route.key);
                 dispatch(api.util.invalidateTags(['Offline']));
-                void Haptics.selectionAsync();
               }
             }}
           >

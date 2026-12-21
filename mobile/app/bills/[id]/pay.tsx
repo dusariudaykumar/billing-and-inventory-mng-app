@@ -33,7 +33,7 @@ import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { customerTitle, newKey } from '@/bill/draft';
 import { BottomBar, StatusChip } from '@/bill/parts';
-import { parseRupees, rupeesText } from '@/bill/sheets';
+import { groupIndian, readPaise, rupeesText } from '@/numbers';
 
 const methods: { method: PaymentMethod; label: string; icon: LucideIcon }[] = [
   { method: 'Cash', label: 'Cash', icon: Banknote },
@@ -111,18 +111,17 @@ export default function TakePayment() {
   const due = data ? toPaise(data.dueAmount) : 0;
   if (data && amount === undefined) setAmount(rupeesText(due));
 
-  const paise = attempt
-    ? toPaise(attempt.request.amount)
-    : parseRupees(amount ?? '');
-  const tooMuch = !attempt && paise !== null && paise > due;
-  const valid = paise !== null && paise > 0 && !tooMuch;
+  const typed = readPaise(amount ?? '', { aboveZero: true });
+  const paise = attempt ? toPaise(attempt.request.amount) : typed.value;
+  const tooMuch = !attempt && paise !== undefined && paise > due;
+  const valid = paise !== undefined && !tooMuch;
   const left = valid ? Math.max(due - paise, 0) : due;
   const result: InvoiceStatus = left === 0 ? 'Paid' : 'Partially Paid';
   const owed = attempt
     ? attempt.shown.owed
     : customer.currentData
-    ? toPaise(customer.currentData.stats.dueAmount)
-    : null;
+      ? toPaise(customer.currentData.stats.dueAmount)
+      : null;
   const otherBills = attempt
     ? attempt.shown.otherBills
     : unpaid.currentData?.invoices.filter(
@@ -156,11 +155,6 @@ export default function TakePayment() {
       return;
     }
     if (!valid) {
-      setProblem(
-        tooMuch
-          ? `That is more than the ${money(due / 100)} due.`
-          : 'Enter the amount received, above ₹0.'
-      );
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
@@ -207,11 +201,17 @@ export default function TakePayment() {
   }
 
   const shownMethod = attempt?.request.paymentMethod ?? method;
-  const shownAmount = attempt ? rupeesText(paise!) : amount ?? '';
+  const shownAmount = groupIndian(
+    attempt ? rupeesText(paise!) : (amount ?? '')
+  );
   const amountSize = fitAmountSize(fieldWidth, shownAmount.length);
   const warning =
     problem ??
-    (tooMuch ? `That is more than the ${money(due / 100)} due.` : null);
+    (attempt
+      ? null
+      : tooMuch
+        ? `That is more than the ${money(due / 100)} due.`
+        : (typed.error ?? null));
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
@@ -262,7 +262,9 @@ export default function TakePayment() {
             {due === 0 ? (
               <Card className='items-center gap-2 p-4'>
                 <StatusChip status='Paid' className='self-center' />
-                <Text>This bill is fully paid. Nothing is left to collect.</Text>
+                <Text>
+                  This bill is fully paid. Nothing is left to collect.
+                </Text>
               </Card>
             ) : (
               <>
@@ -278,7 +280,7 @@ export default function TakePayment() {
                   <View
                     className={cn(
                       'flex-row items-center gap-2 border-b-2 px-3',
-                      problem ? 'border-red' : 'border-foreground'
+                      warning ? 'border-red' : 'border-foreground'
                     )}
                   >
                     <Text variant='title' className='text-muted-foreground'>
@@ -290,7 +292,7 @@ export default function TakePayment() {
                       editable={!attempt}
                       value={shownAmount}
                       onChangeText={(value) => {
-                        setAmount(value);
+                        setAmount(value.replace(/,/g, ''));
                         setProblem(undefined);
                       }}
                       keyboardType='decimal-pad'
@@ -351,25 +353,27 @@ export default function TakePayment() {
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <View
-                  className={cn(
-                    'gap-1.5 rounded-[18px] border p-4',
-                    result === 'Paid'
-                      ? 'bg-mint border-green/25'
-                      : 'bg-peach border-orange/25'
-                  )}
-                >
-                  <View className='flex-row items-center justify-between gap-2'>
-                    <Text variant='label'>This invoice will be</Text>
-                    <StatusChip status={result} />
+                {valid && (
+                  <View
+                    className={cn(
+                      'gap-1.5 rounded-[18px] border p-4',
+                      result === 'Paid'
+                        ? 'bg-mint border-green/25'
+                        : 'bg-peach border-orange/25'
+                    )}
+                  >
+                    <View className='flex-row items-center justify-between gap-2'>
+                      <Text variant='label'>This invoice will be</Text>
+                      <StatusChip status={result} />
+                    </View>
+                    {result !== 'Paid' && (
+                      <Text variant='title' className='text-orange'>
+                        {money(left / 100)} still due
+                      </Text>
+                    )}
+                    <Text>{owesText()}</Text>
                   </View>
-                  {result !== 'Paid' && (
-                    <Text variant='title' className='text-orange'>
-                      {money(left / 100)} still due
-                    </Text>
-                  )}
-                  <Text>{owesText()}</Text>
-                </View>
+                )}
               </>
             )}
           </>
