@@ -1,11 +1,12 @@
 import Layout from 'components/layout';
+import type { NextPageWithLayout } from '@/types/page-layout';
 import ArrowLink from 'components/links/ArrowLink';
 import Seo from 'components/seo';
 import { RiAlarmWarningFill } from 'react-icons/ri';
 
-export default function NotFoundPage() {
+const NotFoundPage: NextPageWithLayout = () => {
   return (
-    <Layout>
+    <>
       <Seo templateTitle='Not Found' />
 
       <main>
@@ -22,6 +23,10 @@ export default function NotFoundPage() {
           </div>
         </section>
       </main>
-    </Layout>
+    </>
   );
-}
+};
+
+NotFoundPage.getLayout = (page) => <Layout>{page}</Layout>;
+
+export default NotFoundPage;

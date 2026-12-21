@@ -3,6 +3,7 @@
 import { Separator } from '@radix-ui/react-separator';
 import * as React from 'react';
 
+import { Loader } from '@/components/loader/loader';
 import { AppSidebar } from '@/components/sidebar/sidebar';
 import { StoreInitializer } from '@/components/store-initializer';
 import {
@@ -12,6 +13,20 @@ import {
 } from '@/components/ui/sidebar';
 
 import ProtectedRoute from '@/routes/protected-route';
+import { useAppSelector } from '@/store/hooks';
+import { useGetAllStoresQuery } from '@/store/services/store';
+import { getSelectedStore } from '@/store/slice/storeSlice';
+
+function StoreScopedContent({ children }: { children: React.ReactNode }) {
+  const selectedStore = useAppSelector(getSelectedStore);
+  const { data: storesData, isLoading: isLoadingStores } =
+    useGetAllStoresQuery();
+  const hasNoStoreToSelect = !isLoadingStores && !storesData?.data?.length;
+  // Store-scoped requests fail until a store is selected, so pages wait for StoreInitializer.
+  const isPageReady = Boolean(selectedStore) || hasNoStoreToSelect;
+
+  return isPageReady ? <>{children}</> : <Loader />;
+}
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -41,7 +56,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </div>
             </header>
             {/* Main Content */}
-            <div className='w-full'>{children}</div>
+            <div className='w-full'>
+              <StoreScopedContent>{children}</StoreScopedContent>
+            </div>
           </SidebarInset>
         </div>
       </SidebarProvider>
