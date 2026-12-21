@@ -12,7 +12,6 @@ import Box from 'lucide-react-native/icons/box';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import UserRound from 'lucide-react-native/icons/user-round';
-import Banknote from 'lucide-react-native/icons/banknote';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
 import { api } from '@/data/api';
 import { useSession } from '@/data/session';
@@ -27,7 +26,7 @@ import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
 import { LowBadge } from '@/stock/low-badge';
-import { PaymentStatus } from '@/ui/payment-status';
+import { StatusBadge } from '@/bills/status';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
 
 function useToday() {
@@ -54,10 +53,13 @@ function Header() {
         onPress={() => router.push('/stores')}
         className='border-border bg-card shrink flex-row items-center gap-2 rounded-[30px] border p-1.5 pr-3.5'
       >
-        <Image
-          source={require('../../assets/mark.png')}
-          className='size-[34px] rounded-full'
-        />
+        <View className='bg-yellow size-[34px] items-center justify-center rounded-full'>
+          <Image
+            source={require('../../assets/mark.png')}
+            resizeMode='contain'
+            className='size-6'
+          />
+        </View>
         <Text variant='label' numberOfLines={1} className='shrink'>
           {store?.name}
         </Text>
@@ -148,18 +150,14 @@ export default function Home() {
             >
               {money(data.stats.totalDue)}
             </Text>
-            <View className='mt-1.5 flex-row items-center justify-between gap-2'>
-              <Button size='sm' onPress={() => router.push('/bill/collect')}>
-                <Icon as={Banknote} />
-                <Text>Take payment</Text>
-              </Button>
+            <View className='mt-1.5 flex-row justify-end'>
               <Button
                 variant='link'
                 size='sm'
                 accessibilityRole='link'
                 onPress={() => router.navigate('/customers?filter=due')}
               >
-                <Text className='text-foreground text-base'>See who owes</Text>
+                <Text className='text-foreground'>See who owes</Text>
                 <Icon as={ChevronRight} size={18} />
               </Button>
             </View>
@@ -207,12 +205,7 @@ export default function Home() {
                       </Tile>
                     }
                     trailing={
-                      <View className='items-end gap-1'>
-                        <LowBadge value={item.quantity} units={item.units} />
-                        <Text variant='link' className='text-blue'>
-                          Add stock
-                        </Text>
-                      </View>
+                      <LowBadge value={item.quantity} units={item.units} />
                     }
                   />
                 </Fragment>
@@ -238,10 +231,12 @@ export default function Home() {
                       '#' + bill.invoiceNumber + ' · ' + formatDate(bill.date)
                     }
                     trailing={
-                      <View className='items-end'>
-                        <Text variant='amount'>{money(bill.totalAmount)}</Text>
-                        <PaymentStatus status={bill.status} />
-                      </View>
+                      <>
+                        <Text variant='amount' numberOfLines={1}>
+                          {money(bill.totalAmount)}
+                        </Text>
+                        <StatusBadge status={bill.status} />
+                      </>
                     }
                   />
                 </Fragment>
