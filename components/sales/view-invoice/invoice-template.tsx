@@ -221,8 +221,7 @@ const InvoiceTemplate: React.FC = () => {
                 alt='SRD Logo'
                 width={84}
                 height={20}
-                // The logo is transparent; the share image would draw that as black.
-                className='h-auto w-16 bg-white sm:w-auto'
+                className='h-auto w-16 sm:w-auto'
               />
               <h2 className='font-serif text-3xl sm:text-5xl'>SRD</h2>
               <Image
