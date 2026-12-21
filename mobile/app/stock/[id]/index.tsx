@@ -95,7 +95,9 @@ function Details({ item, loadError }: ItemState) {
         {low && <LowBadge value={inStock} />}
         <Text variant='title'>{name}</Text>
         <Card className='items-center gap-2 p-4'>
-          <Text variant='hint'>In stock</Text>
+          <Text variant='hint' className='text-muted-foreground'>
+            In stock
+          </Text>
           <View className='max-w-full flex-row items-baseline gap-2'>
             <Text
               variant='title'
@@ -112,7 +114,7 @@ function Details({ item, loadError }: ItemState) {
               {unit}
             </Text>
           </View>
-          <Text variant='hint' className='text-center'>
+          <Text variant='hint' className='text-muted-foreground text-center'>
             Items below {lowThreshold} show on Home under Running low.
           </Text>
           <View className='mt-2 flex-row gap-3'>

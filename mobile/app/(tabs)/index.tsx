@@ -19,12 +19,7 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-import {
-  formatDate,
-  money,
-  indiaDay,
-  pricePer,
-} from '@/format';
+import { formatDate, money, indiaDay, pricePer } from '@/format';
 import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
@@ -186,7 +181,9 @@ export default function Home() {
                     trailing={
                       <View className='items-end gap-1'>
                         <LowBadge value={item.quantity} units={item.units} />
-                        <Text variant='link'>Add stock</Text>
+                        <Text variant='link' className='text-blue'>
+                          Add stock
+                        </Text>
                       </View>
                     }
                   />
