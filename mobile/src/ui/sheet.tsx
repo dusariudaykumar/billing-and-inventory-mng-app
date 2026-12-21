@@ -95,10 +95,17 @@ export function Sheet({
     target.measureInWindow((_x, inputY, _width, inputHeight) => {
       footerBox.current?.measureInWindow((_left, footerY) => {
         headerBox.current?.measureInWindow((_l, headerY, _w, headerHeight) => {
-          // Never so far that the top of the field goes under the title.
+          // Never so far that the top of the field goes under the title; a field already under it comes back down.
           const roomAbove = inputY - (headerY + headerHeight + 8);
-          const move = Math.min(inputY + inputHeight + 16 - footerY, roomAbove);
-          if (move > 0) scroll.current?.scrollTo({ y: scrollY.current + move });
+          const hiddenBelow = inputY + inputHeight + 16 - footerY;
+          const move =
+            roomAbove < 0
+              ? roomAbove
+              : Math.min(Math.max(hiddenBelow, 0), roomAbove);
+          if (move !== 0)
+            scroll.current?.scrollTo({
+              y: Math.max(0, scrollY.current + move),
+            });
         });
       });
     });
@@ -204,7 +211,9 @@ export function Sheet({
             // Title and Close stay in view while a long form scrolls.
             stickyHeaderIndices={[0]}
             contentContainerClassName='gap-3 px-5'
-            contentContainerStyle={{ paddingBottom: bottomPadding + keyboardRoom }}
+            contentContainerStyle={{
+              paddingBottom: bottomPadding + keyboardRoom,
+            }}
           >
             <View
               ref={headerBox}
@@ -252,7 +261,7 @@ export function useKeyboardHeight() {
   const [height, setHeight] = useState(0);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (event) =>
-      setHeight(event.endCoordinates.height)
+      setHeight(event.endCoordinates.height),
     );
     const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
     return () => {
