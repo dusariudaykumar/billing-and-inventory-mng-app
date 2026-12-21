@@ -23,7 +23,7 @@ export function WhatsAppChoiceDialog({
         if (!next) onAnswer(null);
       }}
     >
-      <AlertDialogContent className='bg-card mx-5 w-full max-w-[480px] gap-4 rounded-[28px] p-6'>
+      <AlertDialogContent className='bg-card mx-4 max-w-[480px] gap-4 self-stretch rounded-[28px] p-6'>
         <AlertDialogTitle asChild>
           <Text variant='heading'>Send with</Text>
         </AlertDialogTitle>

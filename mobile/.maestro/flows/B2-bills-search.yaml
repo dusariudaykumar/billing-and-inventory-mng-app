@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "B2 Search bills by invoice number, customer name and phone digits; no match shows Clear search"
+name: "B2 Search bills by invoice number, customer name and phone digits; no match is cleared with the X in the box"
 tags: [u3b, bills]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -57,7 +57,7 @@ onFlowStart:
     timeout: 15000
 - tapOn:
     text: "Clear search"
-    index: 1
+    index: 0
 - extendedWaitUntil:
     visible: "#0030 · 2 items"
     timeout: 15000

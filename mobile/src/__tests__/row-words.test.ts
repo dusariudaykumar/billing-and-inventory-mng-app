@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   dayTotalLabel,
   matchedPhone,
+  nameNeedsFullWidth,
   partsThatFit,
 } from '../bills/row-words.ts';
 
@@ -35,8 +36,32 @@ test('parts that fit: all, some, and always the first', () => {
   assert.equal(partsThatFit(30, [50, 60, 70]), 1);
 });
 
-test('the day total says it covers every bill during a search', () => {
-  assert.equal(dayTotalLabel('Today', true), 'All bills today ');
-  assert.equal(dayTotalLabel('Yesterday', true), 'All bills that day ');
+test('a search day total names the day plainly', () => {
+  assert.equal(dayTotalLabel('Today', true), 'All bills today');
+  assert.equal(dayTotalLabel('Yesterday', true), 'All bills yesterday');
+  assert.equal(dayTotalLabel('Monday, 14 Dec', true), 'All bills that day');
   assert.equal(dayTotalLabel('Today', false), '');
+});
+
+test('a name that wraps cleanly in two lines stays beside the amount', () => {
+  assert.equal(
+    nameNeedsFullWidth(['Sri Venkateswara ', 'Traders'], 2),
+    false
+  );
+});
+
+test('a name longer than the allowed lines takes the full width', () => {
+  assert.equal(nameNeedsFullWidth(['Heavy duty DTH ', 'hammer 6 inch ', 'with shank'], 2), true);
+});
+
+test('a word broken across lines takes the full width', () => {
+  assert.equal(nameNeedsFullWidth(['Sri Venkates', 'wara Lakshmi'], 2), true);
+});
+
+test('one lone word on line 1 takes the full width', () => {
+  assert.equal(nameNeedsFullWidth(['Sri ', 'Venkateswara'], 2), true);
+});
+
+test('a one-line name stays beside the amount', () => {
+  assert.equal(nameNeedsFullWidth(['Ravi Kumar'], 2), false);
 });

@@ -18,8 +18,9 @@ onFlowStart:
     timeout: 15000
 - tapOn: "Take payment"
 - extendedWaitUntil:
-    visible: "Invoice #0011 · Gopal Drilling"
+    visible: "Invoice #0011"
     timeout: 10000
+- assertVisible: "Gopal Drilling"
 - assertVisible: "Still due"
 - assertVisible: "₹4,900"
 - assertVisible: "of ₹8,100"

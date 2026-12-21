@@ -67,13 +67,30 @@ export default function SendInvoice() {
         )}
         {!html && !invoice.error && <SkeletonRows count={4} />}
         {html && (
-          <WebView
-            source={{ html }}
-            setBuiltInZoomControls
-            setDisplayZoomControls={false}
-            javaScriptEnabled={false}
-            style={{ flex: 1, borderRadius: 8 }}
-          />
+          <View className='flex-1'>
+            <WebView
+              source={{ html }}
+              setBuiltInZoomControls
+              setDisplayZoomControls={false}
+              javaScriptEnabled={false}
+              // The phone's text size must not change the preview; the sent PDF ignores it.
+              textZoom={100}
+              style={{ flex: 1, borderRadius: 8 }}
+            />
+            {/* Over the bottom of the paper, so the bill stays the main content at large text. */}
+            {send.error && (
+              <View className='absolute bottom-2 left-2 right-2'>
+                <ErrorCard
+                  error={send.error}
+                  retry={
+                    send.error.canRetry
+                      ? () => send.run(send.error!.action)
+                      : undefined
+                  }
+                />
+              </View>
+            )}
+          </View>
         )}
         {html && (
           <Text
@@ -87,16 +104,6 @@ export default function SendInvoice() {
           <Text className='text-mint dark:text-green text-center'>
             {send.notice}
           </Text>
-        )}
-        {send.error && (
-          <ErrorCard
-            error={send.error}
-            retry={
-              send.error.canRetry
-                ? () => send.run(send.error!.action)
-                : undefined
-            }
-          />
         )}
       </View>
       {/* Fixed widths per row, so a spinner in one button moves nothing. */}

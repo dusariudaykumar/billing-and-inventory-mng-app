@@ -7,6 +7,7 @@ import { money } from '@/format';
 import { cn } from '@/lib/utils';
 import { dayLabel } from './days';
 import { FittingParts } from './fitting-parts';
+import { NameAndAmount } from './name-and-amount';
 import { dayTotalLabel, matchedPhone } from './row-words';
 import { StatusBadge } from './status';
 
@@ -22,13 +23,17 @@ export function DayHeader({
   search: string;
 }) {
   const label = dayLabel(day);
+  const totalLabel = dayTotalLabel(label, !!search);
   return (
     <View className='flex-row flex-wrap items-center justify-between gap-x-2 pb-2.5 pt-5'>
       <Text variant='label'>{label}</Text>
-      {/* ml-auto keeps the total on the right when it wraps under the day. */}
-      <Text variant='hint' className='ml-auto'>
-        {dayTotalLabel(label, !!search) + money(total)}
-      </Text>
+      {/* ml-auto keeps the total on the right when it wraps under the day; the amount never splits. */}
+      <View className='ml-auto flex-row flex-wrap items-center justify-end gap-x-1'>
+        {!!totalLabel && <Text variant='hint'>{totalLabel}</Text>}
+        <Text variant='hint' numberOfLines={1}>
+          {money(total)}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -70,22 +75,15 @@ export function BillCard({
         android_ripple={{ color: '#80808033' }}
         className='bg-card min-h-[66px] gap-1 px-4 py-3'
       >
-        {/* The name keeps at least 45% (about 12 letters); a longer amount wraps under it, on the right. */}
-        <View className='flex-row flex-wrap items-start gap-x-3'>
-          <Text
-            variant='label'
-            numberOfLines={2}
-            className='min-w-[45%] shrink grow'
-          >
-            {customer?.companyName || customer?.name || 'Customer unavailable'}
-          </Text>
-          <Text variant='amount' numberOfLines={1} className='ml-auto shrink-0'>
-            {money(bill.totalAmount)}
-          </Text>
-        </View>
-        <View className='flex-row items-center gap-3'>
+        <NameAndAmount
+          name={customer?.companyName || customer?.name || 'Customer deleted'}
+          amount={money(bill.totalAmount)}
+          nameLines={2}
+          nameClassName={cn(!customer && 'font-body text-muted-foreground')}
+        />
+        <View className='flex-row flex-wrap items-center gap-x-3 gap-y-1'>
           <FittingParts parts={parts} />
-          <View className='shrink-0'>
+          <View className='ml-auto shrink-0'>
             <StatusBadge status={bill.status} due={bill.dueAmount} />
           </View>
         </View>
