@@ -95,40 +95,40 @@ const getCustomersWithDues = async (storeId: mongoose.Types.ObjectId) => {
         lastInvoiceDate: { $max: '$invoiceDate' },
       },
     },
-    { $sort: { dueAmount: -1 } },
+    {
+      $lookup: {
+        from: Customer.collection.name,
+        let: { customerId: '$_id' },
+        pipeline: [
+          {
+            $match: {
+              $expr: { $eq: ['$_id', '$$customerId'] },
+              storeId,
+              isActive: true,
+            },
+          },
+        ],
+        as: 'customer',
+      },
+    },
+    { $unwind: '$customer' },
+    // Deleted customers are dropped above, before the top 5 is taken; the name keeps equal dues in one order.
+    { $sort: { dueAmount: -1, 'customer.name': 1, _id: 1 } },
     { $limit: 5 },
   ]);
 
-  // Get customer details for these customers
-  const customerIds = customerDues.map((item) => item._id);
-  const customers = await Customer.find({
-    _id: { $in: customerIds },
-    storeId,
-    isActive: true,
-  }).lean();
-
-  // Combine customer details with dues info
-  return customerDues
-    .map((due) => {
-      const customer = customers.find(
-        (c) => c._id.toString() === due._id.toString()
-      );
-      if (!customer) return null;
-
-      return {
-        id: customer._id,
-        name: customer.name,
-        companyName: customer.companyName,
-        contactInfo: {
-          phone: customer.contactDetails?.phone,
-          email: customer.contactDetails?.email,
-        },
-        dueAmount: due.dueAmount,
-        invoiceCount: due.invoiceCount,
-        lastInvoiceDate: due.lastInvoiceDate,
-      };
-    })
-    .filter(Boolean);
+  return customerDues.map(({ customer, ...due }) => ({
+    id: customer._id,
+    name: customer.name,
+    companyName: customer.companyName,
+    contactInfo: {
+      phone: customer.contactDetails?.phone,
+      email: customer.contactDetails?.email,
+    },
+    dueAmount: due.dueAmount,
+    invoiceCount: due.invoiceCount,
+    lastInvoiceDate: due.lastInvoiceDate,
+  }));
 };
 
 /**
