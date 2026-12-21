@@ -97,6 +97,7 @@ const config: ExpoConfig = {
       },
     ],
     './plugins/with-prepared-text-layout.js',
+    './plugins/with-display-config-changes.js',
   ],
 };
 
