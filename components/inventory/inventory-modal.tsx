@@ -32,6 +32,7 @@ interface Props {
   OnClose: () => void;
   item?: Inventory;
   onSubmit: (item: AddNewItemToInventoryPayload) => void;
+  formError?: string;
 }
 
 const DEFAULT_VALUES = {
@@ -47,6 +48,7 @@ export const ItemModal: React.FC<Props> = ({
   isOpen,
   item,
   onSubmit,
+  formError,
 }) => {
   const form = useForm<InventoryFormData>({
     resolver: zodResolver(inventorySchema),
@@ -213,6 +215,12 @@ export const ItemModal: React.FC<Props> = ({
               )}
             />
           </div>
+
+          {formError && (
+            <p role='alert' className='text-sm text-red-500'>
+              {formError}
+            </p>
+          )}
 
           {/* Submit Button */}
           <div className='flex justify-end'>
