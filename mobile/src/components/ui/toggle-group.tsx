@@ -20,9 +20,8 @@ function ToggleGroup({
   return (
     <ToggleGroupPrimitive.Root
       className={cn(
-        'flex flex-row items-center rounded-md shadow-none',
+        'flex flex-row items-center rounded-md',
         Platform.select({ web: 'w-fit' }),
-        variant === 'outline' && 'shadow-sm shadow-black/5',
         className
       )}
       {...props}>
@@ -75,7 +74,7 @@ function ToggleGroupItem({
           }),
           props.disabled && 'opacity-50',
           ToggleGroupPrimitive.utils.getIsSelected(value, props.value) && 'border-primary bg-primary',
-          'min-w-0 shrink-0 rounded-none shadow-none',
+          'min-w-0 shrink-0 rounded-none',
           isFirst && 'rounded-l-md',
           isLast && 'rounded-r-md',
           (context.variant === 'outline' || variant === 'outline') && 'border-l-0',
