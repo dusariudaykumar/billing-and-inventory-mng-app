@@ -102,6 +102,7 @@ export function CollectFrom({
             {index > 0 && <Separator />}
             <ListRow
               title={customer.companyName || customer.name}
+              onPress={() => router.push(`/customers/${customer.id}`)}
               leading={
                 <Tile className='rounded-full'>
                   <Text variant='label'>

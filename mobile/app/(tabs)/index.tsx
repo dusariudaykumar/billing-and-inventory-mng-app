@@ -10,6 +10,7 @@ import {
 import { router } from 'expo-router';
 import Box from 'lucide-react-native/icons/box';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import UserRound from 'lucide-react-native/icons/user-round';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
 import { api } from '@/data/api';
@@ -132,7 +133,17 @@ export default function Home() {
         {isLoading && <SkeletonRows />}
         {data && (
           <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
-            <Text variant='label'>To collect</Text>
+            <View className='flex-row items-center justify-between'>
+              <Text variant='label'>To collect</Text>
+              <Badge className='bg-foreground/10'>
+                <Text className='text-foreground'>
+                  {data.stats.customersWithDuesCount}{' '}
+                  {data.stats.customersWithDuesCount === 1
+                    ? 'customer'
+                    : 'customers'}
+                </Text>
+              </Badge>
+            </View>
             <Text
               variant='title'
               adjustsFontSizeToFit
@@ -141,6 +152,16 @@ export default function Home() {
             >
               {money(data.stats.totalDue)}
             </Text>
+            <Button
+              variant='link'
+              size='sm'
+              accessibilityRole='link'
+              className='mt-1.5 self-end'
+              onPress={() => router.navigate('/customers?filter=due')}
+            >
+              <Text className='text-foreground text-base'>See who owes</Text>
+              <Icon as={ChevronRight} size={18} />
+            </Button>
           </View>
         )}
         {today.currentData && (
