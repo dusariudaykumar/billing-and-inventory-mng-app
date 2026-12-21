@@ -102,10 +102,11 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 ## New bill, step 1: items
 
 - Header `New bill`, `#0031` (last invoice number + 1).
-- Search placeholder `Search stock, or type a new item` **(U3a wording)**; it clears after an item is added.
-- Buttons `New item to stock`, `Custom item`, `Service` (outline, icon and label; the row wraps).
-- Stock rows: name, `₹2,750 · 3 left`, or `₹780 · 0 in stock` at zero. Tapping a row adds one; items already on the bill leave this list.
-- `On this bill`, `Tap a line to change price`. Line: name, `₹2,750 × 4 =`, `₹11,000`.
+- Search label `Search stock`, placeholder `Find or add an item` **(FX decision AU066)**; it clears after an item is added.
+- Buttons `New item to stock`, `Service`, `Custom item` (outline, icon and label; one row that scrolls sideways, the next button partly visible).
+- Stock rows: name with `Add` beside it; below, full width: `₹2,750 · 3 left`, `₹780 · 0 in stock` at zero, or `₹780 · 6 pcs short` (red) below zero. Tapping a row adds one; items already on the bill leave this list.
+- `On this bill`, `Tap a line to change price`. Line: name, `₹2,750 × 4 =`, `₹11,000`; a measured item keeps its unit: `₹9,200.50 × 3.125 m`.
+- Removing a line (swipe left, or `Remove from bill`) shows `Line removed.` with `Undo` above the footer for five seconds. Undo puts the line back in its place.
 - Quiet note under a line above stock: `Stock shows 3. It will show −1.` It never blocks.
 - Footer: `2 lines`, `₹14,200`, `Next` **(decided in UI3: also when a customer is already chosen; editing a bill shows `Done`)**.
 
@@ -115,7 +116,8 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - `Price on this bill`; `Back to usual ₹1,850` (shown when the price differs).
 - `How many` (`How many KG` for KG items).
 - Switch `Make ₹1,900 the usual price`; text `Stock price changes from ₹1,850 to ₹1,900 when the invoice is made. Leave this off for a one-time price.`
-- `Line total` `₹3,800`; buttons `Update line`, `Remove from bill`.
+- `Line total` `₹3,800`; button `Update line`; text action `Remove from bill` (red, under the total, existing lines only).
+- Typed rupees are grouped as typed (`1,550.75`). With typed changes, swipe down and tap outside do nothing; Back and Close ask `Discard changes?`.
 - On step 3, a line with a new usual price shows `new usual price`.
 
 ## Custom item sheet (decided; spec has none)
@@ -135,16 +137,16 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - `2 lines on this bill`, `₹14,200`.
 - `New customer`, `Add them and use them on this bill`.
 - Search placeholder `Name or phone number` **(decided: same as the Customers tab, because search covers phones)**.
-- `Recent customers` (customers of the latest bills); row: business name, `98765 99001 · ₹6,380 due` or `98765 20202 · no dues`.
+- `Recent customers` (customers of the latest bills); row: business name, `98765 99001 · ₹6,380 due` or `98765 20202 · no dues`; when phone and due do not fit on one line, the due moves to its own line. While the search has the keyboard, the bill summary hides and matches come before `New customer`.
 - New customer sheet: the shared customer form; button `Save and use on this bill`.
 
 ## Step 3: check
 
-- Customer card: name, phone, `Already owes ₹9,170` or `Owes nothing`; `Change`.
+- Customer card: name and `Change` on one row; phone; `Already owes ₹9,170`, `Owes nothing`, or on Edit bill `Owes ₹9,170 in total`.
 - `Items`, `Add more`; lines as on bill detail.
 - Rows that open a one-field sheet with a `Done` button: `Discount` (field `Discount on this bill`), `Vehicle number`, `Invoice date` (value `Today, 20 Dec`), `Note` (`Optional, kept with the bill`; field help `Kept with the bill. Not printed.`), `Invoice number` (value `#0031`, editable).
 - `Subtotal`, `Discount` `− ₹400`, `Total`.
-- Button `Generate invoice · ₹6,500`; line `Stock goes down now. You can take payment next, or later.`
+- Button `Generate invoice · ₹6,500`; when the amount does not fit in the button, a `Total` `₹10,00,04,800.25` row shows above it and the button reads `Generate invoice`. Line `Stock goes down now. You can take payment next, or later.` (Edit bill: `Save changes`, `Stock moves only if you changed the items.`)
 
 ## Generate failed
 
@@ -154,11 +156,11 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 
 ## Bill saved
 
-- `Done`; `Invoice #0031 is ready`; `Ravi Teja Borewells · ₹14,000`; `Not paid yet` (or the status word after a payment).
+- `Done` (fixed at the top); `Invoice #0031 is ready` (the number shows at once, before the invoice loads); `Ravi Teja Borewells · ₹14,000`, or the amount on its own line under a long name; `Not paid yet` (or the status word after a payment).
 - `Getting paid now?`, `Optional. Take it before you send, so the invoice shows the payment.`, `Take payment`.
 - `Send on WhatsApp`, `Sends the invoice PDF to 98765 43210`; `Print`; `Other apps`.
 - `Stock updated`: item name and `34 → 30`; price change: `Drill rod 6 ft price`, `₹3,200 → ₹3,300`.
-- `Start next bill`.
+- `Start next bill` (fixed at the bottom).
 
 ## Payment sheet
 

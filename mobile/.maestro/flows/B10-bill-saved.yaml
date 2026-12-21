@@ -96,6 +96,6 @@ onFlowStart:
     element: "Start next bill"
 - tapOn: "Start next bill"
 - extendedWaitUntil:
-    visible: "Search stock, or type a new item"
+    visible: "Find or add an item"
     timeout: 10000
 - assertNotVisible: "Button bit 45 mm"
