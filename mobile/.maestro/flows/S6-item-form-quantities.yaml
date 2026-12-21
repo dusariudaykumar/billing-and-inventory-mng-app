@@ -31,7 +31,7 @@ onFlowStart:
 - inputText: "2.5"
 - tapOn: "Save item"
 - extendedWaitUntil:
-    visible: "Enter a whole number of pieces."
+    visible: "Pieces must be a whole number."
     timeout: 5000
 - tapOn: "KG"
 - assertVisible: "Profit ₹75 per KG \\(21%\\)"
@@ -41,7 +41,7 @@ onFlowStart:
 - inputText: "2.1254"
 - tapOn: "Save item"
 - extendedWaitUntil:
-    visible: "Enter a quantity with up to three decimal places."
+    visible: "Use at most 3 digits after the point."
     timeout: 5000
 - tapOn:
     id: "input-kg-in-stock-now"

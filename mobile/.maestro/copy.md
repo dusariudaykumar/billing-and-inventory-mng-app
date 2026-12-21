@@ -7,6 +7,7 @@ Builders use these words exactly. Where the spec (`spec/html/*.html`) has the co
 - Money: `₹` with Indian grouping, no decimals when whole: `₹1,59,480`, `₹57,880`, `₹5,740`; two decimals only when there are paise: `₹12.50`. The invoice PDF always shows two decimals: `₹8,100.00`.
 - A negative discount line: `− ₹400` (minus sign U+2212, a space, then the amount).
 - Quantities: pieces are whole numbers. KG takes up to 3 decimals and shows without trailing zeros or float noise: `2.5`, `2.425`, `0.2`, never `2.4250` or `2.4249999`.
+- Number rule, every typed amount and quantity: commas and outer spaces are ignored (`1,250` is 1250). Refusals: `Enter an amount.` / `Enter a quantity.`, `Enter numbers only.`, `The amount cannot be less than zero.` / `The quantity cannot be less than zero.`, `Enter an amount above zero.` / `Enter a quantity above zero.`, `Use at most 2 digits after the point.` (3 for quantities not in pieces), `Pieces must be a whole number.`, `That amount is too large to save.`
 - Units shown: `pcs` for Piece and pcs, `KG` for KG and kg (any case), anything else as stored (`L`, `m`, `can`).
 - Phone numbers: two groups of five digits: `98765 43210`.
 - Dates: `13 Nov` in rows; day headers `Today`, `Yesterday`, else a label that contains `<D Mon>` (spec `Monday, 14 Dec`; PR #4's `Mon, 14 Dec, 2026` also passes); Home date `<Weekday>, <D Month>` (`Sunday, 20 December`). All dates in Asia/Kolkata.
@@ -30,6 +31,7 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 
 - `SRD Billing`, `Bills, stock and dues for every SRD store.`
 - Fields `Email`, `Password` with `Show` / `Hide`; button `Sign in`.
+- An email with no `@` or no domain: `Enter a valid email address.` under `Email`, before sending.
 - `Forgot password? Ask the owner to reset it.`, `You stay signed in on this phone for 7 days.`
 - Link `Create account` switches to sign-up: fields `Full name`, `Email`, `Password`; button `Create account`; hint `Use an approved email address.`; link `Back to sign in`.
 - Server sentences shown as is: `Account not found`, `Incorrect password`, `Signup not allowed for this email`, `Signup successful! You can now log in.` After a successful sign-up the screen returns to sign-in with the email kept.
@@ -159,9 +161,9 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 
 - Title `Take payment`; `Invoice #0011 · Gopal Drilling`.
 - `Still due` `₹4,900` `of ₹8,100` (a bill just made, with nothing paid: `To pay` `₹14,000`).
-- `Received now` (₹ prefix), chip `Full ₹4,900`.
+- `Received now` (₹ prefix) shows Indian grouping while typing (`12,48,749.25`), chip `Full ₹4,900`.
 - `How did they pay?`: `Cash`, `UPI`, `Card`, `Bank` (`Bank` saves as `Bank Transfer`).
-- `This invoice will be` + status word.
+- `This invoice will be` + status word, shown only while the amount is valid; otherwise the field shows its number-rule reason.
 - `<Business> will still owe ₹8,170 on 3 bills.` (all their dues after this payment; bills that still have a due) or `<Business> will owe nothing.` **(decided: one rule instead of the spec's two phrasings)**
 - More than due: `That is more than the ₹320 due.` and Save does nothing **(decided)**.
 - `Save payment`; `The invoice updates. Send it again so they get the new copy.`
@@ -199,7 +201,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 - `Change stock`; `Button bit 38 mm` (one line, ends in … when long) and ` · 6 pcs now` (never cut); `Add` / `Remove`; field `Quantity`; chips `+5`, `+10`, `+20`, `+50` (each adds to the field).
 - Result `21 pcs` (`2.625 KG`) and `after saving`; button `Save`; toast `Stock updated.`
-- Server refusal shown as is: `Only 17 in stock. Cannot remove 30.`
+- Remove more than in stock: `Only 17 pcs in stock.` under the field, `Save` disabled. A server refusal (stock changed on another device) is shown as is, `Only 17 in stock. Cannot remove 30.`, and `Save` stays on screen, disabled until the amount changes.
 
 ## Item form (create and edit)
 
@@ -207,7 +209,8 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - Profit line: `Profit ₹300 per piece (25%)` / `Profit ₹75 per KG (21%)`.
 - Stock field `Pieces in stock now` / `KG in stock now` (create only).
 - Button `Save item`; toast `Item saved.`
-- Checks: `Enter an item name.`, `Enter a price above zero with up to two decimal places.`, `Enter a whole number of pieces.`, `Enter a quantity with up to three decimal places.`
+- Checks: `Enter an item name.`; prices and stock follow the number rule at the top of this file.
+- A name already used: the server's `Item already exists in the inventory.` under `Item name`, no Retry; it goes when the name changes.
 
 ## Customers tab
 
@@ -241,4 +244,5 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - Title `Suppliers`; search placeholder `Name or business`; row: business name, `Narsimha Rao · 98480 11111`.
 - Button `Add supplier`; sheet `New supplier` / `Edit supplier` with the customer form's fields; `Save supplier`; toast `Supplier saved.`
 - Tapping a supplier opens `Edit supplier`, which has `Delete supplier`; sheet `Delete Deccan Drill Spares?`, `They leave the Suppliers list. You cannot undo this.`, `Keep supplier`, `Delete supplier` (`confirm-delete-supplier`); toast `Supplier deleted.`
+- A failed delete: one card `Deccan Drill Spares was not deleted. Could not reach the server. Check your connection.` with `Retry`, which sends the delete again.
 - No match `No suppliers match your search.`; empty `No suppliers yet.`

@@ -13,8 +13,6 @@ import { useCSSVariable } from 'uniwind';
 import * as Haptics from 'expo-haptics';
 import Search from 'lucide-react-native/icons/search';
 import Plus from 'lucide-react-native/icons/plus';
-import Wrench from 'lucide-react-native/icons/wrench';
-import PackagePlus from 'lucide-react-native/icons/package-plus';
 import Pencil from 'lucide-react-native/icons/pencil';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
@@ -30,6 +28,7 @@ import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { FormField } from '@/ui/form-field';
 import { ListRow } from '@/ui/list';
 import { motion } from '@/ui/motion';
+import { AddChipRow } from './add-chip-row';
 import {
   addStockItem,
   changeLine,
@@ -115,68 +114,70 @@ function LineRow({
           accessibilityHint='Change price or quantity'
           onPress={onOpen}
           android_ripple={{ color: '#80808033' }}
-          className='flex-row items-start gap-3 p-4'
+          className='gap-1 p-4'
         >
-          <View className='flex-1 gap-1'>
-            <LineName line={line} />
-            {/* The pencil sits inside the text so it stays beside the amount when the line wraps. */}
-            <Text variant='hint'>
-              {line.kind !== 'service' && rateText(line) + ' = '}
-              <Text variant='hint' className='font-label text-foreground'>
-                {money(lineAmount(line) / 100) + '\u00a0'}
+          <View className='flex-row items-start gap-3'>
+            <View className='flex-1'>
+              <LineName line={line} />
+            </View>
+            {line.kind === 'service' ? null : isKg(line.units) ? (
+              <Text variant='label' className='pt-0.5'>
+                {countText(line.quantity)}
+                {'\u00a0'}KG
               </Text>
-              <Icon as={Pencil} size={15} className='text-blue' />
-            </Text>
-            {short && line.kind === 'stock' && (
-              <View className='flex-row items-start gap-1.5'>
-                <Icon
-                  as={TriangleAlert}
-                  size={15}
-                  className='text-amber mt-0.5'
-                />
-                <Text variant='hint' className='text-amber flex-1'>
-                  Stock shows {countText(line.stock!.quantity)}. It will show{' '}
-                  {countText(after!)}.
-                </Text>
-              </View>
-            )}
-            {line.kind === 'stock' && line.removedFromStock && (
-              <View className='gap-2'>
-                <Text variant='hint' className='text-red'>
-                  {line.removedFromStock}
-                </Text>
-                <View className='flex-row items-center gap-2'>
-                  <Button
-                    variant='destructive'
-                    size='sm'
-                    className='flex-1'
-                    onPress={onRemove}
-                  >
-                    <Text>Remove</Text>
-                  </Button>
-                  <Button
-                    variant='secondary'
-                    size='sm'
-                    className='flex-1'
-                    onPress={onReplace}
-                  >
-                    <Text>Replace</Text>
-                  </Button>
-                </View>
-              </View>
+            ) : (
+              <Stepper
+                label={line.name}
+                value={line.quantity}
+                onChange={onQuantity}
+              />
             )}
           </View>
-          {line.kind === 'service' ? null : isKg(line.units) ? (
-            <Text variant='label' className='pt-0.5'>
-              {countText(line.quantity)}
-              {'\u00a0'}KG
+          {/* The pencil sits inside the text so it stays beside the amount when the line wraps. */}
+          <Text variant='hint'>
+            {line.kind !== 'service' && rateText(line) + ' = '}
+            <Text variant='hint' className='font-label text-foreground'>
+              {money(lineAmount(line) / 100) + '\u00a0'}
             </Text>
-          ) : (
-            <Stepper
-              label={line.name}
-              value={line.quantity}
-              onChange={onQuantity}
-            />
+            <Icon as={Pencil} size={15} className='text-blue' />
+          </Text>
+          {short && line.kind === 'stock' && (
+            <View className='flex-row items-start gap-1.5'>
+              <Icon
+                as={TriangleAlert}
+                size={15}
+                className='text-amber mt-0.5'
+              />
+              <Text variant='hint' className='text-amber flex-1'>
+                Stock shows {countText(line.stock!.quantity)}. It will show{' '}
+                {countText(after!)}.
+              </Text>
+            </View>
+          )}
+          {line.kind === 'stock' && line.removedFromStock && (
+            <View className='gap-2'>
+              <Text variant='hint' className='text-red'>
+                {line.removedFromStock}
+              </Text>
+              <View className='flex-row items-center gap-2'>
+                <Button
+                  variant='destructive'
+                  size='sm'
+                  className='flex-1'
+                  onPress={onRemove}
+                >
+                  <Text>Remove</Text>
+                </Button>
+                <Button
+                  variant='secondary'
+                  size='sm'
+                  className='flex-1'
+                  onPress={onReplace}
+                >
+                  <Text>Replace</Text>
+                </Button>
+              </View>
+            </View>
           )}
         </Pressable>
       </Animated.View>
@@ -352,28 +353,7 @@ export function ItemsStep({
           <Icon as={Search} size={20} className='text-muted-foreground' />
         }
       />
-      <View className='flex-row flex-wrap gap-2'>
-        <Button variant='outline' size='sm' onPress={openNewItem}>
-          <Icon as={Plus} size={20} />
-          <Text>New item to stock</Text>
-        </Button>
-        <Button
-          variant='outline'
-          size='sm'
-          onPress={() => openCustom('custom')}
-        >
-          <Icon as={PackagePlus} size={20} />
-          <Text>Custom item</Text>
-        </Button>
-        <Button
-          variant='outline'
-          size='sm'
-          onPress={() => openCustom('service')}
-        >
-          <Icon as={Wrench} size={20} />
-          <Text>Service</Text>
-        </Button>
-      </View>
+      <AddChipRow openNewItem={openNewItem} openCustom={openCustom} />
       {/* Keyed blocks move instead of mounting again, so the lines do not replay their added-line flash. */}
       {query ? [stockRows, billLines] : [billLines, stockRows]}
     </View>

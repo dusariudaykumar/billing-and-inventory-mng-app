@@ -69,10 +69,8 @@ onFlowStart:
     id: "input-quantity"
 - eraseText: 30
 - inputText: "30"
-- tapOn: "Save"
-- extendedWaitUntil:
-    visible: ".*Only 17 in stock\\. Cannot remove 30\\..*"
-    timeout: 15000
+- assertVisible: "Only 17 pcs in stock."
+- assertVisible: { text: "Save", enabled: false }
 - runScript:
     file: ../scripts/act.js
     env:

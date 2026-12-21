@@ -3,28 +3,24 @@ import { Keyboard, View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { isKg, money, toPaise, unitLabel } from '@/format';
+import { isKg, money, unitLabel } from '@/format';
+import { readPaise, readQuantity } from '@/numbers';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
-import { isPieces, quantityError } from '@/stock/quantity';
+import { isPieces } from '@/stock/quantity';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ErrorCard } from '@/ui/feedback';
 import { FormField } from '@/ui/form-field';
+import { numberField } from './number-field';
 import { Sheet } from '@/ui/sheet';
 
-const price = z
-  .string()
-  .trim()
-  .refine(
-    (value) =>
-      /^\d+(\.\d{1,2})?$/.test(value) &&
-      Number(value) > 0 &&
-      Number.isSafeInteger(toPaise(Number(value))),
-    'Enter a price above zero with up to two decimal places.'
-  );
+const readPrice = (text: string) => readPaise(text, { aboveZero: true });
+const price = numberField(readPrice);
+const readStock = (text: string, units: string) =>
+  readQuantity(text, { pieces: isPieces(units), aboveZero: false });
 
 const schema = z
   .object({
@@ -32,14 +28,19 @@ const schema = z
     sellingPrice: price,
     purchasePrice: price,
     units: z.string(),
-    quantity: z.string().trim(),
+    quantity: z.string(),
   })
   .superRefine(({ quantity, units }, context) => {
-    const message = quantity && quantityError(quantity, units);
-    if (message) {
-      context.addIssue({ code: 'custom', path: ['quantity'], message });
+    const { error } = quantity.trim()
+      ? readStock(quantity, units)
+      : { error: undefined };
+    if (error) {
+      context.addIssue({ code: 'custom', path: ['quantity'], message: error });
     }
   });
+// The server's refusal of a second item with the same name; it belongs under Item name.
+const itemExists = 'Item already exists in the inventory.';
+
 type ItemForm = z.input<typeof schema>;
 type SubmitValues = z.output<typeof schema>;
 
@@ -113,11 +114,10 @@ export function ItemSheet({
   if (loaded && !unitChoices.includes(unitOption(loaded.units))) {
     unitChoices.push(loaded.units);
   }
-  const pricesValid =
-    price.safeParse(sellingPrice).success &&
-    price.safeParse(purchasePrice).success;
-  const selling = toPaise(Number(sellingPrice));
-  const profit = selling - toPaise(Number(purchasePrice));
+  const selling = readPrice(sellingPrice).value;
+  const buying = readPrice(purchasePrice).value;
+  const pricesValid = selling !== undefined && buying !== undefined;
+  const profit = pricesValid ? selling - buying : 0;
 
   async function submitValues(values: SubmitValues) {
     if (saving.current) return;
@@ -126,8 +126,8 @@ export function ItemSheet({
     setConflictFrom(undefined);
     const details = {
       name: values.name.trim(),
-      sellingPrice: Number(values.sellingPrice),
-      purchasePrice: Number(values.purchasePrice),
+      sellingPrice: readPrice(values.sellingPrice).value! / 100,
+      purchasePrice: readPrice(values.purchasePrice).value! / 100,
     };
     const result = loaded
       ? await update({
@@ -141,11 +141,16 @@ export function ItemSheet({
       : await create({
           ...details,
           units: values.units,
-          quantity: Number(values.quantity || 0),
+          quantity: values.quantity.trim()
+            ? readStock(values.quantity, values.units).value!
+            : 0,
         });
     if (!result.data) {
       if (loaded && 'status' in result.error && result.error.status === 409) {
         setConflictFrom(loaded.updatedAt);
+      }
+      if (result.error.message === itemExists) {
+        form.setError('name', { type: 'server', message: itemExists });
       }
       saving.current = false;
       return;
@@ -163,6 +168,7 @@ export function ItemSheet({
       open={open}
       title={item ? 'Edit item' : 'New item'}
       busy={isLoading}
+      hasChanges={form.formState.isDirty}
       footer={
         <Button
           busy={isLoading}
@@ -185,7 +191,9 @@ export function ItemSheet({
         </Text>
       )}
       {loadError}
-      {error && <ErrorCard error={error} retry={save} />}
+      {error && error.message !== itemExists && (
+        <ErrorCard error={error} retry={save} />
+      )}
       <FormField control={form.control} name='name' label='Item name' sheet />
       <View className='flex-row items-start gap-3'>
         <View className='flex-1'>
@@ -228,7 +236,7 @@ export function ItemSheet({
         value={units}
         onValueChange={(value) => {
           if (value) {
-            form.setValue('units', value);
+            form.setValue('units', value, { shouldDirty: true });
             if (form.formState.isSubmitted) void form.trigger('quantity');
           }
         }}

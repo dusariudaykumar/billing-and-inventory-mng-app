@@ -34,7 +34,7 @@ onFlowStart:
 - eraseText: 30
 - inputText: "0.1254"
 - extendedWaitUntil:
-    visible: "Enter a quantity with up to three decimal places."
+    visible: "Use at most 3 digits after the point."
     timeout: 5000
 - tapOn:
     id: "input-quantity"
@@ -81,5 +81,5 @@ onFlowStart:
 - eraseText: 30
 - inputText: "1.5"
 - extendedWaitUntil:
-    visible: "Enter a whole number of pieces."
+    visible: "Pieces must be a whole number."
     timeout: 5000
