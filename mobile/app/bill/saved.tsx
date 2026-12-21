@@ -24,6 +24,7 @@ import { retryPrice, useAfterSave } from '@/bill/after-save';
 import { customerTitle } from '@/bill/draft';
 import { countText, formatPhone, StatusChip } from '@/bill/parts';
 import { useSendInvoice } from '@/bill/send';
+import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
 
 function StockCard({ invoiceId }: { invoiceId: string }) {
   const after = useAfterSave(invoiceId);
@@ -217,6 +218,7 @@ export default function BillSaved() {
           <Text>Start next bill</Text>
         </Button>
       </ScrollView>
+      <WhatsAppChoiceDialog {...send.whatsAppChoice} />
     </SafeAreaView>
   );
 }

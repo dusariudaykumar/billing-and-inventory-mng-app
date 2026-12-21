@@ -15,6 +15,7 @@ import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { invoiceHtml } from '@/bill/invoice-html';
 import { useSendInvoice } from '@/bill/send';
+import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
 
 export default function SendInvoice() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -107,6 +108,7 @@ export default function SendInvoice() {
           <Text>Other apps</Text>
         </Button>
       </View>
+      <WhatsAppChoiceDialog {...send.whatsAppChoice} />
     </SafeAreaView>
   );
 }

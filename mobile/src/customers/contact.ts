@@ -13,12 +13,8 @@ export function displayPhone(phone: string) {
     : phone;
 }
 
-export function whatsAppUrl(phone: string, message?: string) {
-  return (
-    'https://wa.me/' +
-    internationalPhone(phone) +
-    (message ? '?text=' + encodeURIComponent(message) : '')
-  );
+export function whatsAppUrl(phone: string) {
+  return 'https://wa.me/' + internationalPhone(phone);
 }
 
 /** Opens the link, or throws a sentence that says which app could not open. */

@@ -24,12 +24,12 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
-import { useSession } from '@/data/session';
 import type { CustomerDetails, UnpaidInvoices } from '@/data/types';
 import { money } from '@/format';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { displayPhone, openLink, whatsAppUrl } from '@/customers/contact';
 import { DueBills, PaidBills, takePayment } from '@/customers/detail-bills';
+import { useSendReminder } from '@/customers/reminder';
 import { goBackToCustomers } from '@/customers/navigation';
 import { billCount, shortDate } from '@/customers/words';
 import { ConfirmDelete } from '@/ui/confirm-delete';
@@ -37,12 +37,7 @@ import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { overHeader, useToastAfterSheet } from '@/ui/toaster';
-
-function reminderText(due: number, bills: number, storeName: string) {
-  return `Namaste. ${money(due)} is pending on ${billCount(
-    bills
-  )} at SRD ${storeName}. Please pay when you can.`;
-}
+import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
 
 function showError(failure: Error) {
   toast(failure.message);
@@ -55,7 +50,7 @@ function OwesCard({
   customer: CustomerDetails;
   dues: UnpaidInvoices;
 }) {
-  const storeName = useSession()?.store?.name ?? '';
+  const reminder = useSendReminder(customer, dues);
   const { invoiceCount, totalDueAmount } = dues.stats;
   if (!invoiceCount) {
     return (
@@ -70,7 +65,6 @@ function OwesCard({
     );
   }
   const oldest = dues.invoices[dues.invoices.length - 1].date;
-  const message = reminderText(totalDueAmount, invoiceCount, storeName);
   return (
     <View className='gap-2'>
       <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
@@ -88,18 +82,14 @@ function OwesCard({
         </Text>
         <Button
           className='mt-2.5'
-          disabled={!customer.phone}
-          onPress={() =>
-            openLink(whatsAppUrl(customer.phone, message), 'WhatsApp').catch(
-              showError
-            )
-          }
+          busy={reminder.busy}
+          onPress={() => reminder.sendReminder().catch(showError)}
         >
           <Icon as={MessageCircle} className='text-primary-foreground' />
           <Text>Send reminder on WhatsApp</Text>
         </Button>
       </View>
-      <Text variant='hint'>Message: “{message}”</Text>
+      <WhatsAppChoiceDialog {...reminder.whatsAppChoice} />
     </View>
   );
 }
