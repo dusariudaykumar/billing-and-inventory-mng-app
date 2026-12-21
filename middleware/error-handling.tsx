@@ -12,7 +12,11 @@ export const errorHandlingMiddleware: Middleware =
   (api: MiddlewareAPI) => (next) => (action: any) => {
     if (isRejectedWithValue(action)) {
       const data = action?.payload?.data;
-      if (data?.message) {
+      // A signed-out session check only leads to the sign-in page, so it shows no error.
+      const isSignedOutCheck =
+        action?.meta?.arg?.endpointName === 'verifyUser' &&
+        action?.payload?.status === 401;
+      if (data?.message && !isSignedOutCheck) {
         // Forms toast the same message with it as the id, so it shows once.
         toast.error(data?.message, { id: data?.message });
       }

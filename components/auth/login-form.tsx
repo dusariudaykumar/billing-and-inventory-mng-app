@@ -8,7 +8,6 @@ import { useLoading } from '@/context/loader-provider';
 import logger from '@/lib/logger';
 import { cn } from '@/lib/utils';
 import { useLoginMutation } from '@/store/services/auth';
-import { useRouter } from 'next/router';
 import { FormEvent, useState } from 'react';
 
 export function LoginForm({
@@ -19,14 +18,13 @@ export function LoginForm({
 
   const { showLoader, hideLoader } = useLoading();
   const [login] = useLoginMutation();
-  const router = useRouter();
 
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     showLoader();
     try {
+      // pages/login.tsx moves to the dashboard once the session is set; a second move would abort it.
       await login(formData).unwrap();
-      router.push('/');
     } catch (error) {
       logger(error);
     } finally {
