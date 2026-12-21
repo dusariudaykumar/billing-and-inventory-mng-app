@@ -4,16 +4,11 @@ The app is not in the Play Store. You install the APK file by hand.
 
 ## Before you start
 
-The app uses the live server at https://sri-ranga-rock-drills.vercel.app. The live server must run the new backend first. Do these steps in order:
-
-1. Merge the pull request `feat/android-app` into `main`.
-2. Wait until Vercel shows the new deployment as Ready.
-
-Until then, the app cannot sign in.
+The app uses the live server at https://sri-ranga-rock-drills.vercel.app. The live server already runs the backend that the app needs, so the app can sign in as soon as it is installed.
 
 ## Install
 
-1. Copy the file `srd-release.apk` to the phone. Use a USB cable, Google Drive or WhatsApp to yourself.
+1. Copy the release APK file (`srd-release.apk`, or a copy with the version in its name such as `srd-release-2d69a1c.apk`) to the phone. Use a USB cable, Google Drive or WhatsApp to yourself.
 2. On the phone, open the file. Use the Files app, or tap the file in Drive or WhatsApp.
 3. Android says that this source cannot install apps. Tap **Settings**.
 4. Turn on **Allow from this source**. Then tap Back.
