@@ -5,6 +5,7 @@ import { withUniwind } from 'uniwind';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Shop from 'lucide-react-native/icons/store';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -49,8 +50,10 @@ export default function Stores() {
             >
               <Icon as={ArrowLeft} size={22} />
             </Button>
-            <Text variant='title'>Which store are you in?</Text>
-            <Text>
+            <Text variant='title' className='text-[26px] leading-[34px]'>
+              Which store are you in?
+            </Text>
+            <Text variant='hint' className='text-[15px] leading-[21px]'>
               Bills, stock and customers are kept separate for each store. You
               can switch any time from Home.
             </Text>
@@ -95,9 +98,11 @@ export default function Stores() {
                 </Text>
               </View>
               {selected ? (
-                <Text variant='link' numberOfLines={1} className='shrink-0'>
-                  Last used
-                </Text>
+                <Badge className='bg-sky'>
+                  <Text numberOfLines={1} className='text-blue'>
+                    Last used
+                  </Text>
+                </Badge>
               ) : (
                 <Icon as={ChevronRight} className='text-muted-foreground' />
               )}

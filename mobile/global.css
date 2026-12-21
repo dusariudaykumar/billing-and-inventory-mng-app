@@ -37,6 +37,7 @@
       --color-blue: #2346d1;
       --color-sky: #e9eeff;
       --color-whatsapp: #0e7a43;
+      --color-whatsapp-foreground: #ffffff;
     }
 
     @variant dark {
@@ -73,6 +74,7 @@
       --color-blue: #8aa4ff;
       --color-sky: #1c2440;
       --color-whatsapp: #0e7a43;
+      --color-whatsapp-foreground: #ffffff;
     }
   }
 }
