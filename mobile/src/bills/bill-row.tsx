@@ -33,7 +33,7 @@ export function DayHeader({
   );
 }
 
-// Two lines, so the name, the amount and the status chip each stay whole.
+// Name and amount, then detail and status chip, so each stays whole.
 export function BillCard({
   bill,
   first,
@@ -70,11 +70,16 @@ export function BillCard({
         android_ripple={{ color: '#80808033' }}
         className='bg-card min-h-[66px] gap-1 px-4 py-3'
       >
-        <View className='flex-row items-start gap-3'>
-          <Text variant='label' numberOfLines={2} className='min-w-0 flex-1'>
+        {/* The name keeps at least 45% (about 12 letters); a longer amount wraps under it, on the right. */}
+        <View className='flex-row flex-wrap items-start gap-x-3'>
+          <Text
+            variant='label'
+            numberOfLines={2}
+            className='min-w-[45%] shrink grow'
+          >
             {customer?.companyName || customer?.name || 'Customer unavailable'}
           </Text>
-          <Text variant='amount' numberOfLines={1} className='shrink-0'>
+          <Text variant='amount' numberOfLines={1} className='ml-auto shrink-0'>
             {money(bill.totalAmount)}
           </Text>
         </View>

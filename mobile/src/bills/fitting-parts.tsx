@@ -29,13 +29,15 @@ export function FittingParts({ parts }: { parts: string[] }) {
   return (
     <View
       onLayout={(event) => setAvailable(event.nativeEvent.layout.width)}
-      className='min-w-0 flex-1 flex-row overflow-hidden'
+      className='min-w-0 flex-1 overflow-hidden'
     >
       <Text variant='hint' numberOfLines={1}>
         {parts.slice(0, shown).join('')}
       </Text>
       {/* Natural widths, read off screen; 2000 only keeps the copy unwrapped. */}
+      {/* Keyed by the text, so a recycled list row measures its new parts again. */}
       <View
+        key={key}
         pointerEvents='none'
         accessibilityElementsHidden
         importantForAccessibility='no-hide-descendants'

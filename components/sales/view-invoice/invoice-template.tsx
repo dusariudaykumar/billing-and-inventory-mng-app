@@ -16,6 +16,23 @@ import { toast } from 'sonner';
 import logger from '@/lib/logger';
 import { useReactToPrint } from 'react-to-print';
 
+function continuationPageStyle(invoiceNumber: string | undefined) {
+  const bill = JSON.stringify(`Bill ${invoiceNumber ?? '---'} · Page `);
+  return `
+    @page {
+      margin: 12mm 10mm 10mm;
+      @top-center {
+        content: ${bill} counter(page) " of " counter(pages);
+        font: 10px sans-serif;
+        color: #6b7280;
+      }
+    }
+    @page :first {
+      @top-center { content: none; }
+    }
+  `;
+}
+
 const InvoiceTemplate: React.FC = () => {
   const router = useRouter();
   const printContentRef = useRef<HTMLDivElement | null>(null);
@@ -29,6 +46,8 @@ const InvoiceTemplate: React.FC = () => {
   const handlePrintInvoice = useReactToPrint({
     contentRef: printContentRef,
     documentTitle: `SRD_INVOICE_${data?.invoiceNumber}`,
+    // A page after the first names its bill, so a loose page can be matched (needs Chrome 131 or later).
+    pageStyle: continuationPageStyle(data?.invoiceNumber),
   });
 
   const handleShareViaWhatsApp = async () => {
@@ -215,7 +234,7 @@ const InvoiceTemplate: React.FC = () => {
               <div className='flex items-center'>
                 <span className='pr-2'>No.</span>
                 <span className='text-sm font-semibold text-blue-600'>
-                  0{data?.invoiceNumber || '---'}
+                  {data?.invoiceNumber || '---'}
                 </span>
               </div>
               <div>
@@ -368,7 +387,9 @@ const InvoiceTemplate: React.FC = () => {
                       <td
                         colSpan={4}
                         className='border-r border-gray-300 px-2 py-2 pt-0 text-right text-xs font-bold group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'
-                      ></td>
+                      >
+                        PAID:
+                      </td>
                       <td className='justify-end px-2 py-2 pt-0 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
                         <div className='flex items-center justify-end'>
                           <span className='mr-1 text-xl font-bold'>-</span>
@@ -387,10 +408,14 @@ const InvoiceTemplate: React.FC = () => {
                       colSpan={4}
                       className='border-r border-gray-300 px-2 py-2 pt-0 text-right text-xs font-bold group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'
                     >
-                      TOTAL:
+                      {data?.customerPaid ? 'BALANCE DUE:' : 'TOTAL:'}
                     </td>
                     <td className='px-2 py-2 pt-0 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
-                      {data?.dueAmount ? currencyFormat(data.dueAmount) : '---'}
+                      {data?.customerPaid
+                        ? currencyFormat(data.dueAmount ?? 0)
+                        : data?.dueAmount
+                          ? currencyFormat(data.dueAmount)
+                          : '---'}
                     </td>
                   </tr>
                 </tbody>

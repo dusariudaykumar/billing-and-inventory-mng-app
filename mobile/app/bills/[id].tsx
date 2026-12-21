@@ -143,7 +143,11 @@ export default function BillDetail() {
               <Separator />
               <ListRow
                 title='Delete bill'
-                subtitle={deleteBillHint(bill)}
+                subtitle={
+                  deleteBillHint(bill) && (
+                    <Text variant='hint'>{deleteBillHint(bill)}</Text>
+                  )
+                }
                 leading={
                   <Tile className='bg-rose'>
                     <Icon as={Trash2} size={22} className='text-red' />
