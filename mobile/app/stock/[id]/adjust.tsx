@@ -115,7 +115,6 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
         <View pointerEvents={locked ? 'none' : 'auto'} className='gap-5'>
           <ToggleGroup
             type='single'
-            variant='outline'
             value={action}
             onValueChange={(next) => {
               if (next !== 'Add' && next !== 'Remove') return;
@@ -123,16 +122,19 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
               setAction(next);
               void Haptics.selectionAsync();
             }}
-            className='gap-1.5'
+            className='bg-muted gap-1 rounded-2xl p-1'
           >
             {(['Add', 'Remove'] as const).map((option) => (
               <ToggleGroupItem
                 key={option}
                 value={option}
                 accessibilityLabel={option}
-                className='flex-1 rounded-xl border'
+                className={cn(
+                  'min-h-[46px] flex-1 rounded-xl border-0',
+                  action === option ? 'bg-card' : 'bg-transparent'
+                )}
               >
-                <Text>{option}</Text>
+                <Text className='text-foreground text-[17px]'>{option}</Text>
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
