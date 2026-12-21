@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deleteBillBody } from '../bills/delete-words.ts';
+import {
+  billDeletedToast,
+  deleteBillBody,
+  deleteBillHint,
+} from '../bills/delete-words.ts';
 
 const stockLine = { isCustomService: false };
 const serviceLine = { isCustomService: true };
@@ -32,4 +36,20 @@ test('no stock lines, an unpaid amount', () => {
 
 test('neither', () => {
   assert.equal(deleteBillBody(bill([serviceLine], 0)), 'You cannot undo this.');
+});
+
+test('a service-only bill: the row and the toast do not mention stock', () => {
+  const services = { items: [serviceLine] } as Parameters<
+    typeof billDeletedToast
+  >[0];
+  assert.equal(deleteBillHint(services), undefined);
+  assert.equal(billDeletedToast(services), 'Bill deleted.');
+});
+
+test('a bill with stock lines: the row and the toast mention stock', () => {
+  const stock = { items: [stockLine, serviceLine] } as Parameters<
+    typeof billDeletedToast
+  >[0];
+  assert.equal(deleteBillHint(stock), 'Stock for its items goes back');
+  assert.equal(billDeletedToast(stock), 'Bill deleted. Stock updated.');
 });

@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { Card } from '@/components/ui/card';
@@ -12,9 +12,11 @@ import { initials, money, toPaise } from '@/format';
 import { Chip } from '@/bill/parts';
 import { cn } from '@/lib/utils';
 import { ErrorCard } from '@/ui/feedback';
-import { ListRow, Tile } from '@/ui/list';
+import { Tile } from '@/ui/list';
 import { billDate } from './days';
 import { StatusBadge } from './status';
+
+const keepTogether = (text: string) => text.replace(/ /g, '\u00A0');
 
 function otherDues(data: UnpaidInvoices, id: string) {
   const others = data.invoices.filter((invoice) => invoice.id !== id);
@@ -25,7 +27,7 @@ function otherDues(data: UnpaidInvoices, id: string) {
   );
   const count =
     others.length === 1 ? '1 other bill' : others.length + ' other bills';
-  return `Owes ${money(due / 100)} on ${count}`;
+  return `Owes ${keepTogether(money(due / 100))} on ${keepTogether(count)}`;
 }
 
 // The web's own rule: a custom line with quantity 0 is a Service, above 0 a Custom item.
@@ -33,8 +35,6 @@ function lineChip(line: InvoiceLine) {
   if (!line.isCustomService) return null;
   return line.quantity === 0 ? 'Service' : 'Custom item';
 }
-
-const keepTogether = (text: string) => text.replace(/ /g, '\u00A0');
 
 function describeLine(line: InvoiceLine) {
   if (line.isCustomService && line.quantity === 0) return null;
@@ -61,17 +61,26 @@ function CustomerBalance({ bill }: { bill: Invoice }) {
   const name = customer.companyName || customer.name;
   return (
     <Card>
-      <ListRow
-        title={name}
-        subtitle={currentData && otherDues(currentData, bill._id)}
-        leading={
+      <Pressable
+        accessibilityRole='button'
+        onPress={() => router.push(`/customers/${customer._id}`)}
+        android_ripple={{ color: '#80808033' }}
+        className='bg-card gap-1.5 px-4 py-3'
+      >
+        <View className='flex-row items-center gap-3'>
           <Tile className='rounded-full'>
             <Text variant='label'>{initials(name)}</Text>
           </Tile>
-        }
-        trailing={<Icon as={ChevronRight} className='text-muted-foreground' />}
-        onPress={() => router.push(`/customers/${customer._id}`)}
-      />
+          <Text variant='label' numberOfLines={2} className='min-w-0 flex-1'>
+            {name}
+          </Text>
+          <Icon as={ChevronRight} className='text-muted-foreground' />
+        </View>
+        {/* Full width under the name, so every digit and the bill count stay readable. */}
+        {currentData && (
+          <Text variant='hint'>{otherDues(currentData, bill._id)}</Text>
+        )}
+      </Pressable>
       {error && <ErrorCard error={error} retry={refetch} />}
     </Card>
   );
@@ -90,26 +99,19 @@ function Amount({
 }) {
   const variant = strong ? 'label' : 'default';
   return (
-    <View className='flex-row items-center justify-between gap-2'>
-      <Text
-        variant={variant}
-        numberOfLines={1}
-        className={cn('shrink', className)}
-      >
+    <View className='flex-row flex-wrap items-center justify-between gap-x-2'>
+      <Text variant={variant} className={className}>
         {label}
       </Text>
-      <Text
-        variant={variant}
-        numberOfLines={1}
-        className={cn('shrink-0', className)}
-      >
+      {/* ml-auto keeps the amount on the right when it wraps under the label. */}
+      <Text variant={variant} className={cn('ml-auto', className)}>
         {value}
       </Text>
     </View>
   );
 }
 
-// Hides the dot between the due and the date when the date drops to its own line.
+// One line with a dot when the due and the date fit; otherwise the date gets its own line.
 function DueAndDate({
   due,
   date,
@@ -130,7 +132,10 @@ function DueAndDate({
   return (
     <View
       onLayout={measure('row')}
-      className='flex-row flex-wrap justify-center self-stretch'
+      className={cn(
+        'items-center justify-center self-stretch',
+        fitsOneLine ? 'flex-row' : 'flex-col'
+      )}
     >
       {due && (
         <>
@@ -140,7 +145,7 @@ function DueAndDate({
           <Text
             variant='hint'
             onLayout={measure('dot')}
-            className={cn('leading-6', !fitsOneLine && 'hidden')}
+            className={cn('leading-6', !fitsOneLine && 'absolute opacity-0')}
           >
             {' · '}
           </Text>
@@ -211,14 +216,8 @@ export function BillSummary({ bill }: { bill: Invoice }) {
         )}
         <Amount label='Total' value={money(bill.totalAmount)} strong />
         <Separator />
-        <Amount
-          label={
-            bill.customerPaid && bill.paymentMethod
-              ? 'Paid (' + bill.paymentMethod + ')'
-              : 'Paid'
-          }
-          value={money(bill.customerPaid)}
-        />
+        {/* The bill keeps only the last method, so a method here would be wrong for mixed payments. */}
+        <Amount label='Paid' value={money(bill.customerPaid)} />
         <Amount
           label='Balance due'
           value={money(bill.dueAmount)}

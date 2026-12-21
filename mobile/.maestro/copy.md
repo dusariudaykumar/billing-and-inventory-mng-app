@@ -77,19 +77,19 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 ## Bills tab
 
 - Title `Bills`; search placeholder `Bill number, name or phone`; clear button `Clear search`.
-- Day header: label and day total (`Today` `₹5,740`; `Monday, 14 Dec` `₹5,750`).
-- Row: business name, `#0030 · 2 items` (lines, services included), total, status word; a partly paid row also shows `₹1,020 due`.
-- Empty: `No bills yet.` with `New bill`; no match: `No bills match your search.` with `Clear search`.
+- Day header: label and day total (`Today` `₹5,740`; `Monday, 14 Dec` `₹5,750`). During a search the total still covers every bill of that day: `All bills today ₹5,740`, `All bills that day ₹5,750`. The total moves under the label, on the right, when both do not fit.
+- Row, two lines: business name (up to 2 lines) and total; then `#0030 · 2 items` (lines, services included) and the status chip; a partly paid row's chip is `₹1,020 due`. The name keeps about 12 letters; a longer total goes under it, on the right. A search that matched the customer's phone shows it after the number: `#0002 · 98765 00001 · 1 item`. The detail drops `· 2 items`, then the phone, whole, when it does not fit.
+- Empty: `No bills yet.` (the floating `New bill` is the one add button); no match: `No bills match your search.` with `Clear search`.
 - Button `New bill`.
 
 ## Bill detail
 
 - Title `Bill #0011`; status word; total; `₹4,900 due`; a date line that contains `24 Aug` (spec `24 Aug, 10:22 pm`).
-- Customer: business name, `Owes ₹4,270 on 2 other bills` (their dues on other bills); when none: `No other dues` **(decided: PR #4 wording; clearer than the spec mock, whose numbers mixed this bill in)**.
+- Customer: business name, then under it, full width, `Owes ₹4,270 on 2 other bills` (their dues on other bills); when none: `No other dues` **(decided: PR #4 wording; clearer than the spec mock, whose numbers mixed this bill in)**.
 - Lines: name, `₹3,200 × 2 pcs` (price × quantity, then the unit), amount; a service line: `Service · ₹150 × 4`. Flows accept the unit or not after the quantity.
-- `Subtotal`, `Discount` `− ₹400`, `Total`, `Paid (Card)` (method in brackets; `Paid` alone when nothing is paid), `Balance due`.
+- `Subtotal`, `Discount` `− ₹400`, `Total`, `Paid` (no method: the bill keeps only the last one, which is wrong for mixed payments), `Balance due`. An amount that does not fit beside its label goes to the next line, on the right.
 - Vehicle: value `TG 08 M 4521` above `Vehicle number`. Note when present.
-- Rows `Edit bill` / `Change items, prices or customer`; `Delete bill` / `Stock for its items goes back`.
+- Rows `Edit bill` / `Change items, prices or customer`; `Delete bill` / `Stock for its items goes back` (no hint when the bill has only service or custom lines).
 - Buttons `Send`, `Take payment` (hidden when paid).
 
 ## Delete bill dialog (spec States "Delete a bill")
@@ -97,7 +97,7 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - Title `Delete bill #0028?` **(decided by the owner, 21 Dec: one body sentence, no lists)**.
 - Body, by case: stock lines and a due `Its items go back to stock, and the customer's due goes down by ₹6,380. You cannot undo this.`; stock lines, nothing due `Its items go back to stock. You cannot undo this.`; no stock lines, a due `The customer's due goes down by ₹6,380. You cannot undo this.`; neither `You cannot undo this.`
 - Buttons `Cancel`, `Delete` (`testID confirm-delete-bill`). A failed delete shows its error in the dialog with `Retry`.
-- After: toast `Bill deleted. Stock updated.`; when another device deleted it first: `This bill was deleted.`
+- After: toast `Bill deleted. Stock updated.` (`Bill deleted.` for a bill of only service or custom lines); when another device deleted it first: `This bill was deleted.`
 
 ## New bill, step 1: items
 
@@ -168,17 +168,19 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - `Still due` `₹4,900` `of ₹8,100` (a bill just made, with nothing paid: `To pay` `₹14,000`).
 - `Received now` (₹ prefix) shows Indian grouping while typing (`12,48,749.25`), chip `Full ₹4,900`.
 - `How did they pay?`: `Cash`, `UPI`, `Card`, `Bank` (`Bank` saves as `Bank Transfer`).
-- `This invoice will be` + status word, shown only while the amount is valid; otherwise the field shows its number-rule reason.
+- `This invoice will be` `Paid`, or `Due after this payment` `Partly paid` with the amount on its own line; shown only while the amount is valid; otherwise the reason shows under the field and `Save payment` is disabled.
 - `<Business> will still owe ₹8,170 on 3 bills.` (all their dues after this payment; bills that still have a due) or `<Business> will owe nothing.` **(decided: one rule instead of the spec's two phrasings)**
 - More than due: `That is more than the ₹320 due.` and Save does nothing **(decided)**.
 - `Save payment`; `The invoice updates. Send it again so they get the new copy.`
-- Toast: `Payment saved.`; when the bill becomes paid: `Payment saved. This bill is paid.`
+- No reply from the server: a red box at the top with the payment (`₹2.25 by UPI for invoice #0253`) and `<error> The payment may already be saved. Tap Try again to check it safely.`; the button reads `Try again`.
+- Toast, at the top: `Payment saved.`; when the bill becomes paid: `Payment saved. This bill is paid.`
 
 ## Send invoice
 
-- Title `Send invoice #0011`; a preview of the PDF in the web invoice layout: `ESTIMATE`, `M/s.` and the customer, `Vehicle No.`, `Cell No.`, `Sl. No`, `PARTICULARS`, `Qty.`, `Rate`, `AMOUNT`, `SUB TOTAL:`, `DISCOUNT:`, `TOTAL:`, amounts with two decimals.
+- Title `Send invoice #0011`; a preview of the PDF in the web invoice layout: `ESTIMATE`, `M/s.` and the customer, `Vehicle No.`, `Cell No.`, `Sl. No`, `PARTICULARS`, `Qty.`, `Rate`, `AMOUNT`, `SUB TOTAL:`, `DISCOUNT:`, `TOTAL:`, amounts with two decimals. `No.` shows the bill number as stored (`0011`). Under the paper: `Pinch to zoom`.
 - Buttons `Send on WhatsApp`, `Print`, `Save PDF`, `Other apps`.
-- Totals follow the web template: `SUB TOTAL:` is the bill before discount, `DISCOUNT:` `- ₹400.00`, a paid row `- ₹3,200.00`, and `TOTAL:` is the amount still due (`dueAmount`). For #0011: `₹8,500.00`, `- ₹400.00`, `- ₹3,200.00`, `₹4,900.00`. The bill total after discount (₹8,100) is not printed.
+- Totals, same as the web template: `SUB TOTAL:` is the bill before discount, `DISCOUNT:` `- ₹400.00`; with something paid, `PAID:` `- ₹3,200.00` and `BALANCE DUE:` `₹4,900.00`; with nothing paid, `TOTAL:` (the amount due). For #0011: `₹8,500.00`, `- ₹400.00`, `- ₹3,200.00`, `₹4,900.00`. Each page after the first starts with `Bill 0011 · Page 2 of 2` (needs Android System WebView 131 or later).
+- No WhatsApp installed: the error has no `Retry`, and `Other apps` becomes the main button.
 - `Save PDF` opens the Android folder picker; the user opens a folder (Documents: Android does not let an app use the root of Download), taps `Use this folder` and `Allow`; the app then shows a notice that starts with `Saved` **(decided)**: `Saved SRD_INVOICE_0011.pdf in the folder you chose.`
 - `Send on WhatsApp` attaches the PDF and adds no text. Neither WhatsApp nor WhatsApp Business installed: `WhatsApp is not installed on this phone. Use Other apps to send the PDF.` Both installed: a dialog `Send with` with `WhatsApp`, `WhatsApp Business` and `Cancel`.
 

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
 import { router, useLocalSearchParams } from 'expo-router';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -11,6 +12,7 @@ import { api } from '@/data/api';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { invoiceHtml } from '@/bill/invoice-html';
@@ -23,12 +25,16 @@ export default function SendInvoice() {
   const data = invoice.currentData;
   const send = useSendInvoice(data);
   const html = useMemo(() => data && invoiceHtml(data), [data]);
+  // With no WhatsApp on the phone, Other apps is the way out, so it takes the accent.
+  const otherAppsLead = send.error?.canRetry === false;
 
   return (
     <SafeAreaView
       edges={['top', 'bottom']}
       className='bg-primary dark:bg-background flex-1'
     >
+      {/* The surround is dark in both themes; expo-status-bar restores the app's style on leaving. */}
+      <StatusBar style='light' />
       <View className='flex-row items-center justify-between gap-2 p-4'>
         <Button
           size='icon'
@@ -67,6 +73,14 @@ export default function SendInvoice() {
             style={{ flex: 1, borderRadius: 8 }}
           />
         )}
+        {html && (
+          <Text
+            variant='hint'
+            className='text-primary-foreground/70 dark:text-muted-foreground text-center'
+          >
+            Pinch to zoom
+          </Text>
+        )}
         {send.notice && (
           <Text className='text-mint dark:text-green text-center'>
             {send.notice}
@@ -75,47 +89,65 @@ export default function SendInvoice() {
         {send.error && (
           <ErrorCard
             error={send.error}
-            retry={() => send.run(send.error!.action)}
+            retry={
+              send.error.canRetry
+                ? () => send.run(send.error!.action)
+                : undefined
+            }
           />
         )}
       </View>
+      {/* Fixed widths per row, so a spinner in one button moves nothing. */}
       <View className='border-primary-foreground/15 dark:border-foreground/15 gap-2 border-t p-4'>
-        <View className='flex-row flex-wrap items-center gap-2'>
-          <Button
-            className='bg-whatsapp grow'
-            busy={send.busy === 'whatsapp'}
-            disabled={!data}
-            onPress={() => send.run('whatsapp')}
-          >
-            <Icon
-              as={MessageCircle}
-              size={22}
-              className='text-whatsapp-foreground'
-            />
-            <Text numberOfLines={1} className='text-whatsapp-foreground'>
-              Send on WhatsApp
-            </Text>
-          </Button>
+        <Button
+          className='bg-whatsapp'
+          accessibilityLabel='Send on WhatsApp'
+          busy={send.busy === 'whatsapp'}
+          disabled={!data}
+          onPress={() => send.run('whatsapp')}
+        >
+          <Icon
+            as={MessageCircle}
+            size={22}
+            className='text-whatsapp-foreground'
+          />
+          <Text numberOfLines={1} className='text-whatsapp-foreground'>
+            Send on WhatsApp
+          </Text>
+        </Button>
+        <View className='flex-row gap-2'>
           <Button
             variant='secondary'
-            className='grow'
+            className='flex-1 gap-1.5 px-3'
+            accessibilityLabel='Print'
             busy={send.busy === 'print'}
             disabled={!data}
             onPress={() => send.run('print')}
           >
             <Icon as={Printer} size={22} />
-            <Text>Print</Text>
+            <Text numberOfLines={1}>Print</Text>
+          </Button>
+          <Button
+            variant='secondary'
+            className={cn('flex-1 gap-1.5 px-3', otherAppsLead && 'bg-yellow')}
+            accessibilityLabel='Other apps'
+            busy={send.busy === 'share'}
+            disabled={!data}
+            onPress={() => send.run('share')}
+          >
+            <Icon
+              as={Share2}
+              size={22}
+              className={cn(otherAppsLead && 'text-yellow-foreground')}
+            />
+            <Text
+              numberOfLines={1}
+              className={cn(otherAppsLead && 'text-yellow-foreground')}
+            >
+              Other apps
+            </Text>
           </Button>
         </View>
-        <Button
-          variant='secondary'
-          busy={send.busy === 'share'}
-          disabled={!data}
-          onPress={() => send.run('share')}
-        >
-          <Icon as={Share2} size={22} />
-          <Text>Other apps</Text>
-        </Button>
       </View>
       <WhatsAppChoiceDialog {...send.whatsAppChoice} />
     </SafeAreaView>
