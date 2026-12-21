@@ -1,28 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { customerRowLayout, totalsFitInColumns } from '../customers/row-layout.ts';
+import { nextCustomerRowStep, totalsFitInColumns } from '../customers/row-layout.ts';
 
-const detail = '2 bills · last on 19 Dec';
+const roomy = { nameLines: 1, nameWidth: 200, detailLines: 1, fontScale: 1 };
 
-test('a short amount keeps the initials and one line for name and amount', () => {
-  assert.deepEqual(
-    customerRowLayout({ rowWidth: 288, amountWidth: 70, dueWordWidth: 28, detail, fontScale: 1 }),
-    { avatar: true, amountBelow: false }
-  );
+test('a short name and amount keep the initials beside them', () => {
+  assert.equal(nextCustomerRowStep(0, roomy), 0);
 });
 
-test('a crore amount drops the initials before it cuts the name', () => {
-  assert.deepEqual(
-    customerRowLayout({ rowWidth: 288, amountWidth: 150, dueWordWidth: 28, detail, fontScale: 1 }),
-    { avatar: false, amountBelow: false }
-  );
+test('a name over two lines drops the initials, then moves the amount down', () => {
+  const long = { ...roomy, nameLines: 3 };
+  assert.equal(nextCustomerRowStep(0, long), 1);
+  assert.equal(nextCustomerRowStep(1, long), 2);
+  assert.equal(nextCustomerRowStep(2, long), 2);
 });
 
-test('at font 1.3 a crore amount moves under the name', () => {
-  assert.deepEqual(
-    customerRowLayout({ rowWidth: 288, amountWidth: 195, dueWordWidth: 36, detail, fontScale: 1.3 }),
-    { avatar: false, amountBelow: true }
-  );
+test('a name squeezed under 12 letters a line or a wrapped detail also moves on', () => {
+  assert.equal(nextCustomerRowStep(0, { ...roomy, nameWidth: 90 }), 1);
+  assert.equal(nextCustomerRowStep(0, { ...roomy, nameWidth: 120, fontScale: 1.3 }), 1);
+  assert.equal(nextCustomerRowStep(1, { ...roomy, detailLines: 2 }), 2);
 });
 
 test('customer totals: lakh amounts fit three tiles, crore amounts take rows', () => {

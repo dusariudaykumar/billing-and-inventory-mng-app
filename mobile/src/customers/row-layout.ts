@@ -1,41 +1,25 @@
 // No imports: the unit tests run this file directly in Node.
 
-const avatarWidth = 42;
-const gap = 12;
-// Average dp per letter at font scale 1: the 16 sp name label and the 14 sp hint line.
-const nameLetter = 8.5;
-const hintLetter = 7.2;
-const shortestName = 12;
+/** 0: initials, amount beside the name. 1: no initials. 2: amount on a line of its own. */
+export type CustomerRowStep = 0 | 1 | 2;
 
-export type CustomerRowLayout = {
-  /** Show the initials; dropped first when the text needs the room. */
-  avatar: boolean;
-  /** Put the amount on its own line under the name and detail. */
-  amountBelow: boolean;
-};
+// About 12 letters of the 16 sp name label at font scale 1.
+const shortestNameLine = 12 * 9.5;
 
-/** Keeps at least 12 letters of the name beside the amount, and the detail line whole, before it gives up the initials and then the amount's place on line 1. */
-export function customerRowLayout({
-  rowWidth,
-  amountWidth,
-  dueWordWidth,
-  detail,
-  fontScale,
-}: {
-  rowWidth: number;
-  amountWidth: number;
-  dueWordWidth: number;
-  detail: string;
-  fontScale: number;
-}): CustomerRowLayout {
-  const nameRoom = shortestName * nameLetter * fontScale;
-  const detailRoom = detail.length * hintLetter * fontScale;
-  const fits = (textWidth: number) =>
-    textWidth - amountWidth - gap >= nameRoom &&
-    textWidth - dueWordWidth - gap >= detailRoom;
-  if (fits(rowWidth - avatarWidth - gap)) return { avatar: true, amountBelow: false };
-  if (fits(rowWidth)) return { avatar: false, amountBelow: false };
-  return { avatar: false, amountBelow: true };
+/** Moves to the next layout while the name needs more than two lines, a name line holds under 12 letters, or the detail wraps. */
+export function nextCustomerRowStep(
+  step: CustomerRowStep,
+  {
+    nameLines,
+    nameWidth,
+    detailLines,
+    fontScale,
+  }: { nameLines: number; nameWidth: number; detailLines: number; fontScale: number }
+): CustomerRowStep {
+  if (step === 2) return 2;
+  const crowded =
+    nameLines > 2 || nameWidth < shortestNameLine * fontScale || detailLines > 1;
+  return crowded ? ((step + 1) as CustomerRowStep) : step;
 }
 
 // Average dp per figure and per comma or point of a 17 sp amount at font scale 1.

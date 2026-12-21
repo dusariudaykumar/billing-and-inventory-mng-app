@@ -301,3 +301,58 @@ describe('editing an item', () => {
     expect(await store.getStock(item._id)).toBe(8);
   });
 });
+
+describe('item names', () => {
+  it.each([
+    ['letter case', 'bit'],
+    ['a trailing space', 'Bit '],
+    ['a double space', 'Rock  drill bit'],
+  ])('refuses a new item that differs from one in stock only by %s', async (_, typed) => {
+    const existing = typed.includes('drill') ? 'Rock drill bit' : 'Bit';
+    await store.addItem({ name: existing });
+
+    const response = await store.call('POST', '/api/inventory', {
+      name: typed,
+      purchasePrice: 20,
+      sellingPrice: 50,
+      quantity: 1,
+      units: 'Piece',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('ITEM_NAME_TAKEN');
+    expect(response.body.message).toBe(`An item named ${existing} already exists.`);
+  });
+
+  it('saves the name as typed, without outer spaces', async () => {
+    const item = await store.addItem({ name: '  Button bit 45 mm ' });
+
+    expect(item.name).toBe('Button bit 45 mm');
+  });
+
+  it('refuses to rename an item to the name of another one apart from case and spaces', async () => {
+    await store.addItem({ name: 'Shank adaptor' });
+    const item = await store.addItem({ name: 'Shank adapter' });
+
+    const response = await store.call('PUT', `/api/inventory?id=${item._id}`, {
+      name: ' shank  ADAPTOR',
+      updatedAt: item.updatedAt,
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('ITEM_NAME_TAKEN');
+    expect(response.body.message).toBe('An item named Shank adaptor already exists.');
+  });
+
+  it('lets an item keep its own name when only its case changes', async () => {
+    const item = await store.addItem({ name: 'Grease gun' });
+
+    const response = await store.call('PUT', `/api/inventory?id=${item._id}`, {
+      name: 'Grease Gun ',
+      updatedAt: item.updatedAt,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.name).toBe('Grease Gun');
+  });
+});
