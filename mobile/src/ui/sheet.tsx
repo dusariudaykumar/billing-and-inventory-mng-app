@@ -27,6 +27,8 @@ import { ConfirmDialog } from './confirm-dialog';
 import { motion } from './motion';
 
 const sheetPortal = 'sheet';
+// gorhom's default handle: 24 dp above the content.
+const sheetHandleHeight = 24;
 
 type Measurable = Pick<React.ComponentRef<typeof View>, 'measureInWindow'>;
 
@@ -77,6 +79,7 @@ export function Sheet({
   const sheet = useRef<BottomSheet>(null);
   const scroll = useRef<BottomSheetScrollViewMethods>(null);
   const footerBox = useRef<React.ComponentRef<typeof View>>(null);
+  const headerBox = useRef<React.ComponentRef<typeof View>>(null);
   const scrollY = useRef(0);
   const focusedField = useRef<Measurable | null>(null);
   const insets = useSafeAreaInsets();
@@ -88,18 +91,30 @@ export function Sheet({
       focusedField.current ??
       TextInput.State.currentlyFocusedInput() ??
       null;
-    if (!target || !footerBox.current) return;
+    if (!target || !footerBox.current || !headerBox.current) return;
     target.measureInWindow((_x, inputY, _width, inputHeight) => {
       footerBox.current?.measureInWindow((_left, footerY) => {
-        const hidden = inputY + inputHeight + 16 - footerY;
-        if (hidden > 0) {
-          scroll.current?.scrollTo({ y: scrollY.current + hidden });
-        }
+        headerBox.current?.measureInWindow((_l, headerY, _w, headerHeight) => {
+          // Never so far that the top of the field goes under the title.
+          const roomAbove = inputY - (headerY + headerHeight + 8);
+          const move = Math.min(inputY + inputHeight + 16 - footerY, roomAbove);
+          if (move > 0) scroll.current?.scrollTo({ y: scrollY.current + move });
+        });
       });
     });
   }
   const keyboardHeight = useKeyboardHeight();
   const keyboardOpen = keyboardHeight > 0;
+  const [screenHeight, setScreenHeight] = useState(0);
+  const [formHeight, setFormHeight] = useState(0);
+  // A sheet that fits above the keyboard rides up on it whole. Only a sheet too tall for that runs on
+  // under the keyboard, and needs that much room below its last field to scroll it into view.
+  const keyboardRoom =
+    keyboardOpen &&
+    sheetHandleHeight + formHeight + keyboardHeight > screenHeight - insets.top
+      ? keyboardHeight
+      : 0;
+  const bottomPadding = footer ? 16 : insets.bottom + 20;
   const revealLatest = useRef(reveal);
   useLayoutEffect(() => {
     revealLatest.current = reveal;
@@ -128,7 +143,9 @@ export function Sheet({
       navigationBarTranslucent
       onRequestClose={close}
     >
-      <GestureHandlerRootView>
+      <GestureHandlerRootView
+        onLayout={(event) => setScreenHeight(event.nativeEvent.layout.height)}
+      >
         <BottomSheet
           ref={sheet}
           onClose={onClose}
@@ -175,7 +192,10 @@ export function Sheet({
           <BottomSheetScrollView
             ref={scroll}
             // The keyboard room is laid out only now, so the field can scroll above the footer.
-            onContentSizeChange={() => keyboardOpen && reveal()}
+            onContentSizeChange={(_width, height) => {
+              setFormHeight(height - keyboardRoom);
+              if (keyboardOpen) reveal();
+            }}
             onScroll={(event) => {
               scrollY.current = event.nativeEvent.contentOffset.y;
             }}
@@ -184,12 +204,12 @@ export function Sheet({
             // Title and Close stay in view while a long form scrolls.
             stickyHeaderIndices={[0]}
             contentContainerClassName='gap-3 px-5'
-            // The sheet runs on under the keyboard; this room lets the last field scroll above it.
-            contentContainerStyle={{
-              paddingBottom: (footer ? 16 : insets.bottom + 20) + keyboardHeight,
-            }}
+            contentContainerStyle={{ paddingBottom: bottomPadding + keyboardRoom }}
           >
-            <View className='bg-card flex-row items-center justify-between gap-2 pb-1'>
+            <View
+              ref={headerBox}
+              className='bg-card flex-row items-center justify-between gap-2 pb-1'
+            >
               <Text variant='heading' className='min-w-0 shrink'>
                 {title}
               </Text>

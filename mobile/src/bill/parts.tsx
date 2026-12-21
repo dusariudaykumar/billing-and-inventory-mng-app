@@ -29,7 +29,7 @@ import { Tile } from '@/ui/list';
 import { exactQuantity, type Line } from './draft';
 import { withUnit } from './line-edits';
 
-export const steps = ['1. Items', '2. Customer', '3. Invoice'];
+export const steps = ['Items', 'Customer', 'Invoice'];
 
 export type Measurable = Pick<
   React.ComponentRef<typeof View>,
@@ -39,26 +39,32 @@ export type Measurable = Pick<
 function StepSegment({
   filled,
   label,
+  number,
   current,
 }: {
   filled: boolean;
   label: string;
+  number: number;
   current: boolean;
 }) {
   const fill = useAnimatedStyle(() => ({
     width: withTiming(filled ? '100%' : '0%', { duration: motion.progress }),
   }));
+  // The numbered label drops its number when it does not fit; the bare word may wrap but is never cut.
+  const [numbered, setNumbered] = useState(true);
   return (
     <View className='flex-1 gap-1.5'>
       <View className='bg-border h-1 overflow-hidden rounded-sm'>
         <Animated.View className='bg-foreground h-1' style={fill} />
       </View>
       <Text
-        numberOfLines={1}
         variant='hint'
         className={cn('text-[13px]', current && 'font-label text-foreground')}
+        onTextLayout={(event) => {
+          if (numbered && event.nativeEvent.lines.length > 1) setNumbered(false);
+        }}
       >
-        {label}
+        {numbered ? `${number}.\u00a0${label}` : label}
       </Text>
     </View>
   );
@@ -66,11 +72,12 @@ function StepSegment({
 
 export function StepBar({ step }: { step: number }) {
   return (
-    <View className='flex-row items-center gap-1.5'>
+    <View className='flex-row items-start gap-1.5'>
       {steps.map((label, index) => (
         <StepSegment
           key={label}
           label={label}
+          number={index + 1}
           filled={index <= step}
           current={index === step}
         />
@@ -275,36 +282,18 @@ export function StatusChip({
 
 const customLineChips = { custom: 'Custom item', service: 'Service' };
 
-// The chip sits beside a one-line name and moves under a longer one, so the name keeps the full width.
+/** The name, with a Custom item or Service chip always on its own row under it. */
 export function LineName({ line }: { line: Line }) {
-  return <NameWithChip key={line.name} line={line} />;
-}
-
-function NameWithChip({ line }: { line: Line }) {
-  const [stacked, setStacked] = useState(false);
   const name = (
-    <Text
-      variant='label'
-      numberOfLines={2}
-      className={stacked ? undefined : 'shrink'}
-      onTextLayout={(event) => {
-        if (event.nativeEvent.lines.length > 1) setStacked(true);
-      }}
-    >
+    <Text variant='label' textBreakStrategy='balanced'>
       {line.name}
     </Text>
   );
   if (line.kind === 'stock') return name;
-  const chip = <Chip label={customLineChips[line.kind]} />;
-  return stacked ? (
+  return (
     <View className='items-start gap-1'>
       {name}
-      {chip}
-    </View>
-  ) : (
-    <View className='flex-row items-center gap-2'>
-      {name}
-      {chip}
+      <Chip label={customLineChips[line.kind]} />
     </View>
   );
 }
@@ -393,11 +382,12 @@ export function useDebounced(value: string, delay = 250) {
   return debounced;
 }
 
-/** Stock on hand; below zero it says how many are short, as on Home and Stock. */
+/** Stock on hand with its unit; below zero it says how many are short, as on Home and Stock. */
 export function stockCountText(quantity: number, units: string) {
-  return quantity < 0
-    ? `${countText(-quantity)} ${unitLabel(units)} short`
-    : `${countText(quantity)} in stock`;
+  const unit = unitLabel(units);
+  const count = countText(Math.abs(quantity));
+  const counted = unit ? `${count}\u00a0${unit}` : count;
+  return quantity < 0 ? `${counted} short` : `${counted} in stock`;
 }
 
 export function countText(count: number) {
@@ -405,10 +395,10 @@ export function countText(count: number) {
   return exact < 0 ? '\u2212' + -exact : String(exact);
 }
 
-/** Price times quantity; a measured quantity keeps its unit, joined so it never wraps apart. */
+/** Price times quantity as one unbreakable piece; a measured quantity keeps its unit. */
 export function rateText(line: Line) {
   const quantity = withUnit(countText(line.quantity), unitLabel(line.units));
-  return `${money(line.price / 100)} × ${quantity}`;
+  return `${money(line.price / 100)}\u00a0×\u00a0${quantity}`;
 }
 
 /** "first · second" while both fit on one line; otherwise the second moves to its own line, uncut. */
@@ -425,7 +415,6 @@ export function WrapPair({
   centered?: boolean;
   hint?: boolean;
 }) {
-  // Once wrapped it stays wrapped: dropping the dot could let it fit again and flicker.
   const [wrapped, setWrapped] = useState(false);
   return (
     <View
@@ -440,12 +429,66 @@ export function WrapPair({
         onLayout={(event) => {
           if (event.nativeEvent.layout.y > 2) setWrapped(true);
         }}
-        className='flex-row'
+        // Once wrapped, the second part keeps its own full-width line, so the two never touch.
+        className={cn(
+          'flex-row',
+          wrapped && 'w-full',
+          wrapped && centered && 'justify-center'
+        )}
       >
         {wrapped ? null : (
           <Text variant={hint ? 'hint' : undefined}>{' · '}</Text>
         )}
         {second}
+      </View>
+    </View>
+  );
+}
+
+export type BarMessage = { message: string; action: string; onAction: () => void };
+
+// A tap meant for the action can land just after the toast leaves; its area ignores taps this long.
+const lateTapShield = 800;
+
+/** A one-row toast over the bottom of the bill, above the footer, so the list under it never moves. */
+export function BarToast({ toast }: { toast: BarMessage | null }) {
+  const [wasShown, setWasShown] = useState(!!toast);
+  const [shielding, setShielding] = useState(false);
+  const [height, setHeight] = useState(0);
+  if (!!toast !== wasShown) {
+    setWasShown(!!toast);
+    if (!toast) setShielding(true);
+  }
+  useEffect(() => {
+    if (!shielding) return;
+    const timer = setTimeout(() => setShielding(false), lateTapShield);
+    return () => clearTimeout(timer);
+  }, [shielding]);
+  if (!toast) {
+    return shielding ? (
+      <View
+        className='absolute inset-x-0 bottom-0'
+        style={{ height }}
+        onStartShouldSetResponder={() => true}
+      />
+    ) : null;
+  }
+  return (
+    <View
+      className='absolute inset-x-0 bottom-0 px-4 pb-2'
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+    >
+      <View className='bg-foreground flex-row items-center gap-3 rounded-[14px] py-1 pl-4 pr-1'>
+        <Text accessibilityLiveRegion='polite' className='text-background flex-1'>
+          {toast.message}
+        </Text>
+        <Pressable
+          accessibilityRole='button'
+          onPress={toast.onAction}
+          className='min-h-12 justify-center px-3'
+        >
+          <Text className='font-label text-background'>{toast.action}</Text>
+        </Pressable>
       </View>
     </View>
   );

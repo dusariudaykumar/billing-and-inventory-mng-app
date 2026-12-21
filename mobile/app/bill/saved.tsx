@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,7 +19,8 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
-import { SafeAreaView } from '@/ui/tab-screen';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { cn } from '@/lib/utils';
 import { retryPrice, useSavedPriceChanges, type PriceChange } from '@/bill/after-save';
 import { customerTitle } from '@/bill/draft';
 import { formatPhone, StatusChip, WrapPair } from '@/bill/parts';
@@ -70,10 +71,21 @@ export default function BillSaved() {
   const send = useSendInvoice(data);
   const customer = data?.customerId;
   const phone = customer?.contactDetails?.phone;
+  // Insets from context are known before the first paint; a native safe-area view jumped down after it.
+  const insets = useSafeAreaInsets();
+  const [scrolled, setScrolled] = useState(false);
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
-      <View className='items-end px-5 pt-2'>
+    <View
+      className='bg-background flex-1'
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+    >
+      <View
+        className={cn(
+          'bg-background items-end border-b px-5 pb-2 pt-2',
+          scrolled ? 'border-border' : 'border-transparent'
+        )}
+      >
         <Button
           variant='secondary'
           size='sm'
@@ -86,15 +98,21 @@ export default function BillSaved() {
           <Text>Done</Text>
         </Button>
       </View>
-      <ScrollView contentContainerClassName='grow gap-4 p-5 pt-2'>
+      <ScrollView
+        contentContainerClassName='grow gap-4 p-5 pt-0'
+        scrollEventThrottle={32}
+        onScroll={(event) =>
+          setScrolled(event.nativeEvent.contentOffset.y > 0)
+        }
+      >
         <View className='items-center gap-2'>
           <Animated.View
             entering={ZoomIn.duration(motion.check)}
-            className='bg-mint size-[76px] items-center justify-center rounded-full'
+            className='bg-mint size-14 items-center justify-center rounded-full'
           >
             <Icon
               as={Check}
-              size={36}
+              size={30}
               strokeWidth={2.5}
               className='text-green'
             />
@@ -107,7 +125,7 @@ export default function BillSaved() {
               <WrapPair
                 centered
                 first={
-                  <Text className='text-center'>
+                  <Text className='text-center' textBreakStrategy='balanced'>
                     {customer ? customerTitle(customer) : 'Customer'}
                   </Text>
                 }
@@ -205,6 +223,6 @@ export default function BillSaved() {
         </Button>
       </View>
       <WhatsAppChoiceDialog {...send.whatsAppChoice} />
-    </SafeAreaView>
+    </View>
   );
 }

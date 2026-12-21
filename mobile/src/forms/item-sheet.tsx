@@ -14,7 +14,7 @@ import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ErrorCard } from '@/ui/feedback';
 import { FormField } from '@/ui/form-field';
-import { numberField } from './number-field';
+import { numberField, useGroupedRupees } from './number-field';
 import { Sheet } from '@/ui/sheet';
 
 const readItemPrice = (text: string) => readPrice(text, { aboveZero: true });
@@ -112,16 +112,7 @@ export function ItemSheet({
     control: form.control,
     name: ['sellingPrice', 'purchasePrice', 'units'],
   });
-  // Typed rupees show Indian grouping as they are typed; the number readers ignore the commas.
-  useEffect(() => {
-    for (const [name, text] of [
-      ['sellingPrice', sellingPrice],
-      ['purchasePrice', purchasePrice],
-    ] as const) {
-      const grouped = groupIndian(text);
-      if (grouped !== text) form.setValue(name, grouped, { shouldDirty: true });
-    }
-  }, [form, sellingPrice, purchasePrice]);
+  useGroupedRupees(form, ['sellingPrice', 'purchasePrice']);
   const unitChoices = ['Piece', 'KG'];
   if (loaded && !unitChoices.includes(unitOption(loaded.units))) {
     unitChoices.push(loaded.units);
