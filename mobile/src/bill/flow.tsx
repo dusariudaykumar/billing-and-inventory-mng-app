@@ -27,7 +27,8 @@ import { motion } from '@/ui/motion';
 import { Sheet } from '@/ui/sheet';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { Tile } from '@/ui/list';
-import { readPaise, rupeesText } from '@/numbers';
+import { billTotalError, readPaise, rupeesText } from '@/numbers';
+import { ErrorCard } from '@/ui/feedback';
 import { priceChanges, type PriceChangeInput } from './after-save';
 import { CheckStep, type DetailSheet } from './check-step';
 import { CustomerStep } from './customer-step';
@@ -36,7 +37,6 @@ import {
   createPayload,
   customerFromRecord,
   editPayload,
-  nextInvoiceNumber,
   subtotal,
   total,
   type BillCustomer,
@@ -45,6 +45,7 @@ import {
   type Draft,
   type Line,
 } from './draft';
+import { billNumberError, invoiceNumberStatus } from './invoice-number';
 import { ItemsStep } from './items-step';
 import { BottomBar, LabelWithAmount, RollingText, StepBar } from './parts';
 import { blankCustomLine, DateSheet, LineSheet, TextSheet } from './sheets';
@@ -76,19 +77,20 @@ const pendingFailure: Failure = {
 };
 
 function useInvoiceNumber(draft: Draft, mode: BillMode) {
-  const last = api.useLastInvoiceQuery(undefined, {
-    skip: mode.kind === 'edit' || draft.invoiceNumber !== null,
+  const usesNextNumber = mode.kind === 'new' && draft.invoiceNumber === null;
+  const next = api.useNextInvoiceNumberQuery(undefined, {
+    skip: !usesNextNumber,
   });
-  if (draft.invoiceNumber !== null)
-    return { number: draft.invoiceNumber, last: undefined };
-  const lastNumber = last.currentData?.invoiceNumber;
-  const number =
-    last.currentData !== undefined ? nextInvoiceNumber(lastNumber) : null;
   return {
-    number,
-    last: lastNumber,
-    loading: last.isFetching,
-    error: last.error,
+    ...invoiceNumberStatus(draft.invoiceNumber, {
+      currentData: next.currentData,
+      isFetching: next.isFetching,
+      error: next.error && {
+        message:
+          'Could not get the next bill number. ' + (next.error.message ?? ''),
+      },
+    }),
+    refetch: usesNextNumber ? next.refetch : undefined,
   };
 }
 
@@ -249,6 +251,8 @@ export function BillFlow({
         mode.customerPaid
       )} paid, so the total cannot be less than that.`;
     }
+    const totalError = billTotalError(total(draft));
+    if (totalError) return totalError;
     if (!shownNumber) {
       setDetail('number');
       return 'Set the invoice number.';
@@ -279,6 +283,8 @@ export function BillFlow({
         onReload?.(error.message);
         return null;
       }
+      // The suggested number was taken meanwhile; fetch the next free one for Try again.
+      invoiceNumber.refetch?.();
     }
     if (error.status === 503) {
       return {
@@ -438,6 +444,12 @@ export function BillFlow({
             />
           )}
         </Animated.View>
+        {step === 2 && invoiceNumber.error && invoiceNumber.refetch && (
+          <ErrorCard
+            error={invoiceNumber.error}
+            retry={invoiceNumber.refetch}
+          />
+        )}
         {problem && (
           <View className='flex-row items-start gap-2'>
             <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
@@ -518,16 +530,8 @@ export function BillFlow({
         title='Invoice number'
         label='Invoice number'
         initial={shownNumber ?? ''}
-        help={
-          invoiceNumber.last
-            ? `The last bill was #${invoiceNumber.last}.`
-            : invoiceNumber.error
-              ? `Could not load the last bill number: ${invoiceNumber.error.message}`
-              : undefined
-        }
-        validate={(value) =>
-          value.trim() ? undefined : 'Enter an invoice number.'
-        }
+        help={invoiceNumber.error?.message}
+        validate={billNumberError}
         onClose={() => setDetail(null)}
         onSave={(value) =>
           update((current) => ({ ...current, invoiceNumber: value.trim() }))

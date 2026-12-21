@@ -172,14 +172,6 @@ export function toInvoiceLines(lines: Line[]): InvoiceLine[] {
   );
 }
 
-export function nextInvoiceNumber(last: string | undefined) {
-  if (last === undefined) return '1';
-  const match = /^(.*?)(\d+)$/.exec(last.trim());
-  if (!match) return null;
-  const [, prefix, digits] = match;
-  return prefix + String(Number(digits) + 1).padStart(digits.length, '0');
-}
-
 export type CreatePayload = InvoiceInput & { clientRequestId: string };
 
 export function createPayload(

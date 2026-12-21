@@ -8,7 +8,7 @@ import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { api } from '@/data/api';
 import { isKg, money } from '@/format';
-import { readPaise, readQuantity, rupeesText } from '@/numbers';
+import { readPrice, readQuantity, rupeesText } from '@/numbers';
 import { numberField } from '@/forms/number-field';
 import { isPieces } from '@/stock/quantity';
 import { cn } from '@/lib/utils';
@@ -85,7 +85,7 @@ function lineSchema(kind: Line['kind'], pieces: boolean) {
       kind === 'stock'
         ? z.string()
         : z.string().trim().min(1, customCopy[kind].nameMissing),
-    price: numberField((value) => readPaise(value, { aboveZero: false })),
+    price: numberField((value) => readPrice(value, { aboveZero: false })),
     quantity:
       kind === 'service'
         ? z.string()
@@ -139,7 +139,7 @@ function LineEditor({
   );
   const { stock, lookup } = useStock(line);
 
-  const pricePaise = readPaise(price, { aboveZero: false }).value ?? null;
+  const pricePaise = readPrice(price, { aboveZero: false }).value ?? null;
   const count = service
     ? 0
     : (readQuantity(quantity, { pieces, aboveZero: true }).value ?? null);
@@ -150,7 +150,7 @@ function LineEditor({
       : null;
 
   function submitValues(values: LineForm) {
-    const paise = readPaise(values.price, { aboveZero: false }).value!;
+    const paise = readPrice(values.price, { aboveZero: false }).value!;
     const changed = changeLine(line, {
       name: custom ? values.name.trim() : line.name,
       price: paise,

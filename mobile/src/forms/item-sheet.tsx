@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { isKg, money, unitLabel } from '@/format';
-import { readPaise, readQuantity } from '@/numbers';
+import { readPrice, readQuantity } from '@/numbers';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
 import { isPieces } from '@/stock/quantity';
@@ -17,8 +17,8 @@ import { FormField } from '@/ui/form-field';
 import { numberField } from './number-field';
 import { Sheet } from '@/ui/sheet';
 
-const readPrice = (text: string) => readPaise(text, { aboveZero: true });
-const price = numberField(readPrice);
+const readItemPrice = (text: string) => readPrice(text, { aboveZero: true });
+const price = numberField(readItemPrice);
 const readStock = (text: string, units: string) =>
   readQuantity(text, { pieces: isPieces(units), aboveZero: false });
 
@@ -114,8 +114,8 @@ export function ItemSheet({
   if (loaded && !unitChoices.includes(unitOption(loaded.units))) {
     unitChoices.push(loaded.units);
   }
-  const selling = readPrice(sellingPrice).value;
-  const buying = readPrice(purchasePrice).value;
+  const selling = readItemPrice(sellingPrice).value;
+  const buying = readItemPrice(purchasePrice).value;
   const pricesValid = selling !== undefined && buying !== undefined;
   const profit = pricesValid ? selling - buying : 0;
 
@@ -126,8 +126,8 @@ export function ItemSheet({
     setConflictFrom(undefined);
     const details = {
       name: values.name.trim(),
-      sellingPrice: readPrice(values.sellingPrice).value! / 100,
-      purchasePrice: readPrice(values.purchasePrice).value! / 100,
+      sellingPrice: readItemPrice(values.sellingPrice).value! / 100,
+      purchasePrice: readItemPrice(values.purchasePrice).value! / 100,
     };
     const result = loaded
       ? await update({
