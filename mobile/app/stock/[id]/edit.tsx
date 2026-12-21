@@ -1,24 +1,19 @@
-import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { ItemSheet } from '@/forms/item-sheet';
 import { ItemRoute } from '@/stock/item-route';
-import { stackToaster, useToastAfterSheet } from '@/ui/toaster';
+import { stackToaster, useToastOnUnmount } from '@/ui/toaster';
 
 export default function EditItem() {
-  const [open, setOpen] = useState(true);
-  const toastAfterSheet = useToastAfterSheet(open, stackToaster);
-  useEffect(() => {
-    if (!open) router.back();
-  }, [open]);
+  const toastOnClose = useToastOnUnmount(stackToaster);
   return (
     <ItemRoute>
       {({ item, loadError }) => (
         <ItemSheet
-          open={open}
+          open
           item={item}
           loadError={loadError}
-          onClose={() => setOpen(false)}
-          onSaved={() => toastAfterSheet('Item saved.')}
+          onClose={() => router.back()}
+          onSaved={() => toastOnClose('Item saved.')}
         />
       )}
     </ItemRoute>

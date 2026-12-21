@@ -28,7 +28,9 @@ export function ItemRoute({
   const home = api.endpoints.dashboard.useQueryState(undefined);
   const item =
     items.find((row) => row._id === id) ??
-    (loading ? home.data?.lowStockItems.find((row) => row._id === id) : undefined);
+    (loading
+      ? home.data?.lowStockItems.find((row) => row._id === id)
+      : undefined);
   const loadError = error && <ErrorCard error={error} retry={refresh} />;
   if (item) {
     const fresh = items.some((row) => row._id === id);

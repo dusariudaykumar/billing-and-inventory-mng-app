@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Keyboard, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Keyboard, TextInput, View } from 'react-native';
 import { nanoid } from '@reduxjs/toolkit';
 import { router, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -21,7 +21,7 @@ import { isPieces, quantityError, roundQuantity } from '@/stock/quantity';
 import { ErrorCard } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { Sheet } from '@/ui/sheet';
-import { stackToaster, useToastAfterSheet } from '@/ui/toaster';
+import { stackToaster, useToastOnUnmount } from '@/ui/toaster';
 
 type Action = 'Add' | 'Remove';
 
@@ -38,11 +38,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const [openedAt] = useState(Date.now);
   const fresh = fetchedAt >= openedAt;
-  const [open, setOpen] = useState(true);
-  const toastAfterSheet = useToastAfterSheet(open, stackToaster);
-  useEffect(() => {
-    if (!open) router.back();
-  }, [open]);
+  const toastOnClose = useToastOnUnmount(stackToaster);
   const [action, setAction] = useState<Action>(
     mode === 'remove' ? 'Remove' : 'Add'
   );
@@ -50,6 +46,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   // One key per attempt: a retry of the same details reuses it, any edit makes a new one.
   const requestId = useRef(nanoid());
   const saving = useRef(false);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [adjust, { isLoading, error, reset }] = api.useAddStockMutation();
   const unknown = !!error && isUnknownResult(error);
   const locked = isLoading || unknown;
@@ -83,18 +80,22 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
     });
     saving.current = false;
     if (!result.data) return;
-    toastAfterSheet('Stock updated.');
-    setOpen(false);
+    toastOnClose('Stock updated.');
+    router.back();
   }
 
   return (
     <Sheet
-      open={open}
+      open
       title='Change stock'
       busy={isLoading}
       footer={
         !error && (
-          <Button disabled={!!invalid || !fresh} busy={isLoading} onPress={save}>
+          <Button
+            disabled={!!invalid || !fresh}
+            busy={isLoading}
+            onPress={save}
+          >
             <Text>Save</Text>
           </Button>
         )
@@ -110,75 +111,86 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
           ? item.name + ' · ' + formatQuantity(current) + ' ' + unit + ' now'
           : item.name}
       </Text>
-      <View pointerEvents={locked ? 'none' : 'auto'} className='gap-5'>
-        <ToggleGroup
-          type='single'
-          variant='outline'
-          value={action}
-          onValueChange={(next) => {
-            if (next !== 'Add' && next !== 'Remove') return;
-            edit(amount);
-            setAction(next);
-            void Haptics.selectionAsync();
-          }}
-          className='gap-1.5'
-        >
-          {(['Add', 'Remove'] as const).map((option) => (
-            <ToggleGroupItem
-              key={option}
-              value={option}
-              accessibilityLabel={option}
-              className='flex-1 rounded-xl border'
-            >
-              <Text>{option}</Text>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <View className='flex-row items-center justify-center gap-3'>
-          <Button
-            size='icon'
+      <View className='gap-5'>
+        <View pointerEvents={locked ? 'none' : 'auto'} className='gap-5'>
+          <ToggleGroup
+            type='single'
             variant='outline'
-            accessibilityLabel='Less'
-            onPress={() => step(-1)}
+            value={action}
+            onValueChange={(next) => {
+              if (next !== 'Add' && next !== 'Remove') return;
+              edit(amount);
+              setAction(next);
+              void Haptics.selectionAsync();
+            }}
+            className='gap-1.5'
           >
-            <Icon as={Minus} size={22} />
-          </Button>
-          <View className='flex-1 items-center'>
-            <Input
-              sheet
-              testID='input-quantity'
-              accessibilityLabel='Quantity'
-              keyboardType={isPieces(item.units) ? 'number-pad' : 'decimal-pad'}
-              selectTextOnFocus
-              editable={!locked}
-              value={amount}
-              onChangeText={edit}
-              placeholder='0'
-              className='font-display h-auto min-h-0 border-0 bg-transparent p-0 text-center text-[46px] leading-[60px] opacity-100'
-            />
-            <Text variant='hint'>{unit}</Text>
-          </View>
-          <Button
-            size='icon'
-            variant='outline'
-            accessibilityLabel='More'
-            onPress={() => step(1)}
-          >
-            <Icon as={Plus} size={22} />
-          </Button>
-        </View>
-        <View className='flex-row justify-center gap-2'>
-          {[5, 10, 20, 50].map((by) => (
+            {(['Add', 'Remove'] as const).map((option) => (
+              <ToggleGroupItem
+                key={option}
+                value={option}
+                accessibilityLabel={option}
+                className='flex-1 rounded-xl border'
+              >
+                <Text>{option}</Text>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <View className='flex-row items-center justify-center gap-3'>
             <Button
-              key={by}
-              size='sm'
-              variant={value === by ? 'default' : 'secondary'}
-              className='flex-1 rounded-xl px-1'
-              onPress={() => step(by)}
+              size='icon'
+              variant='outline'
+              accessibilityLabel='Less'
+              onPress={() => step(-1)}
             >
-              <Text>{'+' + by}</Text>
+              <Icon as={Minus} size={22} />
             </Button>
-          ))}
+            <View className='flex-1 items-center'>
+              <Input
+                sheet
+                ref={input}
+                // A tap on the focused field would put the cursor mid-number; select it all so typing replaces it.
+                onPressOut={() =>
+                  requestAnimationFrame(() =>
+                    input.current?.setSelection(0, amount.length)
+                  )
+                }
+                testID='input-quantity'
+                accessibilityLabel='Quantity'
+                keyboardType={
+                  isPieces(item.units) ? 'number-pad' : 'decimal-pad'
+                }
+                selectTextOnFocus
+                editable={!locked}
+                value={amount}
+                onChangeText={edit}
+                placeholder='0'
+                className='font-display h-auto min-h-0 border-0 bg-transparent p-0 text-center text-[46px] leading-[60px] opacity-100'
+              />
+              <Text variant='hint'>{unit}</Text>
+            </View>
+            <Button
+              size='icon'
+              variant='outline'
+              accessibilityLabel='More'
+              onPress={() => step(1)}
+            >
+              <Icon as={Plus} size={22} />
+            </Button>
+          </View>
+          <View className='flex-row justify-center gap-2'>
+            {[5, 10, 20, 50].map((by) => (
+              <Button
+                key={by}
+                size='sm'
+                variant={value === by ? 'default' : 'secondary'}
+                className='flex-1 rounded-xl px-1'
+                onPress={() => step(by)}
+              >
+                <Text>{'+' + by}</Text>
+              </Button>
+            ))}
+          </View>
         </View>
         {error ? (
           <ErrorCard error={error} retry={unknown ? save : undefined} />

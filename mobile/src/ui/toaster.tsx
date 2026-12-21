@@ -45,3 +45,17 @@ export function useToastAfterSheet(open: boolean, toasterId?: typeof stackToaste
     pending.current = message;
   };
 }
+
+// For a sheet that is its own route: going back removes the sheet's window, so the toast waits for the route to unmount.
+export function useToastOnUnmount(toasterId?: typeof stackToaster) {
+  const pending = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (pending.current) toast(pending.current, { toasterId });
+    },
+    [toasterId]
+  );
+  return (message: string) => {
+    pending.current = message;
+  };
+}
