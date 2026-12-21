@@ -1,10 +1,10 @@
 import { Social } from 'react-native-share';
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogContent,
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import type { WhatsAppApp } from './send-pdfs';
 
@@ -23,13 +23,14 @@ export function WhatsAppChoiceDialog({
       }}
     >
       <AlertDialogContent className='bg-card mx-5 rounded-[28px]'>
-        <AlertDialogFooter>
-          <AlertDialogAction onPress={() => onAnswer(Social.Whatsapp)}>
+        {/* Plain buttons: AlertDialogAction closes the dialog before its onPress, which answers null first. */}
+        <AlertDialogFooter className='flex-col'>
+          <Button onPress={() => onAnswer(Social.Whatsapp)}>
             <Text>WhatsApp</Text>
-          </AlertDialogAction>
-          <AlertDialogAction onPress={() => onAnswer(Social.Whatsappbusiness)}>
+          </Button>
+          <Button onPress={() => onAnswer(Social.Whatsappbusiness)}>
             <Text>WhatsApp Business</Text>
-          </AlertDialogAction>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

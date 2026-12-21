@@ -13,7 +13,10 @@ function messageOf(error: unknown) {
 }
 
 /** Sends one PDF per unpaid bill on WhatsApp; the unpaid list has no bill lines, so each bill is fetched. */
-export function useSendReminder(customer: CustomerDetails, dues: UnpaidInvoices) {
+export function useSendReminder(
+  customer: CustomerDetails,
+  dues: UnpaidInvoices,
+) {
   const dispatch = useDispatch<Dispatch>();
   const { pickWhatsApp, choice: whatsAppChoice } = useWhatsAppPicker();
   const [busy, setBusy] = useState(false);
@@ -21,11 +24,11 @@ export function useSendReminder(customer: CustomerDetails, dues: UnpaidInvoices)
   async function fetchBill(id: string, invoiceNumber: string) {
     try {
       return await dispatch(
-        api.endpoints.invoice.initiate(id, { subscribe: false })
+        api.endpoints.invoice.initiate(id, { subscribe: false }),
       ).unwrap();
     } catch (failure) {
       throw new Error(
-        `Could not fetch bill #${invoiceNumber}, so nothing was sent. ${messageOf(failure)}`
+        `Could not fetch bill #${invoiceNumber}, so nothing was sent. ${messageOf(failure)}`,
       );
     }
   }
@@ -37,7 +40,7 @@ export function useSendReminder(customer: CustomerDetails, dues: UnpaidInvoices)
       const app = await pickWhatsApp();
       if (!app) return;
       const bills = await Promise.all(
-        dues.invoices.map((bill) => fetchBill(bill.id, bill.invoiceNumber))
+        dues.invoices.map((bill) => fetchBill(bill.id, bill.invoiceNumber)),
       );
       await sendPdfsOnWhatsApp(app, await makeBillPdfs(bills), customer.phone);
     } finally {

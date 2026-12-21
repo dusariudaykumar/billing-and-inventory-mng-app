@@ -9,13 +9,13 @@ const packageOf: Record<WhatsAppApp, string> = {
   [Social.Whatsappbusiness]: 'com.whatsapp.w4b',
 };
 
-export const whatsAppNotInstalled =
+const whatsAppNotInstalled =
   'WhatsApp is not installed on this phone. Use Other apps to send the PDF.';
 
 async function installedWhatsApps() {
   const apps = Object.keys(packageOf) as WhatsAppApp[];
   const installed = await Promise.all(
-    apps.map((app) => Share.isPackageInstalled(packageOf[app]))
+    apps.map((app) => Share.isPackageInstalled(packageOf[app])),
   );
   return apps.filter((_, index) => installed[index].isInstalled);
 }
@@ -24,7 +24,7 @@ async function installedWhatsApps() {
 export async function sendPdfsOnWhatsApp(
   app: WhatsAppApp,
   pdfUris: string[],
-  phone: string | undefined
+  phone: string | undefined,
 ) {
   // react-native-share reads whatsAppNumber on Android but leaves it out of its types.
   const options: ShareSingleOptions & { whatsAppNumber?: string } = {
@@ -40,10 +40,7 @@ export async function sendPdfsOnWhatsApp(
   }
 }
 
-/**
- * Picks the WhatsApp app to send with. With both installed, `choice` asks the sender each time.
- * Resolves null when the sender closes the choice.
- */
+/** With both apps installed, `choice` asks the sender each time; null means they closed it. */
 export function useWhatsAppPicker() {
   const [pending, setPending] = useState<(app: WhatsAppApp | null) => void>();
 
