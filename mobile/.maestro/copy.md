@@ -234,7 +234,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - `Bills with dues` (newest first): `#0020 · 19 Oct`, `Not paid` `· Bill ₹320` or `₹3,950 due` `of ₹6,650` on the line under the bill number (a break only between the two), `Take payment` beside the bill number (under it when both do not fit).
 - `Paid bills`, `Last 10 shown`: `#0022 · 31 Oct`, `3 items`, `₹11,800`, `Paid`.
 - `Edit customer`; `Delete customer` with dialog `Delete customer?`, `Their bills stay in Bills. You cannot undo this.`, `Cancel`, `Delete` (`confirm-delete-customer`); toast `Customer deleted.`
-- A customer who owes cannot be deleted **(decided by the owner, 21 Dec)**: `Delete customer` opens a dialog with no delete button: `Cannot delete customer`, `Gopal Drilling still owes ₹9,170 on 3 bills. Take the payment first.` (`1 bill` for one), `Cancel`, `Take payment` (the payment sheet of their newest bill with a due). If the server still refuses, its sentence shows: `This customer owes ₹9,170 on 3 bills. Clear the dues before you delete the customer.`
+- A customer who owes cannot be deleted **(decided by the owner, 21 Dec)**: `Delete customer` opens a dialog with no delete button: `Cannot delete customer`, `This customer still owes ₹9,170 on 3 bills. Take the payment first.` (the name is already on the screen behind it) (`1 bill` for one), `Cancel`, `Take payment` (the payment sheet of their newest bill with a due). If the server still refuses, its sentence shows: `This customer owes ₹9,170 on 3 bills. Clear the dues before you delete the customer.`
 
 ## Customer form (create and edit)
 

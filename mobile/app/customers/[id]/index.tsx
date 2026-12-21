@@ -169,7 +169,7 @@ function StillOwesDialog({
     <ConfirmDialog
       open={open}
       title='Cannot delete customer'
-      body={`${customer.companyName} still owes ${money(totalDueAmount)} on ${billCount(invoiceCount)}. Take the payment first.`}
+      body={`This customer still owes ${money(totalDueAmount)} on ${billCount(invoiceCount)}. Take the payment first.`}
       action='Take payment'
       onConfirm={() => {
         onClose();
