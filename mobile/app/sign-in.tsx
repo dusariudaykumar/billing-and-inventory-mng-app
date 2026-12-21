@@ -20,12 +20,13 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { api } from '@/data/api';
 import { expiredEmail, signIn } from '@/data/session';
+import { invalidEmail, isEmailAddress } from '@/forms/contact-form';
 import { ErrorCard } from '@/ui/feedback';
 import { FormField } from '@/ui/form-field';
 
 const schema = z.object({
   name: z.string().trim(),
-  email: z.string().trim().min(1),
+  email: z.string().trim().refine(isEmailAddress, invalidEmail),
   password: z.string().min(1),
 });
 type SignInForm = z.output<typeof schema>;

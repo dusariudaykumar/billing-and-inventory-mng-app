@@ -30,6 +30,7 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 
 - `SRD Billing`, `Bills, stock and dues for every SRD store.`
 - Fields `Email`, `Password` with `Show` / `Hide`; button `Sign in`.
+- An email with no `@` or no domain: `Enter a valid email address.` under `Email`, before sending.
 - `Forgot password? Ask the owner to reset it.`, `You stay signed in on this phone for 7 days.`
 - Link `Create account` switches to sign-up: fields `Full name`, `Email`, `Password`; button `Create account`; hint `Use an approved email address.`; link `Back to sign in`.
 - Server sentences shown as is: `Account not found`, `Incorrect password`, `Signup not allowed for this email`, `Signup successful! You can now log in.` After a successful sign-up the screen returns to sign-in with the email kept.
@@ -199,7 +200,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 - `Change stock`; `Button bit 38 mm` (one line, ends in … when long) and ` · 6 pcs now` (never cut); `Add` / `Remove`; field `Quantity`; chips `+5`, `+10`, `+20`, `+50` (each adds to the field).
 - Result `21 pcs` (`2.625 KG`) and `after saving`; button `Save`; toast `Stock updated.`
-- Server refusal shown as is: `Only 17 in stock. Cannot remove 30.`
+- Remove more than in stock: `Only 17 pcs in stock.` under the field, `Save` disabled. A server refusal (stock changed on another device) is shown as is, `Only 17 in stock. Cannot remove 30.`, and `Save` stays on screen, disabled until the amount changes.
 
 ## Item form (create and edit)
 
@@ -208,6 +209,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - Stock field `Pieces in stock now` / `KG in stock now` (create only).
 - Button `Save item`; toast `Item saved.`
 - Checks: `Enter an item name.`, `Enter a price above zero with up to two decimal places.`, `Enter a whole number of pieces.`, `Enter a quantity with up to three decimal places.`
+- A name already used: the server's `Item already exists in the inventory.` under `Item name`, no Retry; it goes when the name changes.
 
 ## Customers tab
 
@@ -241,4 +243,5 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - Title `Suppliers`; search placeholder `Name or business`; row: business name, `Narsimha Rao · 98480 11111`.
 - Button `Add supplier`; sheet `New supplier` / `Edit supplier` with the customer form's fields; `Save supplier`; toast `Supplier saved.`
 - Tapping a supplier opens `Edit supplier`, which has `Delete supplier`; sheet `Delete Deccan Drill Spares?`, `They leave the Suppliers list. You cannot undo this.`, `Keep supplier`, `Delete supplier` (`confirm-delete-supplier`); toast `Supplier deleted.`
+- A failed delete: one card `Deccan Drill Spares was not deleted. Could not reach the server. Check your connection.` with `Retry`, which sends the delete again.
 - No match `No suppliers match your search.`; empty `No suppliers yet.`

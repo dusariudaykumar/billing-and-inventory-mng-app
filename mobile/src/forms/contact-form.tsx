@@ -6,6 +6,12 @@ import { FormField } from '@/ui/form-field';
 /** A customer or supplier: both keep a business name, a contact person and contact details. */
 export type Contact = SupplierInput;
 
+export const invalidEmail = 'Enter a valid email address.';
+
+export function isEmailAddress(value: string) {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
+}
+
 export const contactSchema = z.object({
   companyName: z.string().trim().min(1, 'Enter the business name.'),
   name: z.string().trim().min(1, 'Enter the contact person’s name.'),
@@ -16,10 +22,7 @@ export const contactSchema = z.object({
   email: z
     .string()
     .trim()
-    .refine(
-      (value) => !value || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value),
-      'Enter a valid email address.'
-    ),
+    .refine((value) => !value || isEmailAddress(value), invalidEmail),
 });
 export type ContactForm = z.input<typeof contactSchema>;
 export type ContactValues = z.output<typeof contactSchema>;
