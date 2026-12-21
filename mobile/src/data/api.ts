@@ -25,7 +25,6 @@ import type {
   Inventory,
   Item,
   ItemInput,
-  Customers,
   Customer,
   CustomerInput,
   CustomerDetails,
@@ -231,10 +230,6 @@ export const api = createApi({
       },
       providesTags: queryTags(billLists),
     }),
-    sales: build.query<Sales, Page & { sort?: 'invoiceDate' | 'createdAt' }>({
-      query: (params) => ({ url: 'sales', params }),
-      providesTags: queryTags(billLists),
-    }),
     billPages: build.infiniteQuery<BillPage, { search: string }, number>({
       infiniteQueryOptions: {
         initialPageParam: 1,
@@ -349,10 +344,6 @@ export const api = createApi({
       query: (id) => ({ url: 'inventory', method: 'DELETE', params: { id } }),
       invalidatesTags: itemTags,
     }),
-    customers: build.query<Customers, Page>({
-      query: (params) => ({ url: 'customers', params }),
-      providesTags: queryTags(customerLists),
-    }),
     owingCustomers: build.infiniteQuery<
       CustomerPage,
       { search: string },
@@ -361,6 +352,15 @@ export const api = createApi({
     allCustomers: build.infiniteQuery<CustomerPage, { search: string }, number>(
       customerPages('all')
     ),
+    billCustomers: build.query<CustomerPage, string>({
+      query: (search) => ({
+        url: 'customers',
+        params: search
+          ? { search, filter: 'all', withDues: true, page: 1, limit: 20 }
+          : { filter: 'recent', withDues: true, page: 1, limit: 5 },
+      }),
+      providesTags: queryTags(customerLists),
+    }),
     customer: build.query<CustomerDetails, string>({
       query: (id) => ({ url: 'customers', params: { id } }),
       providesTags: (data, error, id) =>

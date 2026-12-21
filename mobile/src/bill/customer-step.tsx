@@ -5,7 +5,7 @@ import Plus from 'lucide-react-native/icons/plus';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Check from 'lucide-react-native/icons/check';
 import { api } from '@/data/api';
-import type { Sales } from '@/data/types';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { money } from '@/format';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -37,15 +37,9 @@ export function CustomerStep({
   const form = useForm({ defaultValues: { search: '' } });
   const search = useWatch({ control: form.control, name: 'search' });
   const query = useDebounced(search.trim());
-  const found = api.useCustomersQuery(
-    { page: 1, limit: 20, search: query },
-    { skip: !query }
-  );
-  const recent = api.useSalesQuery(recentBills, { skip: !!query });
-  const list = query ? found : recent;
-  const rows: BillCustomer[] = query
-    ? (found.currentData?.customers ?? []).map(customerFromRecord)
-    : lastBilledCustomers(recent.currentData?.sales ?? []);
+  const list = api.useBillCustomersQuery(query);
+  useReloadOnReturn(list.refetch);
+  const rows = list.currentData?.customers ?? [];
   const count = draft.lines.length;
 
   return (
@@ -104,12 +98,13 @@ export function CustomerStep({
       )}
       {rows.length > 0 && (
         <Card>
-          {rows.map((customer, index) => (
-            <View key={customer.id}>
+          {rows.map((record, index) => (
+            <View key={record._id}>
               {index > 0 && <Separator />}
               <CustomerRow
-                customer={customer}
-                chosen={draft.customer?.id === customer.id}
+                customer={customerFromRecord(record)}
+                due={record.dueAmount}
+                chosen={draft.customer?.id === record._id}
                 onPick={onPick}
               />
             </View>
@@ -120,55 +115,33 @@ export function CustomerStep({
   );
 }
 
-const recentBills = { page: 1, limit: 40 };
-const recentCount = 5;
-
-// The sales list is newest first, so the first bill of each customer is their last one.
-function lastBilledCustomers(sales: Sales['sales']) {
-  const seen = new Map<string, BillCustomer>();
-  for (const sale of sales) {
-    const customer = sale.customerInfo;
-    if (!customer || seen.has(customer._id)) continue;
-    seen.set(customer._id, customerFromRecord(customer));
-    if (seen.size === recentCount) break;
-  }
-  return Array.from(seen.values());
-}
-
 function CustomerRow({
   customer,
+  due,
   chosen,
   onPick,
 }: {
   customer: BillCustomer;
+  due: number;
   chosen: boolean;
   onPick: (customer: BillCustomer) => void;
 }) {
-  const details = api.useCustomerQuery(customer.id);
-  const due = details.currentData?.stats.dueAmount;
   const phone = formatPhone(customer.phone);
-  const dues =
-    due === undefined ? null : due > 0 ? money(due) + ' due' : 'no dues';
+  const dues = due > 0 ? money(due) + ' due' : 'no dues';
   return (
     <ListRow
       title={customerTitle(customer)}
       subtitle={
-        details.error ? (
-          'dues not loaded: ' + details.error.message
-        ) : (
-          <Text variant='hint' numberOfLines={1}>
-            {phone}
-            {phone && dues && ' · '}
-            {dues && (
-              <Text
-                variant='hint'
-                className={due ? 'font-label text-orange' : undefined}
-              >
-                {dues}
-              </Text>
-            )}
+        <Text variant='hint' numberOfLines={1}>
+          {phone}
+          {phone && ' · '}
+          <Text
+            variant='hint'
+            className={due ? 'font-label text-orange' : undefined}
+          >
+            {dues}
           </Text>
-        )
+        </Text>
       }
       leading={<Initials name={customerTitle(customer)} />}
       trailing={chosen && <Icon as={Check} size={22} className='text-green' />}

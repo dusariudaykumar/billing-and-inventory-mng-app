@@ -34,7 +34,6 @@ export type CustomerInput = {
   customerID?: string;
 };
 export type Customer = RecordFields & CustomerInput & { customerID: string };
-export type Customers = Totals & { customers: Customer[]; currentPage: number };
 export type DueFilter = 'due' | 'all';
 export type CustomerWithDues = Customer & {
   dueAmount: number;
