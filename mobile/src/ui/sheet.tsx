@@ -130,7 +130,9 @@ export function Sheet({
             }}
           >
             <View className='flex-row items-center justify-between gap-2'>
-              <Text variant='heading'>{title}</Text>
+              <Text variant='heading' className='min-w-0 shrink'>
+                {title}
+              </Text>
               {!busy && (
                 <Button
                   size='icon'

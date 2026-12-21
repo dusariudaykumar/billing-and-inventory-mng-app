@@ -45,7 +45,6 @@ export default function RootLayout() {
               name='bill/saved'
               options={{ gestureEnabled: false }}
             />
-            <Stack.Screen name='bill/collect' />
             <Stack.Screen name='bills/[id]/edit' />
             <Stack.Screen name='bills/[id]/pay' />
             <Stack.Screen name='bills/[id]/send' />
