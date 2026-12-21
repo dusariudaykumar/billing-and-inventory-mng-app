@@ -180,6 +180,7 @@ export default function CustomerDetail() {
   const dues = api.useUnpaidInvoicesQuery(id);
   const [deleteCustomer, deletion] = api.useDeleteCustomerMutation();
   const [asking, setAsking] = useState<Asking>(null);
+  const [pulled, setPulled] = useState(false);
   const toastAfterSheet = useToastAfterSheet(asking === 'edit');
   const customer = details.data;
   const error = details.error ?? dues.error;
@@ -212,8 +213,12 @@ export default function CustomerDetail() {
         contentContainerClassName='gap-4 px-5 pt-2 pb-10'
         refreshControl={
           <RefreshControl
-            refreshing={!!customer && (details.isFetching || dues.isFetching)}
-            onRefresh={refresh}
+            refreshing={pulled}
+            onRefresh={async () => {
+              setPulled(true);
+              await Promise.all([details.refetch(), dues.refetch()]);
+              setPulled(false);
+            }}
           />
         }
       >
@@ -265,7 +270,9 @@ export default function CustomerDetail() {
                 onPress={() => router.push(`/bill/new?customerId=${id}`)}
               >
                 <Icon as={Plus} />
-                <Text>New bill</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit>
+                  New bill
+                </Text>
               </Button>
               <Button
                 variant='secondary'
@@ -279,7 +286,9 @@ export default function CustomerDetail() {
                 }
               >
                 <Icon as={Phone} />
-                <Text>Call</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit>
+                  Call
+                </Text>
               </Button>
               <Button
                 variant='secondary'
@@ -293,7 +302,9 @@ export default function CustomerDetail() {
                 }
               >
                 <Icon as={MessageCircle} />
-                <Text>WhatsApp</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit>
+                  WhatsApp
+                </Text>
               </Button>
             </View>
             {dues.data ? (
