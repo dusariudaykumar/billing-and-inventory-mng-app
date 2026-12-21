@@ -36,6 +36,7 @@ export default function RootLayout() {
         >
           <Stack.Protected guard={!!session?.store}>
             <Stack.Screen name='(tabs)' />
+            <Stack.Screen name='bills/[id]' />
             <Stack.Screen name='more' />
             <Stack.Screen name='guide' />
             <Stack.Screen name='stores' />

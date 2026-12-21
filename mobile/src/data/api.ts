@@ -15,6 +15,7 @@ import type {
   Dashboard,
   Page,
   Sales,
+  BillPage,
   DayTotal,
   Sale,
   Invoice,
@@ -113,7 +114,7 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
 };
 
 const saleTags = ['Sales', 'Dashboard', 'Customers'] as const;
-const invoiceTags = [...saleTags, 'Inventory'] as const;
+export const invoiceTags = [...saleTags, 'Inventory'] as const;
 const itemTags = ['Inventory', 'Dashboard'] as const;
 type Update<T> = { id: string; updatedAt: string } & Partial<T>;
 
@@ -192,8 +193,16 @@ export const api = createApi({
       },
       providesTags: queryTags('Sales'),
     }),
-    sales: build.query<Sales, Page & { sort?: 'invoiceDate' | 'createdAt' }>({
-      query: (params) => ({ url: 'sales', params }),
+    billPages: build.infiniteQuery<BillPage, { search: string }, number>({
+      infiniteQueryOptions: {
+        initialPageParam: 1,
+        getNextPageParam: ({ current, totalPages }) =>
+          current < totalPages ? current + 1 : undefined,
+      },
+      query: ({ queryArg, pageParam }) => ({
+        url: 'sales',
+        params: { ...queryArg, page: pageParam, sort: 'invoiceDate' },
+      }),
       providesTags: queryTags('Sales'),
     }),
     invoice: build.query<Invoice, string>({

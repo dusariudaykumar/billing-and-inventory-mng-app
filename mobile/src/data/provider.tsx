@@ -9,7 +9,7 @@ const cachedQueries = new Set([
   'stores',
   'dashboard',
   'today',
-  'sales',
+  'billPages',
   'inventory',
   'customers',
 ]);
@@ -37,7 +37,9 @@ function createStore(session: Session | null) {
           JSON.stringify({
             endpointName,
             arg: originalArgs,
-            value: action.payload,
+            value: api.endpoints.billPages.matchFulfilled(action)
+              ? { pages: [action.payload.pages[0]], pageParams: [1] }
+              : action.payload,
           })
         );
       }
