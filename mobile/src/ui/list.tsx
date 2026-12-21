@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { minTitleWidth, rowLayout } from './row-layout';
 
 export function ListRow({
   title,
@@ -38,7 +39,9 @@ export function ListRow({
             subtitle
           ))}
       </View>
-      {!!trailing && <View className='shrink-0 items-end gap-1'>{trailing}</View>}
+      {!!trailing && (
+        <View className='shrink-0 items-end gap-1'>{trailing}</View>
+      )}
     </Pressable>
   );
 }
@@ -54,10 +57,144 @@ export function Tile({
     <View
       className={cn(
         'bg-muted size-[42px] items-center justify-center rounded-xl',
-        className
+        className,
       )}
     >
       {children}
     </View>
+  );
+}
+
+/**
+ * A list row whose amount or chip never gets cut. Line 1: title and aside; line 2: detail and asideDetail.
+ * When the title would drop under about 12 letters, the leading tile goes, then the aside moves to line 2.
+ */
+export function TwoLineRow({
+  title,
+  detail,
+  leading,
+  aside,
+  asideDetail,
+  onPress,
+}: {
+  title: string;
+  detail?: string;
+  leading?: ReactNode;
+  aside?: ReactNode;
+  asideDetail?: ReactNode;
+  onPress?: () => void;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  const [leadingWidth, setLeadingWidth] = useState(0);
+  const [asideWidth, setAsideWidth] = useState(0);
+  // Set at the row width where the detail did not fit beside the aside; it then takes its own line.
+  const [detailOwnLineAt, setDetailOwnLineAt] = useState(0);
+  const detailOwnLine = !!width && detailOwnLineAt === width;
+  const layout = rowLayout({
+    width,
+    leadingWidth: leading ? leadingWidth : 0,
+    asideWidth,
+    minTitle: minTitleWidth(fontScale),
+  });
+  const asideBox = aside ? (
+    <View
+      className='shrink-0 items-end'
+      onLayout={(event) => setAsideWidth(event.nativeEvent.layout.width)}
+    >
+      {aside}
+    </View>
+  ) : null;
+  const detailText = detail ? (
+    <Text variant='hint' className='min-w-0 flex-1'>
+      {detail}
+    </Text>
+  ) : (
+    <View className='flex-1' />
+  );
+  return (
+    <Pressable
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      onPress={onPress}
+      android_ripple={{ color: '#80808033' }}
+      className='bg-card min-h-[66px] px-4 py-3'
+    >
+      <View
+        className='flex-row items-center gap-3'
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      >
+        {/* Its width, measured while shown, stays known after it gives way. */}
+        {leading && layout === 'inline' && (
+          <View
+            onLayout={(event) =>
+              setLeadingWidth(event.nativeEvent.layout.width)
+            }
+          >
+            {leading}
+          </View>
+        )}
+        <View className='min-w-0 flex-1 gap-0.5'>
+          {layout === 'stacked' ? (
+            <>
+              <Text variant='label' numberOfLines={2}>
+                {title}
+              </Text>
+              {detailOwnLine ? (
+                <>
+                  {detailText}
+                  <View className='flex-row flex-wrap items-center justify-end gap-x-3 gap-y-1'>
+                    {asideBox}
+                    {asideDetail}
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View className='flex-row items-center gap-3'>
+                    {detail ? (
+                      <Text
+                        variant='hint'
+                        className='min-w-0 flex-1'
+                        onTextLayout={(event) => {
+                          if (event.nativeEvent.lines.length > 1)
+                            setDetailOwnLineAt(width);
+                        }}
+                      >
+                        {detail}
+                      </Text>
+                    ) : (
+                      <View className='flex-1' />
+                    )}
+                    {asideBox}
+                  </View>
+                  {asideDetail && (
+                    <View className='items-end'>{asideDetail}</View>
+                  )}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <View className='flex-row items-start gap-3'>
+                <Text
+                  variant='label'
+                  numberOfLines={2}
+                  className='min-w-0 flex-1'
+                >
+                  {title}
+                </Text>
+                {asideBox}
+              </View>
+              {(detail || asideDetail) && (
+                <View className='flex-row items-center gap-3'>
+                  {detailText}
+                  {asideDetail}
+                </View>
+              )}
+            </>
+          )}
+        </View>
+      </View>
+    </Pressable>
   );
 }

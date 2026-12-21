@@ -70,7 +70,11 @@ export function Version() {
           </Tile>
         }
       />
-      {error && <ErrorCard error={error} retry={refetch} />}
+      {error && (
+        <View className='px-4 pb-4'>
+          <ErrorCard error={error} retry={refetch} />
+        </View>
+      )}
       {available && (
         <View className='gap-3 px-4 pb-4'>
           <Text>

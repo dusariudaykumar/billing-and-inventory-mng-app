@@ -1,13 +1,40 @@
 import { Fragment } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
+import ArrowDown from 'lucide-react-native/icons/arrow-down';
+import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import type { Dashboard } from '@/data/types';
-import { initials, money, toPaise, statusLabel } from '@/format';
+import { initials, money, toPaise, statusLabel, wholeRupees } from '@/format';
 import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
-import { ListRow, Tile } from '@/ui/list';
+import { ListRow, Tile, TwoLineRow } from '@/ui/list';
+
+/** A Home section heading with its "All …" link, which keeps a 48 dp touch target. */
+export function SectionTitle({
+  title,
+  link,
+  onPress,
+}: {
+  title: string;
+  link: string;
+  onPress: () => void;
+}) {
+  return (
+    <View className='flex-row items-center justify-between gap-2'>
+      <Text variant='label'>{title}</Text>
+      <Pressable
+        accessibilityRole='link'
+        onPress={onPress}
+        className='-my-3 min-h-12 justify-center pl-4'
+      >
+        <Text variant='link'>{link}</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 function fullMonth(date: number, month: number) {
   const day = new Date(date);
@@ -43,16 +70,24 @@ export function MonthlySales({
       </View>
       <Text variant='title'>{money(month.revenue)}</Text>
       {difference !== null && (
-        <Text
-          variant='hint'
-          className={difference >= 0 ? 'text-green' : 'text-orange'}
-        >
-          {difference === 0
-            ? 'Same as'
-            : money(Math.abs(difference) / 100) +
-              (difference > 0 ? ' more than' : ' less than')}{' '}
-          {previousName}
-        </Text>
+        <View className='flex-row items-center gap-1'>
+          {difference !== 0 && (
+            <Icon
+              as={difference > 0 ? ArrowUp : ArrowDown}
+              size={16}
+              className={difference > 0 ? 'text-green' : 'text-orange'}
+            />
+          )}
+          <Text
+            variant='hint'
+            className={cn(
+              'min-w-0 flex-1',
+              difference >= 0 ? 'text-green' : 'text-orange',
+            )}
+          >
+            {comparison(difference, previousName)}
+          </Text>
+        </View>
       )}
       <View className='mt-2 flex-row items-end gap-2'>
         {chart.map((point) => (
@@ -65,7 +100,7 @@ export function MonthlySales({
             <View
               className={cn(
                 'rounded-md',
-                point === month ? 'bg-foreground' : 'bg-input'
+                point === month ? 'bg-foreground' : 'bg-input',
               )}
               style={{ height: Math.max(2, (76 * point.revenue) / peak) }}
             />
@@ -79,6 +114,17 @@ export function MonthlySales({
   );
 }
 
+// The phrase after the amount never breaks, so the month is not left alone on a line.
+function comparison(differenceInPaise: number, month: string) {
+  const phrase = (words: string) => words.replaceAll(' ', '\u00A0');
+  if (differenceInPaise === 0) return phrase('Same as ' + month);
+  return (
+    wholeRupees(Math.abs(differenceInPaise) / 100) +
+    ' ' +
+    phrase((differenceInPaise > 0 ? 'more than ' : 'less than ') + month)
+  );
+}
+
 export function CollectFrom({
   customers,
 }: {
@@ -86,21 +132,17 @@ export function CollectFrom({
 }) {
   return (
     <>
-      <View className='flex-row items-center justify-between gap-2'>
-        <Text variant='label'>Collect from</Text>
-        <Text
-          variant='link'
-          onPress={() => router.navigate('/customers?filter=due')}
-        >
-          All dues
-        </Text>
-      </View>
+      <SectionTitle
+        title='Collect from'
+        link='All dues'
+        onPress={() => router.navigate('/customers?filter=due')}
+      />
       <Card>
         {!customers.length && <ListRow title='No customers with dues.' />}
         {customers.map((customer, index) => (
           <Fragment key={customer.id}>
             {index > 0 && <Separator />}
-            <ListRow
+            <TwoLineRow
               title={customer.companyName || customer.name}
               onPress={() => router.push(`/customers/${customer.id}`)}
               leading={
@@ -110,13 +152,14 @@ export function CollectFrom({
                   </Text>
                 </Tile>
               }
-              subtitle={
+              detail={
                 customer.invoiceCount +
                 (customer.invoiceCount === 1 ? ' bill' : ' bills')
               }
-              trailing={
-                <Text variant='amount' numberOfLines={1} className='text-orange'>
+              aside={
+                <Text variant='amount' className='text-orange'>
                   {money(customer.dueAmount)}
+                  <Text variant='hint'> due</Text>
                 </Text>
               }
             />

@@ -25,6 +25,9 @@ export function Toaster({ id }: { id?: typeof stackToaster }) {
       icons={{ info: null }}
       positionerStyle={positioner}
       duration={5000}
+      // An expanded stack pauses every timer until tapped again, so a toast could stay over the screen for good.
+      enableStacking={false}
+      pauseWhenPageIsHidden={false}
       swipeToDismissDirection='left'
       toastOptions={{
         style: toastStyle,

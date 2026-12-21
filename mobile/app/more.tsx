@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -7,19 +8,24 @@ import CircleHelp from 'lucide-react-native/icons/circle-question-mark';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Store from 'lucide-react-native/icons/store';
 import Truck from 'lucide-react-native/icons/truck';
+import UserPlus from 'lucide-react-native/icons/user-plus';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { signOut, useSession } from '@/data/session';
+import type { Store as StoreDetails } from '@/data/types';
+import { displayPhone } from '@/customers/contact';
 import { initials } from '@/format';
+import { AddUserSheet } from '@/more/add-user-sheet';
 import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { Version } from '@/ui/version';
 
 export default function More() {
   const session = useSession();
+  const [addingUser, setAddingUser] = useState(false);
   if (!session?.store) return null;
   const { user, store } = session;
   const chevron = <Icon as={ChevronRight} className='text-muted-foreground' />;
@@ -36,7 +42,7 @@ export default function More() {
             <Icon as={ArrowLeft} size={22} />
           </Button>
           <Text variant='label'>Account</Text>
-          <View className='w-[46px]' />
+          <View className='w-12' />
         </View>
         <Card>
           <ListRow
@@ -49,6 +55,18 @@ export default function More() {
                 </Text>
               </Tile>
             }
+          />
+          <Separator />
+          <ListRow
+            title='Add a user'
+            subtitle={<Text variant='hint'>Make a sign-in for a worker</Text>}
+            onPress={() => setAddingUser(true)}
+            leading={
+              <Tile>
+                <Icon as={UserPlus} className='text-body' />
+              </Tile>
+            }
+            trailing={chevron}
           />
         </Card>
         <Text variant='label'>Store</Text>
@@ -67,7 +85,7 @@ export default function More() {
           <Separator />
           <ListRow
             title='Suppliers'
-            subtitle='Who you buy stock from'
+            subtitle={<Text variant='hint'>Who you buy stock from</Text>}
             onPress={() => router.push('/suppliers')}
             leading={
               <Tile>
@@ -79,7 +97,7 @@ export default function More() {
           <Separator />
           <ListRow
             title='Shop details on bills'
-            subtitle='Change them on the web app.'
+            subtitle={<ShopDetails store={store} />}
             leading={
               <Tile>
                 <Icon as={FileText} className='text-body' />
@@ -107,10 +125,25 @@ export default function More() {
           <Icon as={LogOut} size={22} />
           <Text>Sign out</Text>
         </Button>
-        <Text variant='hint' className='text-center'>
-          You will need your email and password to sign in again.
+        <Text variant='hint' textBreakStrategy='balanced' className='text-center'>
+          You will need your email and password to sign{'\u00A0'}in{'\u00A0'}again.
         </Text>
       </ScrollView>
+      <AddUserSheet open={addingUser} onClose={() => setAddingUser(false)} />
     </SafeAreaView>
+  );
+}
+
+function ShopDetails({ store }: { store: StoreDetails }) {
+  const phone = store.contactDetails?.phone;
+  const lines = [
+    store.address?.trim(),
+    phone ? displayPhone(phone) : undefined,
+    store.contactDetails?.email?.trim(),
+  ].filter((line): line is string => !!line);
+  return (
+    <Text variant='hint'>
+      {lines.length ? lines.join('\n') : 'No address or phone saved for this store.'}
+    </Text>
   );
 }

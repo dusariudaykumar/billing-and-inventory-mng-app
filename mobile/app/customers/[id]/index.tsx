@@ -1,3 +1,4 @@
+import { HeroAmount } from '@/ui/hero-amount';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -62,14 +63,7 @@ function OwesCard({
       <ScopedTheme theme='light'>
         <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
           <Text variant='label'>Owes you</Text>
-          <Text
-            variant='title'
-            adjustsFontSizeToFit
-            numberOfLines={1}
-            className='text-[44px] leading-[56px]'
-          >
-            {money(totalDueAmount)}
-          </Text>
+          <HeroAmount amount={totalDueAmount} />
           <Text className='text-foreground'>
             on {billCount(invoiceCount)} · oldest from {shortDate(oldest)}
           </Text>

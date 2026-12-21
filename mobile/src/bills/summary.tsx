@@ -1,3 +1,4 @@
+import { HeroAmount } from '@/ui/hero-amount';
 import { Fragment, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
@@ -164,14 +165,7 @@ export function BillSummary({ bill }: { bill: Invoice }) {
     <>
       <View className='items-center gap-[5px]'>
         <StatusBadge status={bill.status} />
-        <Text
-          variant='title'
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          className='text-[44px] leading-[65px]'
-        >
-          {money(bill.totalAmount)}
-        </Text>
+        <HeroAmount amount={bill.totalAmount} className='text-center' />
         <DueAndDate
           due={bill.dueAmount > 0 ? money(bill.dueAmount) + ' due' : null}
           date={billDate(bill.invoiceDate)}
