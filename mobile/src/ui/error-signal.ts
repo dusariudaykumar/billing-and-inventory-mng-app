@@ -1,11 +1,12 @@
-// One failure can show its error on several screens at once (each refetches); they share one vibration.
-const sameFailureWindowMs = 1000;
-let lastSignalAt = -Infinity;
+// One failure (such as no connection) shows its error on each screen the worker opens; they share one vibration.
+const sameFailureWindowMs = 30_000;
+const lastSignalAt = new Map<string, number>();
 
-/** True for the first error card of a failure; later cards within the window stay silent. */
-export function claimErrorSignal(now: number) {
-  if (now - lastSignalAt < sameFailureWindowMs) return false;
-  lastSignalAt = now;
+/** True for the first error card of a failure; later cards with the same message within the window stay silent. */
+export function claimErrorSignal(message: string, now: number) {
+  const last = lastSignalAt.get(message) ?? -Infinity;
+  if (now - last < sameFailureWindowMs) return false;
+  lastSignalAt.set(message, now);
   return true;
 }
 

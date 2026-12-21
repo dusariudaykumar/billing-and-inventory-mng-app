@@ -1,8 +1,7 @@
-import { use, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-// Public useIsFocused throws outside a screen, and error cards also show in portaled dialogs.
-import { IsFocusedContext } from 'expo-router/build/react-navigation/core/useIsFocused';
+import { useIsFocused } from 'expo-router';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -10,24 +9,36 @@ import { Text } from '@/components/ui/text';
 import { conflict } from '@/data/api';
 import { claimErrorSignal, isNewFailure } from './error-signal';
 
-/** The one error vibration of a failure; error cards shown for the same failure within a second stay silent. */
-export function signalFailure() {
-  if (claimErrorSignal(Date.now()))
+/** The one error vibration of a failure; error cards that show the same message soon after stay silent. */
+export function signalFailure(message: string) {
+  if (claimErrorSignal(message, Date.now()))
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+}
+
+// A dialog portaled to the app root sits outside every screen, where useIsFocused throws; it is in view.
+function useIsInView() {
+  try {
+    return useIsFocused();
+  } catch {
+    return true;
+  }
 }
 
 export function ErrorCard({
   error,
   retry,
+  isAutomatic,
 }: {
   error: { message?: string };
   // Leave out for a refusal that the same request would only get again.
   retry?: () => void;
+  /** For work the worker did not start, such as a background check: it vibrates only when Retry fails again. */
+  isAutomatic?: boolean;
 }) {
   const message = error.message || 'Could not finish this. Try again.';
   const signalledMessage = useRef<string | null>(null);
   const retried = useRef(false);
-  const isScreenFocused = use(IsFocusedContext) ?? true;
+  const isInView = useIsInView();
   // A refetch gives a new error object with the same message; only a new failure on the screen in view vibrates.
   useEffect(() => {
     const isNew = isNewFailure({
@@ -35,21 +46,22 @@ export function ErrorCard({
       message,
       retried: retried.current,
     });
+    const wasRetried = retried.current;
     signalledMessage.current = message;
     retried.current = false;
-    if (isNew && isScreenFocused) signalFailure();
-  }, [error, message, isScreenFocused]);
+    if (!isNew || !isInView || (isAutomatic && !wasRetried)) return;
+    if (wasRetried) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    else signalFailure(message);
+  }, [error, message, isInView, isAutomatic]);
   return (
-    // A reason longer than one line takes the full width and Retry moves under it.
-    <View className='bg-rose flex-row flex-wrap items-center gap-3 rounded-2xl p-3.5'>
-      <Text accessibilityLiveRegion='polite' className='text-destructive grow'>
+    <View className='bg-rose flex-row items-center gap-3 rounded-2xl p-3.5'>
+      <Text accessibilityLiveRegion='polite' className='text-destructive flex-1'>
         {message}
       </Text>
       {retry && error.message !== conflict && (
         <Button
           variant='secondary'
           size='sm'
-          className='ml-auto'
           onPress={() => {
             retried.current = true;
             retry();

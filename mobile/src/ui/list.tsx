@@ -22,6 +22,7 @@ export function ListRow({
   const [width, setWidth] = useState(0);
   const [leadingWidth, setLeadingWidth] = useState(0);
   const [trailingWidth, setTrailingWidth] = useState(0);
+  const [textHeight, setTextHeight] = useState(0);
   const layout = rowLayout({
     width,
     leadingWidth: leading ? leadingWidth : 0,
@@ -54,6 +55,8 @@ export function ListRow({
         {/* Its width, measured while shown, stays known after it gives way. */}
         {leading && layout === 'inline' && (
           <View
+            // Beside text taller than the tile, the tile stays with the first line, as in Material lists.
+            className={cn(textHeight > leadingWidth + 8 && 'self-start')}
             onLayout={(event) =>
               setLeadingWidth(event.nativeEvent.layout.width)
             }
@@ -61,13 +64,14 @@ export function ListRow({
             {leading}
           </View>
         )}
-        <View className='min-w-0 flex-1 gap-0.5'>
-          <Text variant='label' numberOfLines={2}>
-            {title}
-          </Text>
+        <View
+          className='min-w-0 flex-1 gap-0.5'
+          onLayout={(event) => setTextHeight(event.nativeEvent.layout.height)}
+        >
+          <Text variant='label'>{title}</Text>
           {!!subtitle &&
             (typeof subtitle === 'string' ? (
-              <Text variant='hint' numberOfLines={1}>
+              <Text variant='hint' textBreakStrategy='balanced'>
                 {subtitle}
               </Text>
             ) : (
@@ -228,6 +232,43 @@ export function TwoLineRow({
               )}
             </>
           )}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * A row whose title always shows whole. Line 1: the title at full width; line 2: the detail on the left and
+ * the aside on the right, which moves under the detail when both do not fit.
+ */
+export function StackedRow({
+  title,
+  detail,
+  leading,
+  aside,
+  onPress,
+}: {
+  title: string;
+  detail?: ReactNode;
+  leading?: ReactNode;
+  aside?: ReactNode;
+  onPress?: () => void;
+}) {
+  return (
+    <Pressable
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      onPress={onPress}
+      android_ripple={{ color: '#80808033' }}
+      className='bg-card min-h-[66px] flex-row items-start gap-3 px-4 py-3'
+    >
+      {leading}
+      <View className='min-w-0 flex-1 gap-1'>
+        <Text variant='label'>{title}</Text>
+        <View className='flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1'>
+          {typeof detail === 'string' ? <Text variant='hint'>{detail}</Text> : detail}
+          <View className='ml-auto'>{aside}</View>
         </View>
       </View>
     </Pressable>

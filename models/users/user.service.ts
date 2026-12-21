@@ -42,10 +42,13 @@ export const registerUser = async (
 ) => {
   const approvedEmails = process.env.APPROVED_EMAILS?.split(',') || [];
   if (!approvedEmails.includes(email))
-    throw new Error('This email is not on the list of approved emails.');
+    throw new Error(
+      'This email is not approved yet. Ask the owner to approve it, then try again.'
+    );
 
   const existingUser = await User.findOne({ email }).lean();
-  if (existingUser) throw new Error('User already exists');
+  if (existingUser)
+    throw new Error('This email already has a sign-in. Use another email.');
 
   const hashedPassword = await bcrypt.hash(password, 10);
   return await User.create({ name, email, password: hashedPassword });

@@ -44,10 +44,13 @@ test('a row keeps the name at about 12 letters before it changes shape', () => {
   assert.ok(minTitleWidth(1.3) > minTitle);
 });
 
-test('one failure vibrates once, also when several screens show it', () => {
-  assert.equal(claimErrorSignal(10_000), true);
-  assert.equal(claimErrorSignal(10_400), false);
-  assert.equal(claimErrorSignal(11_200), true);
+test('one failure vibrates once, also when the worker opens several screens that show it', () => {
+  const offline = 'Could not reach the server. Check your connection and try again.';
+  assert.equal(claimErrorSignal(offline, 10_000), true);
+  assert.equal(claimErrorSignal(offline, 10_400), false);
+  assert.equal(claimErrorSignal(offline, 25_000), false);
+  assert.equal(claimErrorSignal('The server is unavailable. Please try again.', 25_000), true);
+  assert.equal(claimErrorSignal(offline, 41_000), true);
 });
 
 test('a refetch with the same error stays silent; a new message or a failed Retry does not', () => {

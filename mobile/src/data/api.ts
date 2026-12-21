@@ -2,9 +2,9 @@ import {
   createApi,
   fetchBaseQuery,
   type FetchArgs,
-  type FetchBaseQueryError,
   type BaseQueryFn,
 } from '@reduxjs/toolkit/query/react';
+import { describeError, type ApiError } from './api-error';
 import { checkVersion, type UpdateInfo } from './update';
 import { expireSession, type Session } from './session';
 import type {
@@ -36,47 +36,13 @@ import type {
   Suppliers,
 } from './types';
 
+export { conflict } from './api-error';
+
 const request = fetchBaseQuery({
   baseUrl: process.env.EXPO_PUBLIC_API_URL + '/api/',
   credentials: 'omit',
   timeout: 15000,
 });
-
-type ApiError = {
-  status: FetchBaseQueryError['status'];
-  message: string;
-  /** A stable name for the refusal, when the server sends one. */
-  code?: string;
-};
-export const conflict =
-  'This was changed on another device. Check the newer details and save again.';
-
-function describeError(error: FetchBaseQueryError): ApiError {
-  const status =
-    error.status === 'PARSING_ERROR' ? error.originalStatus : error.status;
-  if (typeof status !== 'number')
-    return {
-      status,
-      message: 'Could not reach the server. Check your connection and try again.',
-    };
-  // The 503 sentence is decided copy; the server's database message is not for the shop.
-  if (status === 503)
-    return { status, message: 'The server is unavailable. Please try again.' };
-  const data = error.data;
-  if (
-    data &&
-    typeof data === 'object' &&
-    'message' in data &&
-    typeof data.message === 'string' &&
-    data.message.trim()
-  ) {
-    const code =
-      'code' in data && typeof data.code === 'string' ? data.code : undefined;
-    return { status, message: data.message, ...(code && { code }) };
-  }
-  if (status === 409) return { status, message: conflict };
-  return { status, message: 'The server could not finish this. Try again.' };
-}
 
 const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
   args,
@@ -123,7 +89,9 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
       },
     };
   }
-  return { data: api.endpoint === 'signup' ? response.message : response.data };
+  if (api.endpoint === 'signup') return { data: response.message };
+  // A DELETE reply has no data; RTK Query reports undefined data as a broken baseQuery in development.
+  return { data: response.data ?? null };
 };
 
 const saleTags = ['Sales', 'Dashboard', 'Customers'] as const;

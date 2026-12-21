@@ -63,11 +63,17 @@ function Button({ className, variant, size, busy, children, ...props }: ButtonPr
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
         role='button'
-        android_ripple={{ color: '#80808044' }}
+        // The ripple is clipped to the rounded corners only when the view that owns it hides its overflow.
+        android_ripple={{ color: '#80808044', borderless: false, foreground: true }}
         {...props}
         disabled={disabled}
         accessibilityState={{ disabled: !!disabled, busy: !!busy }}
-        className={cn(props.disabled && 'opacity-50', buttonVariants({ variant, size }), className)}
+        className={cn(
+          props.disabled && 'opacity-50',
+          buttonVariants({ variant, size }),
+          'overflow-hidden',
+          className
+        )}
       >
         {busy ? (
           // The hidden label keeps the button's width and its spoken name while the spinner shows.

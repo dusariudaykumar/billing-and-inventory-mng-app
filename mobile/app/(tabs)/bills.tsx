@@ -84,7 +84,7 @@ export default function Bills() {
   }
 
   return (
-    <TabScreen label='New bill' onPress={newBill}>
+    <TabScreen label='New bill' iconOnly onPress={newBill}>
       <View className='gap-4 p-5 pb-0'>
         <Text variant='title'>Bills</Text>
         <Card className='flex-row items-center gap-3 rounded-[14px] px-3.5'>

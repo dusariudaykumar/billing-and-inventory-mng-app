@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
 import { router, useLocalSearchParams } from 'expo-router';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -33,10 +32,8 @@ export default function SendInvoice() {
   return (
     <SafeAreaView
       edges={['top', 'bottom']}
-      className='bg-primary dark:bg-background flex-1'
+      className='bg-background flex-1'
     >
-      {/* The surround is dark in both themes; expo-status-bar restores the app's style on leaving. */}
-      <StatusBar style='light' />
       <View className='flex-row items-center justify-between gap-2 p-4'>
         <Button
           size='icon'
@@ -48,7 +45,7 @@ export default function SendInvoice() {
         </Button>
         <Text
           variant='label'
-          className='text-primary-foreground dark:text-foreground text-lg'
+          className='text-foreground text-lg'
         >
           Send invoice {data ? '#' + data.invoiceNumber : ''}
         </Text>
@@ -67,7 +64,7 @@ export default function SendInvoice() {
         )}
         {!html && !invoice.error && <SkeletonRows count={4} />}
         {html && (
-          <View className='flex-1'>
+          <View className='border-border flex-1 overflow-hidden rounded-lg border'>
             <WebView
               source={{ html }}
               setBuiltInZoomControls
@@ -95,19 +92,19 @@ export default function SendInvoice() {
         {html && (
           <Text
             variant='hint'
-            className='text-primary-foreground/70 dark:text-muted-foreground text-center'
+            className='text-muted-foreground text-center'
           >
             Pinch to zoom
           </Text>
         )}
         {send.notice && (
-          <Text className='text-mint dark:text-green text-center'>
+          <Text className='text-green text-center'>
             {send.notice}
           </Text>
         )}
       </View>
       {/* Fixed widths per row, so a spinner in one button moves nothing. */}
-      <View className='border-primary-foreground/15 dark:border-foreground/15 gap-2 border-t p-4'>
+      <View className='border-border gap-2 border-t p-4'>
         <Button
           className='bg-whatsapp'
           accessibilityLabel='Send on WhatsApp'
