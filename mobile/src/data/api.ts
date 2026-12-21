@@ -425,7 +425,8 @@ export const api = createApi({
     }),
     deleteSupplier: build.mutation<void, string>({
       query: (id) => ({ url: 'suppliers', method: 'DELETE', params: { id } }),
-      invalidatesTags: ['Suppliers'],
+      // A failed delete changed nothing; a reload would only fail again with a second card.
+      invalidatesTags: (_result, error) => (error ? [] : ['Suppliers']),
     }),
   }),
 });

@@ -45,6 +45,7 @@ export default function Suppliers() {
   const query = api.useSuppliersInfiniteQuery({ search: search.search });
   useReloadOnReturn(query.refetch);
   const [remove, removed] = api.useDeleteSupplierMutation();
+  const deleteSent = useRef(false);
   const { data, currentData, error, isFetching, isFetchingNextPage } = query;
   const rows = data?.pages.flatMap((page) => page.suppliers) ?? [];
   const pending = search.typing || (isFetching && !currentData);
@@ -57,9 +58,12 @@ export default function Suppliers() {
   }
 
   async function confirmDelete(supplier: Supplier) {
+    if (deleteSent.current) return;
+    deleteSent.current = true;
     setDeleting(null);
     setFailedDelete(null);
     const result = await remove(supplier._id);
+    deleteSent.current = false;
     if (result.error) setFailedDelete(supplier);
     else toast('Supplier deleted.', overHeader);
   }
@@ -94,7 +98,9 @@ export default function Suppliers() {
         )}
         {removed.error && failedDelete && (
           <ErrorCard
-            error={removed.error}
+            error={{
+              message: `${failedDelete.companyName} was not deleted. ${removed.error.message}`,
+            }}
             retry={() => void confirmDelete(failedDelete)}
           />
         )}

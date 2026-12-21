@@ -8,6 +8,9 @@ import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { api } from '@/data/api';
 import { isKg, money } from '@/format';
+import { readPaise, readQuantity, rupeesText } from '@/numbers';
+import { numberField } from '@/forms/number-field';
+import { isPieces } from '@/stock/quantity';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -24,16 +27,6 @@ import {
 } from './draft';
 import { countText } from './parts';
 
-const pricePattern = /^\d+(\.\d{1,2})?$/;
-export function parseRupees(text: string) {
-  const value = text.replace(/,/g, '').trim();
-  return pricePattern.test(value) ? Math.round(Number(value) * 100) : null;
-}
-export function rupeesText(paise: number) {
-  return paise % 100 ? (paise / 100).toFixed(2) : String(paise / 100);
-}
-const quantityPattern = /^\d+(\.\d{1,3})?$/;
-const wholePattern = /^\d+$/;
 // FormField passes className straight to the input, so a bigger font must repeat its input classes.
 const bigInput =
   'min-h-[50px] flex-1 rounded-none border-0 bg-transparent px-0 text-[26px]';
@@ -79,29 +72,19 @@ function useStock(line: Line) {
   } as const;
 }
 
-function lineSchema(kind: Line['kind'], kg: boolean) {
+function lineSchema(kind: Line['kind'], pieces: boolean) {
   return z.object({
     name:
       kind === 'stock'
         ? z.string()
         : z.string().trim().min(1, customCopy[kind].nameMissing),
-    price: z
-      .string()
-      .refine(
-        (value) => parseRupees(value) !== null,
-        'Enter a price with up to two decimal places.'
-      ),
-    quantity: z
-      .string()
-      .refine(
-        (value) =>
-          kind === 'service' ||
-          ((kg ? quantityPattern : wholePattern).test(value.trim()) &&
-            Number(value) > 0),
-        kg
-          ? 'Enter a quantity above zero, with up to three decimal places.'
-          : 'Enter a whole number above zero.'
-      ),
+    price: numberField((value) => readPaise(value, { aboveZero: false })),
+    quantity:
+      kind === 'service'
+        ? z.string()
+        : numberField((value) =>
+            readQuantity(value, { pieces, aboveZero: true })
+          ),
   });
 }
 type LineForm = z.input<ReturnType<typeof lineSchema>>;
@@ -127,8 +110,11 @@ function LineEditor({
 }: LineSheetProps & { line: Line }) {
   const custom = line.kind === 'stock' ? null : customCopy[line.kind];
   const service = line.kind === 'service';
-  const kg = isKg(line.units);
-  const schema = useMemo(() => lineSchema(line.kind, kg), [line.kind, kg]);
+  const pieces = isPieces(line.units);
+  const schema = useMemo(
+    () => lineSchema(line.kind, pieces),
+    [line.kind, pieces]
+  );
   const form = useForm<LineForm>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -146,12 +132,10 @@ function LineEditor({
   );
   const { stock, lookup } = useStock(line);
 
-  const pricePaise = parseRupees(price);
+  const pricePaise = readPaise(price, { aboveZero: false }).value ?? null;
   const count = service
     ? 0
-    : schema.shape.quantity.safeParse(quantity).success
-      ? Number(quantity)
-      : null;
+    : (readQuantity(quantity, { pieces, aboveZero: true }).value ?? null);
   const usual = stock ? Math.round(stock.sellingPrice * 100) : null;
   const preview =
     pricePaise !== null && count !== null
@@ -159,11 +143,13 @@ function LineEditor({
       : null;
 
   function submitValues(values: LineForm) {
-    const paise = parseRupees(values.price)!;
+    const paise = readPaise(values.price, { aboveZero: false }).value!;
     const changed = changeLine(line, {
       name: custom ? values.name.trim() : line.name,
       price: paise,
-      quantity: service ? 0 : Number(values.quantity),
+      quantity: service
+        ? 0
+        : readQuantity(values.quantity, { pieces, aboveZero: true }).value!,
     });
     onSave(
       changed.kind === 'stock'
@@ -262,8 +248,8 @@ function LineEditor({
           sheet
           control={form.control}
           name='quantity'
-          label={kg ? 'How many KG' : 'How many'}
-          keyboardType={kg ? 'decimal-pad' : 'number-pad'}
+          label={isKg(line.units) ? 'How many KG' : 'How many'}
+          keyboardType={pieces ? 'number-pad' : 'decimal-pad'}
           selectTextOnFocus
         />
       )}

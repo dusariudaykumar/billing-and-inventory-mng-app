@@ -125,25 +125,27 @@ function ItemLine({ line, onPress }: { line: Line; onPress: () => void }) {
       accessibilityRole='button'
       onPress={onPress}
       android_ripple={{ color: '#80808033' }}
-      className='flex-row items-center gap-3 py-3.5'
+      className='gap-1 py-3.5'
     >
-      <View className='flex-1 gap-1'>
-        <LineName line={line} />
-        {line.kind !== 'service' && (
-          <Text variant='hint'>
-            {rateText(line)}
-            {newUsual && (
-              <Text variant='hint' className='text-green'>
-                {' '}
-                · new usual price
-              </Text>
-            )}
-          </Text>
-        )}
+      <View className='flex-row items-start gap-3'>
+        <View className='flex-1'>
+          <LineName line={line} />
+        </View>
+        <Text variant='amount' className='shrink-0'>
+          {money(lineAmount(line) / 100)}
+        </Text>
       </View>
-      <Text variant='amount' className='shrink-0'>
-        {money(lineAmount(line) / 100)}
-      </Text>
+      {line.kind !== 'service' && (
+        <Text variant='hint'>
+          {rateText(line)}
+          {newUsual && (
+            <Text variant='hint' className='text-green'>
+              {' '}
+              · new usual price
+            </Text>
+          )}
+        </Text>
+      )}
     </Pressable>
   );
 }

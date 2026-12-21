@@ -17,10 +17,11 @@ import { api } from '@/data/api';
 import { quantity as formatQuantity, unitLabel } from '@/format';
 import { cn } from '@/lib/utils';
 import { ItemRoute, type ItemState } from '@/stock/item-route';
-import { isPieces, quantityError, roundQuantity } from '@/stock/quantity';
+import { readQuantity } from '@/numbers';
+import { isPieces, roundQuantity } from '@/stock/quantity';
 import { ErrorCard } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
-import { Sheet } from '@/ui/sheet';
+import { Sheet, SheetFieldBox } from '@/ui/sheet';
 import { stackToaster, useToastOnUnmount } from '@/ui/toaster';
 
 type Action = 'Add' | 'Remove';
@@ -52,11 +53,17 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   const locked = isLoading || unknown;
 
   const unit = unitLabel(item.units);
-  const value = Number(amount);
+  const typed = readQuantity(amount, {
+    pieces: isPieces(item.units),
+    aboveZero: true,
+  });
+  const value = typed.value ?? 0;
   const current = roundQuantity(item.quantity);
   const invalid =
-    quantityError(amount, item.units) ??
-    (value <= 0 ? 'Enter a quantity above zero.' : undefined);
+    typed.error ??
+    (action === 'Remove' && fresh && value > current
+      ? `Only ${formatQuantity(current)} ${unit} in stock.`
+      : undefined);
   const change = action === 'Remove' ? -value : value;
   const after = roundQuantity(current + change);
 
@@ -67,7 +74,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   }
   function step(by: number) {
     void Haptics.selectionAsync();
-    edit(String(Math.max(0, roundQuantity((invalid ? 0 : value) + by))));
+    edit(String(Math.max(0, roundQuantity((typed.error ? 0 : value) + by))));
   }
   async function save() {
     if (invalid || !fresh || saving.current) return;
@@ -89,10 +96,11 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
       open
       title='Change stock'
       busy={isLoading}
+      hasChanges={amount !== ''}
       footer={
-        !error && (
+        !unknown && (
           <Button
-            disabled={!!invalid || !fresh}
+            disabled={!!invalid || !fresh || !!error}
             busy={isLoading}
             onPress={save}
           >
@@ -116,7 +124,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
           </Text>
         )}
       </View>
-      <View className='gap-5'>
+      <SheetFieldBox className='gap-5'>
         <View pointerEvents={locked ? 'none' : 'auto'} className='gap-5'>
           <ToggleGroup
             type='single'
@@ -239,7 +247,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
             </Text>
           </View>
         )}
-      </View>
+      </SheetFieldBox>
     </Sheet>
   );
 }

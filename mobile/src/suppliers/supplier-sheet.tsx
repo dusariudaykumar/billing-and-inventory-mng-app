@@ -63,6 +63,7 @@ export function SupplierSheet({
       open
       title={supplier ? 'Edit supplier' : 'New supplier'}
       busy={isLoading}
+      hasChanges={form.formState.isDirty}
       onClose={onClose}
       footer={
         <Button

@@ -146,27 +146,32 @@ function CustomerRow({
 }) {
   const details = api.useCustomerQuery(customer.id);
   const due = details.currentData?.stats.dueAmount;
+  const phone = formatPhone(customer.phone);
   const dues =
     due === undefined ? null : due > 0 ? money(due) + ' due' : 'no dues';
   return (
     <ListRow
       title={customerTitle(customer)}
       subtitle={
-        details.error
-          ? 'dues not loaded: ' + details.error.message
-          : formatPhone(customer.phone)
+        details.error ? (
+          'dues not loaded: ' + details.error.message
+        ) : (
+          <Text variant='hint' numberOfLines={1}>
+            {phone}
+            {phone && dues && ' · '}
+            {dues && (
+              <Text
+                variant='hint'
+                className={due ? 'font-label text-orange' : undefined}
+              >
+                {dues}
+              </Text>
+            )}
+          </Text>
+        )
       }
       leading={<Initials name={customerTitle(customer)} />}
-      trailing={
-        <View className='flex-row items-center gap-2'>
-          {dues && (
-            <Text variant='hint' className={due ? 'text-orange' : undefined}>
-              {dues}
-            </Text>
-          )}
-          {chosen && <Icon as={Check} size={22} className='text-green' />}
-        </View>
-      }
+      trailing={chosen && <Icon as={Check} size={22} className='text-green' />}
       onPress={() => onPick(customer)}
     />
   );

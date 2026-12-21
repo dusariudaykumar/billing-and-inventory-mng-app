@@ -179,19 +179,19 @@ export function BillSummary({ bill }: { bill: Invoice }) {
           return (
             <Fragment key={index}>
               {index > 0 && <Separator />}
-              <View className='flex-row items-center gap-3 px-4 py-3'>
-                <View className='flex-1 gap-0.5'>
-                  <View className='flex-row flex-wrap items-center gap-x-2 gap-y-1'>
+              <View className='gap-0.5 px-4 py-3'>
+                <View className='flex-row items-start gap-3'>
+                  <View className='flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-1'>
                     <Text variant='label' numberOfLines={2}>
                       {line.name}
                     </Text>
                     {chip && <Chip label={chip} />}
                   </View>
-                  {detail && <Text variant='hint'>{detail}</Text>}
+                  <Text variant='amount' numberOfLines={1} className='shrink-0'>
+                    {money(line.amount)}
+                  </Text>
                 </View>
-                <Text variant='amount' numberOfLines={1} className='shrink-0'>
-                  {money(line.amount)}
-                </Text>
+                {detail && <Text variant='hint'>{detail}</Text>}
               </View>
             </Fragment>
           );
