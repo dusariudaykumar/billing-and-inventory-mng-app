@@ -17,6 +17,7 @@ import { ItemSheet } from '@/forms/item-sheet';
 import { pricePer, quantity, unitLabel } from '@/format';
 import { cn } from '@/lib/utils';
 import { useStock } from '@/stock/inventory';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { LowBadge } from '@/stock/low-badge';
 import { lowThreshold, roundQuantity } from '@/stock/quantity';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
@@ -67,6 +68,7 @@ export default function Stock() {
   }
   const { items, loading, refreshing, error, refresh } = useStock();
   useFocusEffect(refresh);
+  useReloadOnReturn(refresh);
   const low = useMemo(() => items.filter(isLow), [items]);
   const term = search.trim().toLowerCase();
   const rows = useMemo(() => {

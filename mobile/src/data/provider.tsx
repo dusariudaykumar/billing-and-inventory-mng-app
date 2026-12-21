@@ -4,6 +4,7 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { Provider } from 'react-redux';
 import { api } from './api';
+import { markReturnToApp } from './reload-on-return';
 import { cache, isCurrent, useSession, type Session } from './session';
 
 const cachedQueries = new Set([
@@ -79,11 +80,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const store = useMemo(() => createStore(session), [session]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      store.dispatch(
-        state === 'active'
-          ? api.internalActions.onFocus()
-          : api.internalActions.onFocusLost()
-      );
+      if (state === 'active') markReturnToApp();
     });
     return () => {
       subscription.remove();

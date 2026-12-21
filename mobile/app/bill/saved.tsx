@@ -11,6 +11,7 @@ import Share2 from 'lucide-react-native/icons/share-2';
 import Box from 'lucide-react-native/icons/box';
 import Plus from 'lucide-react-native/icons/plus';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { money } from '@/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -96,7 +97,9 @@ function StockCard({ invoiceId }: { invoiceId: string }) {
 
 export default function BillSaved() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const invoice = api.useInvoiceQuery(id);
+  // The bill is already in the cache from the create reply.
+  const invoice = api.useInvoiceQuery(id, { refetchOnMountOrArgChange: false });
+  useReloadOnReturn(invoice.refetch);
   const data = invoice.currentData;
   const send = useSendInvoice(data);
   const customer = data?.customerId;

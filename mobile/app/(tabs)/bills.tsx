@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { money } from '@/format';
 import { cn } from '@/lib/utils';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
@@ -86,6 +87,7 @@ export default function Bills() {
   }, [search]);
 
   const query = api.useBillPagesInfiniteQuery({ search });
+  useReloadOnReturn(query.refetch);
   const {
     data,
     currentData,

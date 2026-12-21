@@ -15,6 +15,7 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import UserRound from 'lucide-react-native/icons/user-round';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { useSession } from '@/data/session';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -108,6 +109,7 @@ export default function Home() {
     refetch();
     today.refetch();
   }
+  useReloadOnReturn(refresh);
 
   return (
     <TabScreen label='New bill' onPress={newBill}>

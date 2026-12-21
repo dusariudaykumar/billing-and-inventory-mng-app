@@ -16,6 +16,7 @@ import CreditCard from 'lucide-react-native/icons/credit-card';
 import Landmark from 'lucide-react-native/icons/landmark';
 import type { LucideIcon } from 'lucide-react-native';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Invoice, InvoiceStatus, PaymentMethod } from '@/data/types';
 import { money, toPaise } from '@/format';
 import { cn } from '@/lib/utils';
@@ -89,6 +90,7 @@ export default function TakePayment() {
   // Load fresh each time the sheet opens, so the due includes a payment whose reply was lost.
   const fresh = { refetchOnMountOrArgChange: true } as const;
   const invoice = api.useInvoiceQuery(id, fresh);
+  useReloadOnReturn(invoice.refetch);
   const loaded = (invoice.fulfilledTimeStamp ?? 0) >= openedAt;
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const data =

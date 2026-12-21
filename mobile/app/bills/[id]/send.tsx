@@ -8,6 +8,7 @@ import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Printer from 'lucide-react-native/icons/printer';
 import Share2 from 'lucide-react-native/icons/share-2';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -20,6 +21,7 @@ import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
 export default function SendInvoice() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const invoice = api.useInvoiceQuery(id);
+  useReloadOnReturn(invoice.refetch);
   const data = invoice.currentData;
   const send = useSendInvoice(data);
   const html = useMemo(() => data && invoiceHtml(data), [data]);

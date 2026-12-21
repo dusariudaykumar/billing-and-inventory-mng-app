@@ -71,8 +71,7 @@ export default function NewBill() {
         );
         void runAfterSave(
           dispatch,
-          invoice._id,
-          invoice.items,
+          invoice,
           changes.filter((change) => savedItems.has(change.itemId))
         );
         clearNewBill(storeId);

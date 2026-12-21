@@ -25,6 +25,7 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { CustomerDetails, UnpaidInvoices } from '@/data/types';
 import { money } from '@/format';
 import { CustomerSheet } from '@/forms/customer-sheet';
@@ -174,6 +175,10 @@ export default function CustomerDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const details = api.useCustomerQuery(id);
   const dues = api.useUnpaidInvoicesQuery(id);
+  useReloadOnReturn(() => {
+    details.refetch();
+    dues.refetch();
+  });
   const [deleteCustomer, deletion] = api.useDeleteCustomerMutation();
   const [asking, setAsking] = useState<Asking>(null);
   const [pulled, setPulled] = useState(false);

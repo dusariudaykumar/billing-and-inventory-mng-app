@@ -19,6 +19,7 @@ import Pencil from 'lucide-react-native/icons/pencil';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Item } from '@/data/types';
 import { isKg, money } from '@/format';
 import { Button } from '@/components/ui/button';
@@ -213,6 +214,7 @@ export function ItemsStep({
     limit: 30,
     ...(query ? { search: query } : {}),
   });
+  useReloadOnReturn(stock.refetch);
   const onBill = new Set(
     draft.lines.flatMap((line) => (line.kind === 'stock' ? [line.itemId] : []))
   );

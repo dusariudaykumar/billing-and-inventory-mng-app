@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 import { api } from '@/data/api';
-import type { InvoiceLine } from '@/data/types';
+import type { CreatedInvoice, InvoiceLine, Item } from '@/data/types';
 import { money, toPaise } from '@/format';
 import type { Line } from './draft';
 import { usualPriceChange } from './draft';
@@ -45,23 +45,19 @@ export function useAfterSave(invoiceId: string) {
   );
 }
 
-// The stock list has no get-by-ID, and a name search misses an item renamed since the bill.
-export const allItemsQuery = { page: 1, limit: 1000 };
-
-async function findItem(dispatch: Dispatch, itemId: string, name: string) {
-  const inventory = await dispatch(
-    api.endpoints.inventory.initiate(allItemsQuery, {
+export function loadStock(dispatch: Dispatch) {
+  return dispatch(
+    api.endpoints.stock.initiate(undefined, {
       subscribe: false,
       forceRefetch: true,
     })
   ).unwrap();
-  const item = inventory.items.find((candidate) => candidate._id === itemId);
-  if (item) return item;
-  if (inventory.totalResults > inventory.items.length)
-    throw new Error(
-      `Could not find ${name}: the store has more than ${inventory.items.length} items.`
-    );
-  throw new Error(`${name} is no longer in stock.`);
+}
+
+function findItem(stock: Item[], itemId: string, name: string) {
+  const item = stock.find((candidate) => candidate._id === itemId);
+  if (!item) throw new Error(`${name} is no longer in stock.`);
+  return item;
 }
 
 function soldByItem(items: InvoiceLine[]) {
@@ -92,10 +88,11 @@ export type PriceChangeInput = Omit<PriceChange, 'state'>;
 
 export async function applyPrice(
   dispatch: Dispatch,
-  change: PriceChangeInput
+  change: PriceChangeInput,
+  stock: Item[]
 ): Promise<PriceChange['state']> {
   try {
-    const item = await findItem(dispatch, change.itemId, change.name);
+    const item = findItem(stock, change.itemId, change.name);
     if (toPaise(item.sellingPrice) !== change.from) {
       return {
         error: `${change.name} now costs ${money(
@@ -118,39 +115,34 @@ export async function applyPrice(
 
 export async function runAfterSave(
   dispatch: Dispatch,
-  invoiceId: string,
-  items: InvoiceLine[],
+  invoice: CreatedInvoice,
   changes: Omit<PriceChange, 'state'>[]
 ) {
+  const sold = soldByItem(invoice.items);
   let result: AfterSave = {
-    stock: soldByItem(items),
+    stock: sold,
     prices: changes.map((change) => ({ ...change, state: 'saving' })),
   };
-  publish(invoiceId, result);
+  try {
+    result.stock = sold.map((change) => ({
+      ...change,
+      after: findItem(invoice.stockAfterSave, change.itemId, change.name)
+        .quantity,
+    }));
+  } catch (error) {
+    result.stockError = `Could not show the new stock counts: ${
+      (error as Error).message
+    }`;
+  }
+  publish(invoice._id, result);
   const prices = await Promise.all(
     changes.map(async (change) => ({
       ...change,
-      state: await applyPrice(dispatch, change),
+      state: await applyPrice(dispatch, change, invoice.stockAfterSave),
     }))
   );
   result = { ...result, prices };
-  publish(invoiceId, result);
-  try {
-    const stock = await Promise.all(
-      result.stock.map(async (change) => ({
-        ...change,
-        after: (await findItem(dispatch, change.itemId, change.name)).quantity,
-      }))
-    );
-    publish(invoiceId, { ...result, stock });
-  } catch (error) {
-    publish(invoiceId, {
-      ...result,
-      stockError: `Could not load the new stock counts: ${
-        (error as { message?: string }).message ?? String(error)
-      }`,
-    });
-  }
+  publish(invoice._id, result);
 }
 
 export async function retryPrice(
@@ -171,5 +163,13 @@ export async function retryPrice(
     });
   };
   update('saving');
-  update(await applyPrice(dispatch, change));
+  try {
+    update(await applyPrice(dispatch, change, await loadStock(dispatch)));
+  } catch (error) {
+    update({
+      error: `Could not load the stock: ${
+        (error as { message?: string }).message ?? String(error)
+      }`,
+    });
+  }
 }

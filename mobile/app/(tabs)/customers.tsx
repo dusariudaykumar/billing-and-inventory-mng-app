@@ -6,6 +6,7 @@ import { withUniwind } from 'uniwind';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { CustomerWithDues, DueFilter } from '@/data/types';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { money } from '@/format';
@@ -80,6 +81,7 @@ export default function Customers() {
     { skip: filter !== 'all' }
   );
   const query = filter === 'due' ? owing : all;
+  useReloadOnReturn(query.refetch);
   const { data, currentData, error, isFetching, isFetchingNextPage } = query;
   const rows = data?.pages.flatMap((page) => page.customers) ?? [];
   const summary = data?.pages[0]?.summary;

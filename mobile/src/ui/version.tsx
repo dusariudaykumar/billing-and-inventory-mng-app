@@ -4,6 +4,7 @@ import { nativeApplicationVersion } from 'expo-application';
 import Info from 'lucide-react-native/icons/info';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import {
   openInstaller,
   UpdateDownloadError,
@@ -19,6 +20,9 @@ export function Version() {
   const { data, error, isLoading, refetch } = api.useVersionQuery(
     updateUrl || skipToken
   );
+  useReloadOnReturn(() => {
+    if (updateUrl) refetch();
+  });
   const available = error ? null : data;
   const download = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
