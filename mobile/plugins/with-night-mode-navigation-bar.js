@@ -1,0 +1,83 @@
+const { withMainActivity } = require('expo/config-plugins');
+
+const anchor = '    super.onCreate(null)\n  }\n';
+const imports = [
+  'import android.content.res.Configuration',
+  'import android.graphics.Color',
+  'import android.view.View',
+  'import android.view.ViewGroup',
+  'import android.view.Window',
+  'import android.view.WindowInsetsController',
+  'import androidx.core.view.WindowInsetsControllerCompat',
+  'import com.facebook.react.views.modal.ReactModalHostView',
+];
+// React Native sets the navigation bar look once per window and uiMode does not recreate the activity, so it went stale.
+// On Android 11+ the compat setter only flips a legacy flag the window ignores after StatusBar used the controller.
+const navigationBarFollowsNightMode = `
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    val isNightMode =
+        (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    applyNavigationBarLook(window, isNightMode)
+    forEachModalWindow(window.decorView) { modalWindow -> applyNavigationBarLook(modalWindow, isNightMode) }
+  }
+
+  private fun applyNavigationBarLook(target: Window, isNightMode: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      target.insetsController?.setSystemBarsAppearance(
+          if (isNightMode) 0 else WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+          WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+      return
+    }
+    WindowInsetsControllerCompat(target, target.decorView).isAppearanceLightNavigationBars =
+        !isNightMode
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      // The scrim colors React Native's WindowUtil uses before Android 10.
+      @Suppress("DEPRECATION")
+      target.navigationBarColor =
+          if (isNightMode) Color.argb(0x80, 0x1b, 0x1b, 0x1b) else Color.argb(0xe6, 0xff, 0xff, 0xff)
+    }
+  }
+
+  // Each open Modal (the sheets) draws in its own dialog window, which can hold further Modals.
+  private fun forEachModalWindow(view: View, action: (Window) -> Unit) {
+    if (view is ReactModalHostView) {
+      view.dialog?.window?.let { modalWindow ->
+        action(modalWindow)
+        forEachModalWindow(modalWindow.decorView, action)
+      }
+    }
+    if (view is ViewGroup) {
+      for (index in 0 until view.childCount) {
+        forEachModalWindow(view.getChildAt(index), action)
+      }
+    }
+  }
+`;
+
+/** @type {import('expo/config-plugins').ConfigPlugin} */
+module.exports = (config) =>
+  withMainActivity(config, (mod) => {
+    const source = mod.modResults.contents;
+    if (
+      mod.modResults.language !== 'kt' ||
+      !source.includes(anchor) ||
+      !source.includes('import android.os.Build\n')
+    ) {
+      throw new Error(
+        'MainActivity.kt has no onCreate ending in super.onCreate(null) or no android.os.Build import, so the navigation bar cannot follow night mode. Read the generated MainActivity.kt and update this plugin.'
+      );
+    }
+    if (source.includes('APPEARANCE_LIGHT_NAVIGATION_BARS')) {
+      return mod;
+    }
+    const withImports = source.replace(
+      'import android.os.Build\n',
+      `import android.os.Build\n${imports.join('\n')}\n`
+    );
+    mod.modResults.contents = withImports.replace(
+      anchor,
+      anchor + navigationBarFollowsNightMode
+    );
+    return mod;
+  });
