@@ -9,6 +9,16 @@ import Pencil from 'lucide-react-native/icons/pencil';
 import Phone from 'lucide-react-native/icons/phone';
 import Plus from 'lucide-react-native/icons/plus';
 import Trash2 from 'lucide-react-native/icons/trash-2';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -25,7 +35,6 @@ import { billCount, shortDate } from '@/customers/words';
 import { ConfirmDelete } from '@/ui/confirm-delete';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
-import { Sheet } from '@/ui/sheet';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { overHeader, useToastAfterSheet } from '@/ui/toaster';
 
@@ -116,42 +125,50 @@ function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
 }
 
 /** Shown instead of a delete confirm: the server refuses to delete a customer who owes. */
-function StillOwesSheet({
+function StillOwesDialog({
   customer,
   dues,
+  open,
   onClose,
 }: {
   customer: CustomerDetails;
   dues: UnpaidInvoices;
+  open: boolean;
   onClose: () => void;
 }) {
   const { invoiceCount, totalDueAmount } = dues.stats;
   return (
-    <Sheet
-      open
-      title={`${customer.companyName} still owes ${money(totalDueAmount)}`}
-      onClose={onClose}
-      footer={
-        <View className='gap-2'>
-          <Button
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <AlertDialogContent className='bg-card mx-5 rounded-[28px]'>
+        <AlertDialogHeader>
+          <AlertDialogTitle className='font-display text-[21px]'>
+            {`${customer.companyName} still owes ${money(totalDueAmount)}`}
+          </AlertDialogTitle>
+          <AlertDialogDescription className='text-body text-base'>
+            Clear the dues on their {billCount(invoiceCount)} before you delete
+            this customer.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onPress={onClose}>
+            <Text>Keep customer</Text>
+          </AlertDialogCancel>
+          <AlertDialogAction
             onPress={() => {
               onClose();
               takePayment(dues.invoices[0].id);
             }}
           >
             <Text>Take payment</Text>
-          </Button>
-          <Button variant='outline' onPress={onClose}>
-            <Text>Keep customer</Text>
-          </Button>
-        </View>
-      }
-    >
-      <Text>
-        Clear the dues on their {billCount(invoiceCount)} before you delete this
-        customer.
-      </Text>
-    </Sheet>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -317,10 +334,11 @@ export default function CustomerDetail() {
           onSaved={() => toastAfterSheet('Customer saved.')}
         />
       )}
-      {customer && dues.data && asking === 'still-owes' && (
-        <StillOwesSheet
+      {customer && dues.data && (
+        <StillOwesDialog
           customer={customer}
           dues={dues.data}
+          open={asking === 'still-owes'}
           onClose={() => setAsking(null)}
         />
       )}
