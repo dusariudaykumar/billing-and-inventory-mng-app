@@ -6,6 +6,7 @@ import FileText from 'lucide-react-native/icons/file-text';
 import CircleHelp from 'lucide-react-native/icons/circle-question-mark';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Store from 'lucide-react-native/icons/store';
+import Truck from 'lucide-react-native/icons/truck';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -57,6 +58,18 @@ export default function More() {
             leading={
               <Tile>
                 <Icon as={Store} className='text-body' />
+              </Tile>
+            }
+            trailing={chevron}
+          />
+          <Separator />
+          <ListRow
+            title='Suppliers'
+            subtitle='Who you buy stock from'
+            onPress={() => router.push('/suppliers')}
+            leading={
+              <Tile>
+                <Icon as={Truck} className='text-body' />
               </Tile>
             }
             trailing={chevron}

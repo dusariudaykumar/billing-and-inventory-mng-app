@@ -7,6 +7,8 @@ import { motion } from './motion';
 // Screens without the tab bar and FAB send toasts here, so they sit low and leave the screen's buttons free.
 export const stackToaster = 'stack';
 
+type ToastOptions = Parameters<typeof toast>[1];
+
 export function Toaster({ id }: { id?: typeof stackToaster }) {
   const insets = useSafeAreaInsets();
   const toastStyle = useResolveClassNames('bg-foreground rounded-2xl min-h-[54px] px-4');
@@ -34,16 +36,19 @@ export function Toaster({ id }: { id?: typeof stackToaster }) {
   );
 }
 
+// On list screens a bottom toast covers the rows the worker taps next.
+export const overHeader: ToastOptions = { position: 'top-center' };
+
 // On Android a toast created while a sheet's Modal window is up never becomes visible, so it waits for the sheet to close.
 export function useToastAfterSheet(open: boolean, toasterId?: typeof stackToaster) {
-  const pending = useRef<string | null>(null);
+  const pending = useRef<{ message: string; options?: ToastOptions } | null>(null);
   useEffect(() => {
     if (open || !pending.current) return;
-    toast(pending.current, { toasterId });
+    toast(pending.current.message, { ...pending.current.options, toasterId });
     pending.current = null;
   }, [open, toasterId]);
-  return (message: string) => {
-    pending.current = message;
+  return (message: string, options?: ToastOptions) => {
+    pending.current = { message, options };
   };
 }
 
