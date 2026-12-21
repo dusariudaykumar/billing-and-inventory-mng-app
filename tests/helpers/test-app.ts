@@ -10,8 +10,13 @@ const ROUTE_LOADERS = {
   '/api/customers': () => import('@/pages/api/customers'),
   '/api/dashboard': () => import('@/pages/api/dashboard'),
   '/api/inventory': () => import('@/pages/api/inventory'),
+  '/api/migrate/clone-inventory': () =>
+    import('@/pages/api/migrate/clone-inventory'),
+  '/api/migrate/store-data': () => import('@/pages/api/migrate/store-data'),
   '/api/invoice/share-link': () => import('@/pages/api/invoice/share-link'),
   '/api/sales': () => import('@/pages/api/sales'),
+  '/api/sales/next-invoice-number': () =>
+    import('@/pages/api/sales/next-invoice-number'),
 };
 
 export const TEST_USER = {
@@ -158,6 +163,16 @@ export const createStoreClient = (app: TestApp, token: string) => {
   const storeId = new mongoose.Types.ObjectId().toString();
   // A retry resends the same body, so the invoice date must not change between two calls.
   const invoiceDate = new Date().toISOString();
+  // A store refuses a used bill number, so each new bill gets the next one; a retry of a key keeps its number.
+  let lastInvoiceNumber = 100;
+  const numbersByRequestKey = new Map<unknown, string>();
+  const invoiceNumberFor = (clientRequestId: unknown) => {
+    if (clientRequestId === undefined) return String(++lastInvoiceNumber);
+    if (!numbersByRequestKey.has(clientRequestId)) {
+      numbersByRequestKey.set(clientRequestId, String(++lastInvoiceNumber));
+    }
+    return numbersByRequestKey.get(clientRequestId);
+  };
   const withStore = (path: string) =>
     `${path}${path.includes('?') ? '&' : '?'}storeId=${storeId}`;
   const call = (method: string, path: string, body?: unknown) =>
@@ -229,7 +244,7 @@ export const createStoreClient = (app: TestApp, token: string) => {
     }));
     const totalAmount = lines.reduce((sum, line) => sum + line.amount, 0);
     return {
-      invoiceNumber: '101',
+      invoiceNumber: invoiceNumberFor(overrides.clientRequestId),
       invoiceDate,
       customerId: customer._id,
       items: lines,

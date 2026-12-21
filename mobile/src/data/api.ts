@@ -250,9 +250,10 @@ export const api = createApi({
       }),
       providesTags: queryTags(billLists),
     }),
-    lastInvoice: build.query<Sale | null, void>({
-      query: () => ({ url: 'sales', params: { page: 1, limit: 1 } }),
-      transformResponse: (data: Sales) => data.sales[0] ?? null,
+    nextInvoiceNumber: build.query<string, void>({
+      query: () => ({ url: 'sales/next-invoice-number' }),
+      transformResponse: (data: { invoiceNumber: string }) =>
+        data.invoiceNumber,
       providesTags: [billLists],
     }),
     invoice: build.query<Invoice, string>({

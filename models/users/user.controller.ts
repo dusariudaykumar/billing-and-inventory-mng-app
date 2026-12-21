@@ -63,12 +63,21 @@ export const handleLogin = async (
 };
 
 /**
- * Handle Signup (Restricted to Approved Emails)
+ * Adds a user. Only a signed-in user can add one, and only for an approved email.
  */
 export const handleSignup = async (
   req: NextApiRequest,
   res: NextApiResponse
 ) => {
+  const token = getRequestToken(req);
+  try {
+    if (!token) throw new Error('No token');
+    verifyToken(token);
+  } catch {
+    return res
+      .status(401)
+      .json({ success: false, message: 'Sign in to add a user.' });
+  }
   try {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
@@ -81,7 +90,7 @@ export const handleSignup = async (
     await registerUser(name, email, password);
     return res.status(201).json({
       success: true,
-      message: 'Signup successful! You can now log in.',
+      message: 'User added. They can now sign in.',
     });
   } catch (error: any) {
     return sendAuthError(res, error, 403);
