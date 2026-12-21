@@ -27,6 +27,7 @@ import { motion } from '@/ui/motion';
 import { Sheet } from '@/ui/sheet';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { Tile } from '@/ui/list';
+import { readPaise, rupeesText } from '@/numbers';
 import { priceChanges, type PriceChangeInput } from './after-save';
 import { CheckStep, type DetailSheet } from './check-step';
 import { CustomerStep } from './customer-step';
@@ -46,14 +47,7 @@ import {
 } from './draft';
 import { ItemsStep } from './items-step';
 import { BottomBar, LabelWithAmount, RollingText, StepBar } from './parts';
-import {
-  blankCustomLine,
-  DateSheet,
-  LineSheet,
-  parseRupees,
-  rupeesText,
-  TextSheet,
-} from './sheets';
+import { blankCustomLine, DateSheet, LineSheet, TextSheet } from './sheets';
 
 type Step = 0 | 1 | 2;
 type Failure = { title: string; message: string };
@@ -401,7 +395,12 @@ export function BillFlow({
         keyboardShouldPersistTaps='handled'
         contentContainerClassName='gap-4 p-5 pb-8'
       >
-        <Animated.View key={step} entering={Entering.duration(motion.progress)}>
+        {/* Visible overflow lets the New bill chip row run past the screen padding to the edges. */}
+        <Animated.View
+          key={step}
+          entering={Entering.duration(motion.progress)}
+          style={{ overflow: 'visible' }}
+        >
           {step === 0 && (
             <ItemsStep
               draft={draft}
@@ -542,17 +541,19 @@ export function BillFlow({
         initial={draft.discount ? rupeesText(draft.discount) : ''}
         help={'Subtotal is ' + money(subtotal(draft.lines) / 100) + '.'}
         validate={(value) => {
-          const paise = value.trim() ? parseRupees(value) : 0;
-          if (paise === null)
-            return 'Enter an amount with up to two decimal places.';
-          if (paise > subtotal(draft.lines))
+          if (!value.trim()) return;
+          const discount = readPaise(value, { aboveZero: false });
+          if (discount.value === undefined) return discount.error;
+          if (discount.value > subtotal(draft.lines))
             return 'The discount cannot be more than the subtotal.';
         }}
         onClose={() => setDetail(null)}
         onSave={(value) =>
           update((current) => ({
             ...current,
-            discount: value.trim() ? parseRupees(value)! : 0,
+            discount: value.trim()
+              ? readPaise(value, { aboveZero: false }).value!
+              : 0,
           }))
         }
       />

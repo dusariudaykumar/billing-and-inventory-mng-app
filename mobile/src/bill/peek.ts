@@ -1,0 +1,31 @@
+// No imports: the unit tests run this file directly in Node.
+
+const minPeek = 24;
+
+function peeks(widths: number[], viewport: number, inset: number, gap: number) {
+  let start = inset;
+  for (const width of widths) {
+    const end = start + width;
+    if (end > viewport) {
+      return viewport - start >= minPeek && end - viewport >= minPeek;
+    }
+    start = end + gap;
+  }
+  return true;
+}
+
+/** The chip gap closest to `gap` at which all chips fit, or the last one on screen shows and hides 24 dp or more. */
+export function peekGap(
+  widths: number[],
+  viewport: number,
+  { inset, gap }: { inset: number; gap: number }
+) {
+  for (let change = 0; change <= 3 * gap; change++) {
+    for (const candidate of [gap + change, gap - change]) {
+      if (candidate >= gap / 2 && peeks(widths, viewport, inset, candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return gap;
+}
