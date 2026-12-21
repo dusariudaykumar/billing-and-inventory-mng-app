@@ -384,7 +384,7 @@ const Dashboard = () => {
       {/* Additional Sections Row */}
       <div className='grid gap-4 md:grid-cols-2'>
         {/* Recent Sales */}
-        <Card className='col-span-1'>
+        <Card className='col-span-1 min-w-0'>
           <CardHeader>
             <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
               <div>
@@ -467,7 +467,7 @@ const Dashboard = () => {
         </Card>
 
         {/* Low Stock Items */}
-        <Card className='col-span-1'>
+        <Card className='col-span-1 min-w-0'>
           <CardHeader>
             <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
               <div>
