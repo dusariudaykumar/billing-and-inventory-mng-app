@@ -290,6 +290,29 @@ describe('editing an item', () => {
     expect(await store.getStock(item._id)).toBe(13);
   });
 
+  it('keeps the stock a sale left when the web then changes only the price', async () => {
+    const item = await store.addItem({ quantity: 10, sellingPrice: 50 });
+    const customer = await store.addCustomer();
+    const sale = await store.call(
+      'POST',
+      '/api/sales',
+      store.invoiceBody(customer, [{ item, quantity: 2 }])
+    );
+    expect(sale.status).toBe(201);
+    const reloaded = (
+      await store.call('GET', '/api/inventory')
+    ).body.data.items.find((row: any) => row._id === item._id);
+
+    const priceOnly = await store.call('PUT', `/api/inventory?id=${item._id}`, {
+      sellingPrice: 60,
+      updatedAt: reloaded.updatedAt,
+    });
+
+    expect(priceOnly.status).toBe(200);
+    expect(priceOnly.body.data.sellingPrice).toBe(60);
+    expect(await store.getStock(item._id)).toBe(8);
+  });
+
   it('refuses a save without the loaded updatedAt', async () => {
     const item = await store.addItem({ quantity: 8 });
 
@@ -307,22 +330,27 @@ describe('item names', () => {
     ['letter case', 'bit'],
     ['a trailing space', 'Bit '],
     ['a double space', 'Rock  drill bit'],
-  ])('refuses a new item that differs from one in stock only by %s', async (_, typed) => {
-    const existing = typed.includes('drill') ? 'Rock drill bit' : 'Bit';
-    await store.addItem({ name: existing });
+  ])(
+    'refuses a new item that differs from one in stock only by %s',
+    async (_, typed) => {
+      const existing = typed.includes('drill') ? 'Rock drill bit' : 'Bit';
+      await store.addItem({ name: existing });
 
-    const response = await store.call('POST', '/api/inventory', {
-      name: typed,
-      purchasePrice: 20,
-      sellingPrice: 50,
-      quantity: 1,
-      units: 'Piece',
-    });
+      const response = await store.call('POST', '/api/inventory', {
+        name: typed,
+        purchasePrice: 20,
+        sellingPrice: 50,
+        quantity: 1,
+        units: 'Piece',
+      });
 
-    expect(response.status).toBe(400);
-    expect(response.body.code).toBe('ITEM_NAME_TAKEN');
-    expect(response.body.message).toBe(`An item named ${existing} already exists.`);
-  });
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe('ITEM_NAME_TAKEN');
+      expect(response.body.message).toBe(
+        `An item named ${existing} already exists.`
+      );
+    }
+  );
 
   it('saves the name as typed, without outer spaces', async () => {
     const item = await store.addItem({ name: '  Button bit 45 mm ' });
@@ -341,12 +369,17 @@ describe('item names', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.code).toBe('ITEM_NAME_TAKEN');
-    expect(response.body.message).toBe('An item named Shank adaptor already exists.');
+    expect(response.body.message).toBe(
+      'An item named Shank adaptor already exists.'
+    );
   });
 
   it('accepts the name of a deleted item', async () => {
     const deleted = await store.addItem({ name: 'Bit' });
-    const deletion = await store.call('DELETE', `/api/inventory?id=${deleted._id}`);
+    const deletion = await store.call(
+      'DELETE',
+      `/api/inventory?id=${deleted._id}`
+    );
     expect(deletion.status).toBe(200);
 
     const item = await store.addItem({ name: 'bit' });
@@ -364,5 +397,50 @@ describe('item names', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data.name).toBe('Grease Gun');
+  });
+});
+
+describe('editing an item whose name is close to another one', () => {
+  // The add check used to match exact names only, so a live store can already hold such a pair.
+  const addNearDuplicatePair = async () => {
+    const original = await store.addItem({ name: 'Foot valve 4 in' });
+    const Inventory = (await import('@/models/inventory/inventory.model'))
+      .default;
+    await Inventory.create({
+      ...original,
+      _id: undefined,
+      name: 'Foot Valve 4 in ',
+    });
+    return original;
+  };
+
+  it('saves a price and stock change when the name is sent unchanged', async () => {
+    const item = await addNearDuplicatePair();
+
+    const response = await store.call('PUT', `/api/inventory?id=${item._id}`, {
+      name: item.name,
+      sellingPrice: 75,
+      purchasePrice: item.purchasePrice,
+      quantity: 4,
+      units: item.units,
+      updatedAt: item.updatedAt,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.sellingPrice).toBe(75);
+    expect(await store.getStock(item._id)).toBe(4);
+  });
+
+  it("still refuses a real rename to the other item's name", async () => {
+    const item = await store.addItem({ name: 'Foot valve 3 in' });
+    await addNearDuplicatePair();
+
+    const response = await store.call('PUT', `/api/inventory?id=${item._id}`, {
+      name: 'foot valve 4 in',
+      updatedAt: item.updatedAt,
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('ITEM_NAME_TAKEN');
   });
 });

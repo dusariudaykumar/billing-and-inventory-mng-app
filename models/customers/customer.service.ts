@@ -12,16 +12,30 @@ export const getAllCustomers = async (
   storeId: mongoose.Types.ObjectId,
   query: object,
   limit: number,
-  page: number
+  page: number,
+  search?: string
 ) => {
   const filter = { isActive: true, storeId, ...query };
-  const [customers, count] = await Promise.all([
-    Customer.find(filter)
-      .limit(limit)
-      .skip((page - 1) * limit)
-      .sort({ createdAt: -1 }),
+  const typedName = search?.trim().split(/\s+/).join(' ').toLowerCase();
+  // A customer whose whole name or business name was typed comes first, before newer near matches.
+  const isTypedName = {
+    $in: [
+      typedName ?? null,
+      [{ $toLower: '$name' }, { $toLower: '$companyName' }],
+    ],
+  };
+  const [rows, count] = await Promise.all([
+    Customer.aggregate([
+      { $match: filter },
+      { $addFields: { isTypedName } },
+      { $sort: { isTypedName: -1, createdAt: -1, _id: -1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+      { $project: { isTypedName: 0 } },
+    ]),
     Customer.countDocuments(filter),
   ]);
+  const customers = rows.map((row) => Customer.hydrate(row));
 
   return {
     customers,

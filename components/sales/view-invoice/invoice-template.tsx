@@ -126,11 +126,13 @@ const InvoiceTemplate: React.FC = () => {
 
           const customerName = data.customerId?.name || 'Customer';
           const invoiceNumber = data.invoiceNumber || 'N/A';
-          const totalAmount = data.dueAmount || data.totalAmount || 0;
+          const dueLine = data.dueAmount
+            ? `\nBalance Due: ${currencyFormat(data.dueAmount)}`
+            : '';
 
           const message = `Hello ${customerName},\n\nPlease find your invoice #${invoiceNumber} below:\n\nTotal Amount: ${currencyFormat(
-            totalAmount
-          )}\n\nView Invoice: ${shareableLink}\n\nThank you for your business!`;
+            data.totalAmount
+          )}${dueLine}\n\nView Invoice: ${shareableLink}\n\nThank you for your business!`;
 
           const phoneNumber = data.customerId?.contactDetails?.phone;
 
@@ -149,6 +151,10 @@ const InvoiceTemplate: React.FC = () => {
       }
     } catch (error: any) {
       logger(error, 'Error sharing invoice:');
+      toast.error(
+        error?.response?.data?.message ||
+          'The bill could not be shared. Check the connection and try again.'
+      );
     } finally {
       setIsSharing(false);
     }
@@ -246,9 +252,9 @@ const InvoiceTemplate: React.FC = () => {
                 </span>
               </div>
             </div>
-            <div className='flex items-center'>
+            <div className='flex items-baseline'>
               <span className='pr-2'>M/s.</span>
-              <span className='flex-1 truncate border-b border-gray-300 font-semibold'>
+              <span className='min-w-0 flex-1 break-words border-b border-gray-300 font-semibold'>
                 {data?.customerId.companyName
                   ? data?.customerId.companyName
                   : ''}{' '}
@@ -274,7 +280,7 @@ const InvoiceTemplate: React.FC = () => {
           {/* Invoice Items Table */}
           <section>
             <div className='-mx-4 overflow-x-auto sm:mx-0'>
-              <table className='w-full min-w-[640px] table-fixed border border-gray-300 text-xs group-data-[print=true]:!text-sm sm:text-sm [&>tr]:last:border-b-0'>
+              <table className='w-full min-w-[640px] border border-gray-300 text-xs group-data-[print=true]:!text-sm sm:text-sm [&>tr]:last:border-b-0'>
                 <thead className='border-b'>
                   <tr className='bg-gray-50'>
                     <th className='w-16 border-r border-gray-300 px-2 py-2 text-center group-data-[print=true]:!w-20 group-data-[print=true]:!px-4 sm:w-20 sm:px-4'>
@@ -297,25 +303,25 @@ const InvoiceTemplate: React.FC = () => {
                 <tbody>
                   {data?.items.map((item, index) => (
                     <tr key={index} className='border-gray-300'>
-                      <td className='border-r border-gray-300 px-2 py-2 text-center group-data-[print=true]:!px-4 sm:px-4'>
+                      <td className='whitespace-nowrap border-r border-gray-300 px-2 py-2 text-center group-data-[print=true]:!px-4 sm:px-4'>
                         {index + 1}
                       </td>
-                      <td className='border-r border-gray-300 px-2 py-2 group-data-[print=true]:!px-4 sm:px-4'>
+                      <td className='break-words border-r border-gray-300 px-2 py-2 group-data-[print=true]:!px-4 sm:px-4'>
                         {item.name}
                       </td>
-                      <td className='border-r border-gray-300 px-2 py-2 text-center group-data-[print=true]:!px-4 sm:px-4'>
+                      <td className='whitespace-nowrap border-r border-gray-300 px-2 py-2 text-center group-data-[print=true]:!px-4 sm:px-4'>
                         {item.isCustomService && item.quantity === 0 ? (
                           <></>
                         ) : (
                           item.quantity
                         )}
                       </td>
-                      <td className='border-r border-gray-300 px-2 py-2 text-right group-data-[print=true]:!px-4 sm:px-4'>
+                      <td className='whitespace-nowrap border-r border-gray-300 px-2 py-2 text-right group-data-[print=true]:!px-4 sm:px-4'>
                         {item.sellingPrice
                           ? currencyFormat(item.sellingPrice)
                           : '---'}
                       </td>
-                      <td className='px-2 py-2 text-right group-data-[print=true]:!px-4 sm:px-4'>
+                      <td className='whitespace-nowrap px-2 py-2 text-right group-data-[print=true]:!px-4 sm:px-4'>
                         {item.amount ? currencyFormat(item.amount) : '---'}
                       </td>
                     </tr>
@@ -353,7 +359,7 @@ const InvoiceTemplate: React.FC = () => {
                     >
                       SUB TOTAL:
                     </td>
-                    <td className='theme-text-invoice px-2 py-2 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
+                    <td className='theme-text-invoice whitespace-nowrap px-2 py-2 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
                       {data?.totalAmount && data?.discount
                         ? currencyFormat(data.discount + data.totalAmount)
                         : data?.totalAmount
@@ -370,7 +376,7 @@ const InvoiceTemplate: React.FC = () => {
                       >
                         DISCOUNT:
                       </td>
-                      <td className='justify-end px-2 py-2 pt-0 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
+                      <td className='justify-end whitespace-nowrap px-2 py-2 pt-0 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
                         <div className='flex items-center justify-end'>
                           <span className='mr-1 text-xl font-bold'>-</span>
                           {data.discount
@@ -390,9 +396,8 @@ const InvoiceTemplate: React.FC = () => {
                       >
                         PAID:
                       </td>
-                      <td className='justify-end px-2 py-2 pt-0 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
+                      <td className='justify-end whitespace-nowrap px-2 py-2 pt-0 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
                         <div className='flex items-center justify-end'>
-                          <span className='mr-1 text-xl font-bold'>-</span>
                           {data.customerPaid
                             ? currencyFormat(data.customerPaid)
                             : '---'}
@@ -410,12 +415,12 @@ const InvoiceTemplate: React.FC = () => {
                     >
                       {data?.customerPaid ? 'BALANCE DUE:' : 'TOTAL:'}
                     </td>
-                    <td className='px-2 py-2 pt-0 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
+                    <td className='whitespace-nowrap px-2 py-2 pt-0 text-right text-xs font-medium group-data-[print=true]:!px-4 group-data-[print=true]:!text-sm sm:px-4 sm:text-sm'>
                       {data?.customerPaid
                         ? currencyFormat(data.dueAmount ?? 0)
                         : data?.dueAmount
-                          ? currencyFormat(data.dueAmount)
-                          : '---'}
+                        ? currencyFormat(data.dueAmount)
+                        : '---'}
                     </td>
                   </tr>
                 </tbody>

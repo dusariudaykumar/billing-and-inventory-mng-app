@@ -281,6 +281,11 @@ const CreateInvoice = () => {
     []
   );
 
+  useEffect(() => {
+    if (selectedProducts.length === 0) return;
+    setErrors((prev) => ({ ...prev, products: undefined }));
+  }, [selectedProducts.length]);
+
   // Filter inventory items that haven't already been selected
   const inventoryItems = useMemo(() => {
     const items = inventory?.data?.items ?? [];
@@ -496,6 +501,7 @@ const CreateInvoice = () => {
                 ]);
                 // Reset selected item to clear the AutoComplete input.
                 setSelectedItem(null);
+                setInventoryItemsParams((prev) => ({ ...prev, search: '' }));
               }}
               placeholder='Search items...'
               className='w-full'
@@ -573,15 +579,18 @@ const CreateInvoice = () => {
                               Number(e.target.value)
                             )
                           }
-                          className='w-20'
-                          min={1}
+                          className='w-28'
+                          min={0.001}
+                          step={0.001}
                         />
                       )}
                     </td>
                     <td className='px-4 py-3'>
-                      ₹{product.sellingPrice.toFixed(2)}
+                      {currencyFormat(product.sellingPrice)}
                     </td>
-                    <td className='px-4 py-3'>₹{product.amount.toFixed(2)}</td>
+                    <td className='px-4 py-3'>
+                      {currencyFormat(product.amount)}
+                    </td>
                     <td className='px-4 py-3'>
                       <div className='flex gap-2'>
                         <Button

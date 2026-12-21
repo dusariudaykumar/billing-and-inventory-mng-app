@@ -54,7 +54,12 @@ export const CustomServiceModal: React.FC<CustomServiceModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title='Add Custom Service'>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title='Add Custom Service'
+      description='Add a bill line for a service or an item that is not in stock.'
+    >
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(handleSubmit)}

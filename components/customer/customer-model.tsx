@@ -76,6 +76,7 @@ export const CustomerModel: React.FC<Props> = ({
       isOpen={isOpen}
       onClose={OnClose}
       title={customer ? 'Edit Customer' : 'Add Customer'}
+      description='Enter the customer details.'
     >
       <Form {...form}>
         <form

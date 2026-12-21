@@ -86,3 +86,42 @@ describe('monthly sales on the dashboard', () => {
     expect(months[2]).toMatchObject({ month: 'Mar', sales: 1, revenue: 1000 });
   });
 });
+
+describe('customers with outstanding payments on the dashboard', () => {
+  it('shows five customers who owe, without deleted ones, equal dues by name', async () => {
+    const item = await store.addItem({ sellingPrice: 1000, quantity: 100 });
+    const owing = [
+      ['Deleted Top', 9],
+      ['Zara', 5],
+      ['Anil', 5],
+      ['Mohan', 5],
+      ['Bala', 3],
+      ['Chandra', 2],
+      ['Last', 1],
+    ] as const;
+    for (const [name, quantity] of owing) {
+      const customer = await store.call('POST', '/api/customers', {
+        name,
+        companyName: `${name} Borewells`,
+        contactDetails: { phone: '9876500040' },
+      });
+      expect(customer.status).toBe(201);
+      const bill = await store.call(
+        'POST',
+        '/api/sales',
+        store.invoiceBody(customer.body.data, [{ item, quantity }])
+      );
+      expect(bill.status).toBe(201);
+    }
+    const Customer = (await import('@/models/customers/customer.model'))
+      .default;
+    // Deleting a customer who owes is refused now; older data can still hold one.
+    await Customer.updateOne({ name: 'Deleted Top' }, { isActive: false });
+
+    const response = await store.call('GET', '/api/dashboard');
+
+    expect(
+      response.body.data.customersWithDues.map((row: any) => row.name)
+    ).toEqual(['Anil', 'Mohan', 'Zara', 'Bala', 'Chandra']);
+  });
+});

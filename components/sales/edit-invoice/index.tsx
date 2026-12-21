@@ -211,6 +211,7 @@ const EditInvoice = () => {
         units: inventoryItem.units,
       },
     ]);
+    setInventoryItemsParams((prev) => ({ ...prev, search: '' }));
   }, []);
 
   // Form submission
@@ -254,7 +255,6 @@ const EditInvoice = () => {
           payload: invoicePayload,
         }).unwrap();
 
-        toast.success('Invoice updated successfully');
         router.push('/sales');
       } catch (error) {
         toastRequestError(
@@ -503,24 +503,29 @@ const EditInvoice = () => {
                       <td className='px-4 py-3'>{product.name}</td>
                       <td className='px-4 py-3'>{product.units}</td>
                       <td className='px-4 py-3'>
-                        <Input
-                          type='number'
-                          value={product.quantity}
-                          onChange={(e) =>
-                            handleProductQuantityChange(
-                              index,
-                              parseInt(e.target.value) || 1
-                            )
-                          }
-                          className='w-20'
-                          min={1}
-                        />
+                        {product.isCustomService ? (
+                          product.quantity || ''
+                        ) : (
+                          <Input
+                            type='number'
+                            value={product.quantity}
+                            onChange={(e) =>
+                              handleProductQuantityChange(
+                                index,
+                                Number(e.target.value)
+                              )
+                            }
+                            className='w-28'
+                            min={0.001}
+                            step={0.001}
+                          />
+                        )}
                       </td>
                       <td className='px-4 py-3'>
-                        ₹{product.sellingPrice.toFixed(2)}
+                        {currencyFormat(product.sellingPrice)}
                       </td>
                       <td className='px-4 py-3'>
-                        ₹{product.amount.toFixed(2)}
+                        {currencyFormat(product.amount)}
                       </td>
                       <td className='px-4 py-3'>
                         <Button

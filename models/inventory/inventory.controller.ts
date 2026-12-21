@@ -7,6 +7,7 @@ import {
   isAboveMaxQuantity,
   isAboveMaxUnitPrice,
   MAX_QUANTITY_MESSAGE,
+  MAX_STOCK_MESSAGE,
   MAX_UNIT_PRICE_MESSAGE,
   PRICE_BELOW_ZERO_MESSAGE,
 } from '@/lib/bill-limits';
@@ -31,7 +32,9 @@ import {
   addStock,
   deleteInventoryItemById,
   getAllItemsFromInventory,
+  findItemName,
   findItemWithSameName,
+  isSameItemName,
   getEveryActiveItem,
   updateInventoryItem,
 } from '@/models/inventory/inventory.service';
@@ -61,7 +64,7 @@ const toCheckedItemNumbers = <T extends Partial<InventoryInterface>>(
   }
   prices.forEach((price) => refuseBelowZero(price, PRICE_BELOW_ZERO_MESSAGE));
   if (numbers.quantity !== undefined && isAboveMaxQuantity(numbers.quantity)) {
-    throw new ApiRequestError(400, MAX_QUANTITY_MESSAGE);
+    throw new ApiRequestError(400, MAX_STOCK_MESSAGE);
   }
   const parsed = Object.entries(numbers).filter(
     ([, value]) => value !== undefined
@@ -215,7 +218,11 @@ export const updateInventoryItemHandler = async (
     const checkedBody = toCheckedItemNumbers(req.body);
     const rename = typeof req.body.name === 'string';
     const name = rename ? req.body.name.trim() : undefined;
-    if (name) {
+    // An unchanged name is not checked: older stores can hold names that differ only in case.
+    if (
+      name &&
+      !isSameItemName(name, await findItemName(storeObjectId, itemId))
+    ) {
       const sameName = await findItemWithSameName(storeObjectId, name, itemId);
       if (sameName) return sendNameTaken(res, sameName.name);
     }
