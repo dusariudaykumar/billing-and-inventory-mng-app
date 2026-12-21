@@ -9,7 +9,6 @@ import Plus from 'lucide-react-native/icons/plus';
 import Trash from 'lucide-react-native/icons/trash-2';
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -17,7 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
@@ -180,13 +179,16 @@ function Details({ item, loadError }: ItemState) {
             <AlertDialogCancel>
               <Text>Keep item</Text>
             </AlertDialogCancel>
-            <AlertDialogAction
+            <Button
+              variant='destructive'
               testID='confirm-delete-item'
-              className={buttonVariants({ variant: 'destructive' })}
-              onPress={deleteItem}
+              onPress={() => {
+                setConfirming(false);
+                deleteItem();
+              }}
             >
-              <Text className='text-destructive'>Delete item</Text>
-            </AlertDialogAction>
+              <Text>Delete item</Text>
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
