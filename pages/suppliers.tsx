@@ -1,12 +1,17 @@
 import SupplierTable from '@/components/supplier/supplier-table';
 import Layout from 'components/layout';
+import type { NextPageWithLayout } from '@/types/page-layout';
 import Seo from 'components/seo';
 
-export default function Page() {
+const Page: NextPageWithLayout = () => {
   return (
-    <Layout>
+    <>
       <Seo />
       <SupplierTable />
-    </Layout>
+    </>
   );
-}
+};
+
+Page.getLayout = (page) => <Layout>{page}</Layout>;
+
+export default Page;

@@ -1,7 +1,7 @@
 import { Loader } from '@/components/loader/loader';
 import { LoaderProvider, useLoading } from '@/context/loader-provider';
 import StoreProvider from '@/context/store-provider';
-import type { AppProps } from 'next/app';
+import type { AppPropsWithLayout } from '@/types/page-layout';
 import { Toaster } from 'sonner';
 import '../styles/globals.css';
 
@@ -11,12 +11,14 @@ function AppLoader() {
   return isLoading ? <Loader /> : null;
 }
 
-export default function App({ Component, pageProps }: AppProps) {
+export default function App({ Component, pageProps }: AppPropsWithLayout) {
+  const getLayout = Component.getLayout ?? ((page) => page);
+
   return (
     <StoreProvider>
       <LoaderProvider>
         <AppLoader />
-        <Component {...pageProps} />
+        {getLayout(<Component {...pageProps} />)}
         <Toaster richColors />
       </LoaderProvider>
     </StoreProvider>

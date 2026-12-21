@@ -15,6 +15,7 @@ import logger from '@/lib/logger';
 export const supplierApi = createApi({
   reducerPath: 'supplier',
   baseQuery: customBaseQuery,
+  refetchOnMountOrArgChange: true,
   tagTypes: ['suppliers'],
   endpoints: (builder) => ({
     getAllSuppliers: builder.query<

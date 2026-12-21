@@ -18,6 +18,7 @@ import logger from '@/lib/logger';
 export const customerApi = createApi({
   reducerPath: 'customer',
   baseQuery: customBaseQuery,
+  refetchOnMountOrArgChange: true,
   tagTypes: ['customers'],
   endpoints: (builder) => ({
     getAllCustomers: builder.query<

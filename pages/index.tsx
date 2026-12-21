@@ -1,13 +1,18 @@
 import Dashboard from '@/components/dashboard';
 import Layout from 'components/layout';
+import type { NextPageWithLayout } from '@/types/page-layout';
 import Seo from 'components/seo';
 
-export default function HomePage() {
+const HomePage: NextPageWithLayout = () => {
   return (
-    <Layout>
+    <>
       {/* <Seo templateTitle='Home' /> */}
       <Seo />
       <Dashboard />
-    </Layout>
+    </>
   );
-}
+};
+
+HomePage.getLayout = (page) => <Layout>{page}</Layout>;
+
+export default HomePage;

@@ -7,6 +7,7 @@ import { GetDashboardAPIResponse } from '@/interfaces/response.interface';
 export const dashboardApi = createApi({
   reducerPath: 'dashboard',
   baseQuery: customBaseQuery,
+  refetchOnMountOrArgChange: true,
   tagTypes: ['dashboard'],
   endpoints: (builder) => ({
     getDashboardData: builder.query<GetDashboardAPIResponse, void>({
