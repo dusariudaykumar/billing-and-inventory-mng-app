@@ -11,8 +11,8 @@ type ToastOptions = Parameters<typeof toast>[1];
 
 export function Toaster({ id }: { id?: typeof stackToaster }) {
   const insets = useSafeAreaInsets();
-  const toastStyle = useResolveClassNames('bg-foreground rounded-2xl min-h-[54px] px-4');
-  const title = useResolveClassNames('font-body text-base text-white');
+  const toastStyle = useResolveClassNames('bg-primary rounded-2xl min-h-[54px] px-4');
+  const title = useResolveClassNames('font-body text-base text-primary-foreground');
   const action = useResolveClassNames('bg-transparent');
   const actionText = useResolveClassNames('font-label text-base text-yellow');
   // With no height, Android treats the toast as outside the screen and leaves it out of accessibility (TalkBack, tests).
