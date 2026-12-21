@@ -78,15 +78,22 @@ export function RollingText({
   value,
   className,
   variant,
+  fit,
 }: {
   value: string;
   className?: string;
   variant?: 'title' | 'label';
+  fit?: boolean;
 }) {
   return (
     <View className='overflow-hidden'>
       <Animated.View key={value} entering={FadeInDown.duration(motion.roll)}>
-        <Text variant={variant} className={className}>
+        <Text
+          variant={variant}
+          className={className}
+          numberOfLines={fit ? 1 : undefined}
+          adjustsFontSizeToFit={fit}
+        >
           {value}
         </Text>
       </Animated.View>
@@ -245,6 +252,14 @@ export function StatusChip({
   );
 }
 
+const customLineChips = { custom: 'Custom item', service: 'Service' };
+
+export function LineChip({ line }: { line: Line }) {
+  return line.kind === 'stock' ? null : (
+    <Chip label={customLineChips[line.kind]} />
+  );
+}
+
 export function Chip({ label }: { label: string }) {
   return (
     <Badge className='bg-muted'>
@@ -267,6 +282,31 @@ export function formatPhone(phone: string) {
     : phone;
 }
 
+// A button label stays on one line at full size: when the amount does not fit beside the words, only the words show.
+export function LabelWithAmount({
+  words,
+  amount,
+}: {
+  words: string;
+  amount: string;
+}) {
+  return <AmountLabel key={words + amount} words={words} amount={amount} />;
+}
+
+function AmountLabel({ words, amount }: { words: string; amount: string }) {
+  const [fits, setFits] = useState(true);
+  return (
+    <Text
+      className='shrink'
+      onTextLayout={(event) => {
+        if (event.nativeEvent.lines.length > 1) setFits(false);
+      }}
+    >
+      {fits ? `${words} · ${amount}` : words}
+    </Text>
+  );
+}
+
 export function BottomBar({ children }: { children: ReactNode }) {
   return (
     <View className='border-border bg-card gap-2 border-t p-4 pb-3'>
@@ -284,14 +324,11 @@ export function useDebounced(value: string, delay = 250) {
   return debounced;
 }
 
-// Old web service lines can have a quantity of 0; their saved amount is the price.
 export function countText(count: number) {
   const exact = exactQuantity(count);
   return exact < 0 ? '\u2212' + -exact : String(exact);
 }
 
 export function rateText(line: Line) {
-  return line.quantity
-    ? `${money(line.price / 100)} × ${countText(line.quantity)}`
-    : money(line.price / 100);
+  return `${money(line.price / 100)} ×\u00a0${countText(line.quantity)}`;
 }

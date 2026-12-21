@@ -25,7 +25,7 @@ import {
   type Line,
 } from './draft';
 import {
-  Chip,
+  LineChip,
   CollapsingRow,
   formatPhone,
   Initials,
@@ -126,23 +126,27 @@ function ItemLine({ line, onPress }: { line: Line; onPress: () => void }) {
       className='flex-row items-center gap-3 py-3.5'
     >
       <View className='flex-1 gap-1'>
-        <View className='flex-row flex-wrap items-center gap-2'>
-          <Text variant='label' className='shrink'>
+        <View className='flex-row flex-wrap items-center gap-x-2 gap-y-1'>
+          <Text variant='label' numberOfLines={2} className='max-w-full'>
             {line.name}
           </Text>
-          {line.kind === 'service' && <Chip label='Service' />}
+          <LineChip line={line} />
         </View>
-        <Text variant='hint'>
-          {rateText(line)}
-          {newUsual && (
-            <Text variant='hint' className='text-green'>
-              {' '}
-              · new usual price
-            </Text>
-          )}
-        </Text>
+        {line.kind !== 'service' && (
+          <Text variant='hint'>
+            {rateText(line)}
+            {newUsual && (
+              <Text variant='hint' className='text-green'>
+                {' '}
+                · new usual price
+              </Text>
+            )}
+          </Text>
+        )}
       </View>
-      <Text variant='amount'>{money(lineAmount(line) / 100)}</Text>
+      <Text variant='amount' className='shrink-0'>
+        {money(lineAmount(line) / 100)}
+      </Text>
     </Pressable>
   );
 }
@@ -180,12 +184,18 @@ export function CheckStep({
         {customer ? (
           <>
             <Initials name={customerTitle(customer)} />
-            <View className='flex-1 gap-0.5'>
-              <Text variant='label'>{customerTitle(customer)}</Text>
-              <Text variant='hint'>{formatPhone(customer.phone)}</Text>
+            <View className='min-w-0 flex-1 gap-0.5'>
+              <Text variant='label' numberOfLines={1}>
+                {customerTitle(customer)}
+              </Text>
+              <Text variant='hint' numberOfLines={1}>
+                {formatPhone(customer.phone)}
+              </Text>
               <Owes customerId={customer.id} mode={mode} />
             </View>
-            <Text variant='link'>Change</Text>
+            <Text variant='link' className='shrink-0'>
+              Change
+            </Text>
           </>
         ) : (
           <>

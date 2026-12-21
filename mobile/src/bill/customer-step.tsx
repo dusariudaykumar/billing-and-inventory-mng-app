@@ -55,10 +55,10 @@ export function CustomerStep({
         onPress={onShowItems}
         className='border-border bg-muted flex-row items-center justify-between gap-2 overflow-hidden rounded-[18px] border p-4'
       >
-        <Text>
+        <Text numberOfLines={1} className='shrink'>
           {count} {count === 1 ? 'line' : 'lines'} on this bill
         </Text>
-        <View className='flex-row items-center gap-1.5'>
+        <View className='shrink-0 flex-row items-center gap-1.5'>
           <Text variant='amount'>{money(total(draft) / 100)}</Text>
           <Icon as={ChevronRight} size={18} className='text-body' />
         </View>
@@ -79,13 +79,11 @@ export function CustomerStep({
           subtitle='Add them and use them on this bill'
           onPress={onNewCustomer}
           leading={
-            <Tile className='bg-foreground rounded-full'>
-              <Icon as={Plus} size={22} className='text-white' />
+            <Tile className='bg-primary rounded-full'>
+              <Icon as={Plus} size={22} className='text-primary-foreground' />
             </Tile>
           }
-          trailing={
-            <Icon as={ChevronRight} size={20} className='text-body' />
-          }
+          trailing={<Icon as={ChevronRight} size={20} className='text-body' />}
         />
       </Card>
       <Text variant='label'>
@@ -148,22 +146,26 @@ function CustomerRow({
 }) {
   const details = api.useCustomerQuery(customer.id);
   const due = details.currentData?.stats.dueAmount;
-  const dues = details.error
-    ? 'dues not loaded: ' + details.error.message
-    : due === undefined
-    ? null
-    : due > 0
-    ? money(due) + ' due'
-    : 'no dues';
+  const dues =
+    due === undefined ? null : due > 0 ? money(due) + ' due' : 'no dues';
   return (
     <ListRow
       title={customerTitle(customer)}
-      subtitle={[formatPhone(customer.phone), dues].filter(Boolean).join(' · ')}
+      subtitle={
+        details.error
+          ? 'dues not loaded: ' + details.error.message
+          : formatPhone(customer.phone)
+      }
       leading={<Initials name={customerTitle(customer)} />}
       trailing={
-        chosen ? (
-          <Icon as={Check} size={22} className='text-green' />
-        ) : undefined
+        <View className='flex-row items-center gap-2'>
+          {dues && (
+            <Text variant='hint' className={due ? 'text-orange' : undefined}>
+              {dues}
+            </Text>
+          )}
+          {chosen && <Icon as={Check} size={22} className='text-green' />}
+        </View>
       }
       onPress={() => onPick(customer)}
     />
