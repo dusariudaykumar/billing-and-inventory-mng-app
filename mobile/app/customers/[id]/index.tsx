@@ -267,7 +267,6 @@ export default function CustomerDetail() {
               <Button
                 variant='secondary'
                 size='sm'
-                className='grow px-3.5'
                 onPress={() => router.push(`/bill/new?customerId=${id}`)}
               >
                 <Icon as={Plus} />
@@ -276,7 +275,6 @@ export default function CustomerDetail() {
               <Button
                 variant='secondary'
                 size='sm'
-                className='grow px-3.5'
                 disabled={!customer.phone}
                 onPress={() =>
                   openLink('tel:' + customer.phone, 'the phone app').catch(
@@ -290,7 +288,6 @@ export default function CustomerDetail() {
               <Button
                 variant='secondary'
                 size='sm'
-                className='grow px-3.5'
                 disabled={!customer.phone}
                 onPress={() =>
                   openLink(whatsAppUrl(customer.phone), 'WhatsApp').catch(
