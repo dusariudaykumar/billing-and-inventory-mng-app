@@ -43,6 +43,8 @@ export default function RootLayout() {
             <Stack.Screen name='bills/[id]/edit' />
             <Stack.Screen name='bills/[id]/pay' />
             <Stack.Screen name='bills/[id]/send' />
+            <Stack.Screen name='customers/[id]/index' />
+            <Stack.Screen name='suppliers' />
           </Stack.Protected>
           <Stack.Protected guard={!!session && !session.store}>
             <Stack.Screen name='pick-store' />

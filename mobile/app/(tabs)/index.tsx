@@ -10,6 +10,7 @@ import {
 import { router } from 'expo-router';
 import Box from 'lucide-react-native/icons/box';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import UserRound from 'lucide-react-native/icons/user-round';
 import Banknote from 'lucide-react-native/icons/banknote';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
@@ -21,13 +22,7 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-import {
-  formatDate,
-  money,
-  indiaDay,
-  pricePer,
-  quantity,
-} from '@/format';
+import { formatDate, money, indiaDay, pricePer, quantity } from '@/format';
 import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
@@ -133,7 +128,17 @@ export default function Home() {
         {isLoading && <SkeletonRows />}
         {data && (
           <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
-            <Text variant='label'>To collect</Text>
+            <View className='flex-row items-center justify-between'>
+              <Text variant='label'>To collect</Text>
+              <Badge className='bg-foreground/10'>
+                <Text className='text-foreground'>
+                  {data.stats.customersWithDuesCount}{' '}
+                  {data.stats.customersWithDuesCount === 1
+                    ? 'customer'
+                    : 'customers'}
+                </Text>
+              </Badge>
+            </View>
             <Text
               variant='title'
               adjustsFontSizeToFit
@@ -142,14 +147,21 @@ export default function Home() {
             >
               {money(data.stats.totalDue)}
             </Text>
-            <Button
-              size='sm'
-              className='mt-1.5 self-start'
-              onPress={() => router.push('/bill/collect')}
-            >
-              <Icon as={Banknote} />
-              <Text>Take payment</Text>
-            </Button>
+            <View className='mt-1.5 flex-row items-center justify-between gap-2'>
+              <Button size='sm' onPress={() => router.push('/bill/collect')}>
+                <Icon as={Banknote} />
+                <Text>Take payment</Text>
+              </Button>
+              <Button
+                variant='link'
+                size='sm'
+                accessibilityRole='link'
+                onPress={() => router.navigate('/customers?filter=due')}
+              >
+                <Text className='text-foreground text-base'>See who owes</Text>
+                <Icon as={ChevronRight} size={18} />
+              </Button>
+            </View>
           </View>
         )}
         {today.currentData && (

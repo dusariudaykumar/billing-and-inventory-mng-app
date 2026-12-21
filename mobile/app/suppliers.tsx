@@ -1,0 +1,184 @@
+import { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { toast } from 'sonner-native';
+import { withUniwind } from 'uniwind';
+import ArrowLeft from 'lucide-react-native/icons/arrow-left';
+import Plus from 'lucide-react-native/icons/plus';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Separator } from '@/components/ui/separator';
+import { Text } from '@/components/ui/text';
+import { api } from '@/data/api';
+import type { Supplier } from '@/data/types';
+import { Avatar } from '@/customers/avatar';
+import { displayPhone } from '@/customers/contact';
+import { SupplierSheet } from '@/suppliers/supplier-sheet';
+import { CardRow } from '@/ui/card-row';
+import { ConfirmDelete } from '@/ui/confirm-delete';
+import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
+import { ListRow } from '@/ui/list';
+import { SearchBox, useSearch } from '@/ui/search';
+import { SafeAreaView } from '@/ui/tab-screen';
+import { overHeader, useToastAfterSheet } from '@/ui/toaster';
+
+const List = withUniwind(FlashList) as typeof FlashList;
+
+/** Which sheet is open: none, a new supplier, or an existing one to edit. */
+type Editing = { supplier?: Supplier } | null;
+
+export default function Suppliers() {
+  const [editing, setEditing] = useState<Editing>(null);
+  const [deleting, setDeleting] = useState<Supplier | null>(null);
+  const [failedDelete, setFailedDelete] = useState<Supplier | null>(null);
+  const insets = useSafeAreaInsets();
+  const toastAfterSheet = useToastAfterSheet(!!editing);
+  const search = useSearch();
+  const list = useRef<FlashListRef<Supplier>>(null);
+  useEffect(() => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [search.search]);
+
+  const query = api.useSuppliersInfiniteQuery({ search: search.search });
+  const [remove, removed] = api.useDeleteSupplierMutation();
+  const { data, currentData, error, isFetching, isFetchingNextPage } = query;
+  const rows = data?.pages.flatMap((page) => page.suppliers) ?? [];
+  const pending = search.typing || (isFetching && !currentData);
+  const total = data?.pages[0]?.totalResults;
+
+  function loadMore() {
+    if (!pending && !isFetching && query.hasNextPage && !error) {
+      query.fetchNextPage();
+    }
+  }
+
+  async function confirmDelete(supplier: Supplier) {
+    setDeleting(null);
+    setFailedDelete(null);
+    const result = await remove(supplier._id);
+    if (result.error) setFailedDelete(supplier);
+    else toast('Supplier deleted.', overHeader);
+  }
+
+  return (
+    <SafeAreaView edges={['top']} className='bg-background flex-1'>
+      <View className='gap-4 px-5 pt-2 pb-3'>
+        <View className='flex-row items-center justify-between'>
+          <Button
+            size='icon'
+            variant='outline'
+            accessibilityLabel='Back'
+            onPress={() => router.back()}
+          >
+            <Icon as={ArrowLeft} />
+          </Button>
+          {total !== undefined && (
+            <Text variant='hint'>
+              {total} {total === 1 ? 'supplier' : 'suppliers'}
+            </Text>
+          )}
+        </View>
+        <Text variant='title'>Suppliers</Text>
+        <SearchBox
+          label='Search suppliers'
+          placeholder='Name or business'
+          search={search}
+          busy={pending}
+        />
+        {error && !query.isFetchNextPageError && (
+          <ErrorCard error={error} retry={query.refetch} />
+        )}
+        {removed.error && failedDelete && (
+          <ErrorCard
+            error={removed.error}
+            retry={() => void confirmDelete(failedDelete)}
+          />
+        )}
+      </View>
+      <List
+        ref={list}
+        data={error && !currentData ? [] : rows}
+        keyExtractor={(supplier) => supplier._id}
+        extraData={rows.length}
+        maintainVisibleContentPosition={{ disabled: true }}
+        keyboardDismissMode='on-drag'
+        keyboardShouldPersistTaps='handled'
+        contentContainerClassName='px-5'
+        contentContainerStyle={{ paddingBottom: insets.bottom + 112 }}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        onRefresh={query.refetch}
+        refreshing={!!currentData && isFetching && !isFetchingNextPage}
+        ItemSeparatorComponent={Separator}
+        renderItem={({ item, index }) => (
+          <CardRow first={index === 0} last={index === rows.length - 1}>
+            <ListRow
+              title={item.companyName}
+              subtitle={[
+                item.name,
+                displayPhone(item.contactDetails?.phone ?? ''),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              leading={<Avatar name={item.companyName} />}
+              onPress={() => setEditing({ supplier: item })}
+            />
+          </CardRow>
+        )}
+        ListEmptyComponent={
+          pending || query.isLoading ? (
+            <SkeletonRows />
+          ) : error ? null : search.search ? (
+            <EmptyState
+              message='No suppliers match your search.'
+              label='Clear search'
+              onPress={search.clear}
+            />
+          ) : (
+            <EmptyState
+              message='No suppliers yet.'
+              label='Add supplier'
+              onPress={() => setEditing({})}
+            />
+          )
+        }
+        ListFooterComponent={
+          <View className='pt-3'>
+            {isFetchingNextPage && <SkeletonRows count={1} />}
+            {error && query.isFetchNextPageError && (
+              <ErrorCard error={error} retry={query.fetchNextPage} />
+            )}
+          </View>
+        }
+      />
+      <View className='absolute right-4' style={{ bottom: insets.bottom + 16 }}>
+        <Button size='fab' onPress={() => setEditing({})}>
+          <Icon as={Plus} size={22} className='text-primary-foreground' />
+          <Text numberOfLines={1}>Add supplier</Text>
+        </Button>
+      </View>
+      {editing && (
+        <SupplierSheet
+          key={editing.supplier?._id ?? 'new'}
+          supplier={editing.supplier}
+          onSaved={() => toastAfterSheet('Supplier saved.', overHeader)}
+          onDelete={(supplier) => {
+            setEditing(null);
+            setDeleting(supplier);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      <ConfirmDelete
+        open={!!deleting}
+        thing='supplier'
+        title={'Delete ' + (deleting?.companyName ?? '') + '?'}
+        description='They leave the Suppliers list. You cannot undo this.'
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => deleting && void confirmDelete(deleting)}
+      />
+    </SafeAreaView>
+  );
+}
