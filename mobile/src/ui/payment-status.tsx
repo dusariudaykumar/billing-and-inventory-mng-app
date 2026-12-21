@@ -13,6 +13,7 @@ export function PaymentStatus({
   return (
     <Text
       variant='hint'
+      numberOfLines={1}
       className={cn(status === 'Paid' ? 'text-green' : 'text-orange', className)}
     >
       {statusLabel[status]}
