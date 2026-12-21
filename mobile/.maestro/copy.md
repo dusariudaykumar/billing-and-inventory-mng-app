@@ -78,21 +78,22 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 
 ## Bills tab
 
-- Title `Bills`; search placeholder `Bill number, name or phone`; clear button `Clear search`.
-- Day header: label and day total (`Today` `₹5,740`; `Monday, 14 Dec` `₹5,750`). During a search the total still covers every bill of that day: `All bills today ₹5,740`, `All bills that day ₹5,750`. The total moves under the label, on the right, when both do not fit.
-- Row, two lines: business name (up to 2 lines) and total; then `#0030 · 2 items` (lines, services included) and the status chip; a partly paid row's chip is `₹1,020 due`. The name keeps about 12 letters; a longer total goes under it, on the right. A search that matched the customer's phone shows it after the number: `#0002 · 98765 00001 · 1 item`. The detail drops `· 2 items`, then the phone, whole, when it does not fit.
-- Empty: `No bills yet.` (the floating `New bill` is the one add button); no match: `No bills match your search.` with `Clear search`.
+- Title `Bills`; search placeholder `Bill number, name or phone` (`Search bills` at text size 1.4 and up); clear button `Clear search`.
+- Day header: label and day total (`Today` `₹5,740`; `Monday, 14 Dec` `₹5,750`). During a search the total still covers every bill of that day: `All bills today ₹5,740`, `All bills yesterday ₹5,740`, `All bills that day ₹5,750`. The total moves under the label, on the right, when both do not fit; the amount never splits from itself.
+- Row, two lines: business name (up to 2 lines) and total; when the name would wrap badly beside the total (more than 2 lines, a word broken, or one lone word on line 1), the name takes the full width and the total goes under it, on the right; then `#0030 · 2 items` (lines, services included) and the status chip; a partly paid row's chip is `₹1,020 due`. A search that matched the customer's phone shows it after the number: `#0002 · 98765 00001 · 1 item`. The detail drops `· 2 items`, then the phone, whole, when it does not fit.
+- Empty: `No bills yet.` (the floating `New bill` is the one add button); no match: `No bills match your search.` (the X in the box clears it). A bill whose customer was deleted: `Customer deleted` in grey. Offline with bills shown: `Showing bills from <time>. Could not reach the server.` with `Retry`.
 - Button `New bill`.
 
 ## Bill detail
 
 - Title `Bill #0011`; status word; total; `₹4,900 due`; a date line that contains `24 Aug` (spec `24 Aug, 10:22 pm`).
 - Customer: business name, then under it, full width, `Owes ₹4,270 on 2 other bills` (their dues on other bills); when none: `No other dues` **(decided: PR #4 wording; clearer than the spec mock, whose numbers mixed this bill in)**.
-- Lines: name, `₹3,200 × 2 pcs` (price × quantity, then the unit), amount; a service line: `Service · ₹150 × 4`. Flows accept the unit or not after the quantity.
-- `Subtotal`, `Discount` `− ₹400`, `Total`, `Paid` (no method: the bill keeps only the last one, which is wrong for mixed payments), `Balance due`. An amount that does not fit beside its label goes to the next line, on the right.
+- Customer deleted: a card `Customer deleted`.
+- Lines: full name, never cut (the amount goes under it, on the right, when the name would wrap badly beside it), `₹3,200 × 2 pcs` (price × quantity, then the unit), amount; a service line: `Service · ₹150 × 4`. Flows accept the unit or not after the quantity.
+- `Subtotal`, `Discount` `− ₹400`, `Total`, `Paid` (no method: the bill keeps only the last one, which is wrong for mixed payments; hidden when nothing is paid), `Balance due`. When any of these has paise, all show paise. An amount that does not fit beside its label goes to the next line, on the right.
 - Vehicle: value `TG 08 M 4521` above `Vehicle number`. Note when present.
-- Rows `Edit bill` / `Change items, prices or customer`; `Delete bill` / `Stock for its items goes back` (no hint when the bill has only service or custom lines).
-- Buttons `Send`, `Take payment` (hidden when paid).
+- Rows `Edit bill` / `Change items, prices or customer`; `Delete bill` / `Items go back to stock` (no hint when the bill has only service or custom lines).
+- Buttons `Send`, `Take payment` (hidden when paid), always one row; no icons at text size 1.4 and up.
 
 ## Delete bill dialog (spec States "Delete a bill")
 
@@ -166,15 +167,15 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 
 ## Payment sheet
 
-- Title `Take payment`; `Invoice #0011 · Gopal Drilling`.
-- `Still due` `₹4,900` `of ₹8,100` (a bill just made, with nothing paid: `To pay` `₹14,000`).
+- Title `Take payment` with `Invoice #0011` under it; the business name on its own line, whole (it wraps, never cut).
+- `Still due` `₹4,900` `of ₹8,100` (`of` stays with the total when it wraps) (a bill just made, with nothing paid: `To pay` `₹14,000`).
 - `Received now` (₹ prefix) shows Indian grouping while typing (`12,48,749.25`), chip `Full ₹4,900`.
 - `How did they pay?`: `Cash`, `UPI`, `Card`, `Bank` (`Bank` saves as `Bank Transfer`).
 - `This invoice will be` `Paid`, or `Due after this payment` `Partly paid` with the amount on its own line; shown only while the amount is valid; otherwise the reason shows under the field and `Save payment` is disabled.
 - `<Business> will still owe ₹8,170 on 3 bills.` (all their dues after this payment; bills that still have a due) or `<Business> will owe nothing.` **(decided: one rule instead of the spec's two phrasings)**
 - More than due: `That is more than the ₹320 due.` and Save does nothing **(decided)**.
-- `Save payment`; `The invoice updates. Send it again so they get the new copy.`
-- No reply from the server: a red box at the top with the payment (`₹2.25 by UPI for invoice #0253`) and `<error> The payment may already be saved. Tap Try again to check it safely.`; the button reads `Try again`.
+- `Save payment`; `The invoice updates. Send it again so they get the new copy.` (hidden while a failure box shows, and above text size 1.25).
+- No reply from the server: a red box at the top with the payment (`₹2.25 by UPI for invoice #0253`) and `The payment may already be saved. Tap Try again to check it safely.`; the button reads `Try again`.
 - Toast, at the top: `Payment saved.`; when the bill becomes paid: `Payment saved. This bill is paid.`
 
 ## Send invoice

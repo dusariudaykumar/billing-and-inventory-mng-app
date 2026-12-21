@@ -42,6 +42,12 @@ export function billDate(value: string) {
   return calendarDate(invoiceDate) + ', ' + time.format(invoiceDate);
 }
 
+/** When shown figures were loaded: the time alone today, else the date and time. */
+export function shownTime(timestamp: number) {
+  if (dayKey(timestamp) === dayKey(Date.now())) return time.format(timestamp);
+  return billDate(new Date(timestamp).toISOString());
+}
+
 function dayKey(timestamp: number) {
   // The API groups invoices at midnight in India (UTC+05:30).
   return new Date(timestamp + 330 * 60000).toISOString().slice(0, 10);

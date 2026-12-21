@@ -29,7 +29,9 @@ export function FittingParts({ parts }: { parts: string[] }) {
   return (
     <View
       onLayout={(event) => setAvailable(event.nativeEvent.layout.width)}
-      className='min-w-0 flex-1 overflow-hidden'
+      // The first part never shrinks; a row that is too narrow for it moves its neighbour to the next line.
+      style={{ minWidth: widths[0] ?? 0 }}
+      className='flex-1 overflow-hidden'
     >
       <Text variant='hint' numberOfLines={1}>
         {parts.slice(0, shown).join('')}

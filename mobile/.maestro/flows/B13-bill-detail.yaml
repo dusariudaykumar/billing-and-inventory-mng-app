@@ -43,7 +43,7 @@ onFlowStart:
 - assertVisible: "Vehicle number"
 - assertVisible: "Edit bill"
 - assertVisible: "Change items, prices or customer"
-- assertVisible: "Stock for its items goes back"
+- assertVisible: "Items go back to stock"
 - assertVisible: "Send"
 - assertVisible: "Take payment"
 - takeScreenshot: B13-detail-bottom

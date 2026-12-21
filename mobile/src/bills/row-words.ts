@@ -33,5 +33,21 @@ export function partsThatFit(available: number, widths: number[]) {
 /** The day total label: during a search it still totals every bill of that day, so it says so. */
 export function dayTotalLabel(dayLabel: string, searching: boolean) {
   if (!searching) return '';
-  return dayLabel === 'Today' ? 'All bills today ' : 'All bills that day ';
+  if (dayLabel === 'Today') return 'All bills today';
+  if (dayLabel === 'Yesterday') return 'All bills yesterday';
+  return 'All bills that day';
+}
+
+/**
+ * Whether a name, laid out beside its amount, reads badly and should take the full width instead:
+ * more lines than allowed, a word broken across lines, or one lone word on line 1 with more to follow.
+ */
+export function nameNeedsFullWidth(lines: string[], maxLinesBeside: number) {
+  if (lines.length > maxLinesBeside) return true;
+  const brokenWord = lines
+    .slice(0, -1)
+    .some((line) => !/\s$/.test(line) && !/[-/]$/.test(line));
+  const loneFirstWord =
+    lines.length > 1 && lines[0].trim().split(/\s+/).length === 1;
+  return brokenWord || loneFirstWord;
 }

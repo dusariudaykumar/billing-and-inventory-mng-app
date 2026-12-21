@@ -50,6 +50,8 @@ const style = `
   .first td { border-top: 1px solid #d1d5db; }
   .tight td { padding-top: 0; }
   tr.blank { border-bottom: 1px solid #d1d5db; }
+  tr { break-inside: avoid; }
+  tfoot td { padding: 0; border-top: 1px solid #d1d5db; }
   footer { display: flex; justify-content: space-between; margin-top: 72px; }
   footer div { width: 180px; border-top: 1px solid #9ca3af; padding-top: 4px; font-size: 12px; }
 `;
@@ -112,7 +114,9 @@ export function invoiceHtml(invoice: Invoice) {
     )}</span></div>
     <div class="pair"><span>Date:</span><span class="rule">${
       invoice.invoiceDate
-        ? new Date(invoice.invoiceDate).toLocaleDateString('en-GB')
+        ? new Date(invoice.invoiceDate).toLocaleDateString('en-GB', {
+            timeZone: 'Asia/Kolkata',
+          })
         : 'N/A'
     }</span></div>
   </div>
@@ -159,6 +163,7 @@ export function invoiceHtml(invoice: Invoice) {
           }</td></tr>`
     }
   </tbody>
+  <tfoot><tr><td colspan="5"></td></tr></tfoot>
 </table>
 <footer><div>Customer Signature</div><div>Signature</div></footer>
 </div></body></html>`;
