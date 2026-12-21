@@ -1,3 +1,4 @@
+import { plainText } from '@/lib/plain-text';
 import { cn } from '@/lib/utils';
 import { Slot } from '@rn-primitives/slot';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -57,11 +58,14 @@ function Text({
   }) {
   const textClass = React.useContext(TextClassContext);
   const Component = asChild ? Slot : RNText;
+  // With enablePreparedTextLayout a cut line exposes only its cut text, so screen readers get the full text.
+  const fullText = props.numberOfLines ? plainText(props.children) : undefined;
   return (
     <Component
       className={cn(textVariants({ variant }), textClass, className)}
       role={variant ? ROLE[variant] : undefined}
       aria-level={variant ? ARIA_LEVEL[variant] : undefined}
+      accessibilityLabel={fullText || undefined}
       {...props}
     />
   );
