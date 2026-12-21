@@ -7,7 +7,6 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
-import { toast } from 'sonner-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import X from 'lucide-react-native/icons/x';
@@ -218,33 +217,16 @@ export function BillFlow({
   }
 
   function finishRemove(target: Line) {
-    let index = -1;
-    update((current) => {
-      index = current.lines.findIndex(
-        (candidate) => candidate.key === target.key
-      );
-      return {
-        ...current,
-        lines: current.lines.filter(
-          (candidate) => candidate.key !== target.key
-        ),
-      };
-    });
+    update((current) => ({
+      ...current,
+      lines: current.lines.filter(
+        (candidate) => candidate.key !== target.key
+      ),
+    }));
     setLeaving((current) => {
       const next = new Set(current);
       next.delete(target.key);
       return next;
-    });
-    toast('Removed ' + target.name, {
-      action: {
-        label: 'Undo',
-        onClick: () =>
-          update((current) => {
-            const lines = [...current.lines];
-            lines.splice(Math.min(index, lines.length), 0, target);
-            return { ...current, lines };
-          }),
-      },
     });
   }
 
