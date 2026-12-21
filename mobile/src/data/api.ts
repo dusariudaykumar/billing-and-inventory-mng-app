@@ -433,7 +433,8 @@ export const api = createApi({
 
 type CacheDispatch = (action: unknown) => unknown;
 
-/** Shows a new bill without another call: the bill goes into its cache, and its items' new counts into every stock list. */
+/** Shows a new bill without another call: the bill goes into its cache, and its items' new counts into every stock list.
+ * Other open bills of the customer reload, because their dues changed. */
 function showCreatedInvoice(
   created: CreatedInvoice,
   dispatch: CacheDispatch,
@@ -449,6 +450,22 @@ function showCreatedInvoice(
       },
     ])
   );
+  const state = getState() as Parameters<
+    typeof api.util.selectCachedArgsForQuery
+  >[0];
+  const otherBillsOfCustomer = api.util
+    .selectCachedArgsForQuery(state, 'invoice')
+    .filter(
+      (id) =>
+        id !== created._id &&
+        api.endpoints.invoice.select(id)(state).data?.customerId?._id ===
+          customer?._id
+    );
+  dispatch(
+    api.util.invalidateTags(
+      otherBillsOfCustomer.map((id) => ({ type: 'Sales', id }))
+    )
+  );
   const counted = new Map(stockAfterSave.map((item) => [item._id, item]));
   const withNewCounts = (items: Item[]) =>
     items.forEach((item, index) => {
@@ -456,9 +473,6 @@ function showCreatedInvoice(
       if (after) items[index] = after;
     });
   dispatch(api.util.updateQueryData('stock', undefined, withNewCounts));
-  const state = getState() as Parameters<
-    typeof api.util.selectCachedArgsForQuery
-  >[0];
   for (const page of api.util.selectCachedArgsForQuery(state, 'inventory')) {
     dispatch(
       api.util.updateQueryData('inventory', page, (inventory) =>
