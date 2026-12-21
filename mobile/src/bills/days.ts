@@ -7,12 +7,24 @@ export type BillRow =
   | { type: 'bill'; id: string; bill: Bill; first: boolean; last: boolean };
 
 const india = 'Asia/Kolkata';
-const date = new Intl.DateTimeFormat('en-IN', {
+const dayMonth = new Intl.DateTimeFormat('en-IN', {
+  timeZone: india,
+  day: 'numeric',
+  month: 'short',
+});
+const dayMonthYear = new Intl.DateTimeFormat('en-IN', {
   timeZone: india,
   day: 'numeric',
   month: 'short',
   year: 'numeric',
-  weekday: 'short',
+});
+const yearOnly = new Intl.DateTimeFormat('en-IN', {
+  timeZone: india,
+  year: 'numeric',
+});
+const weekday = new Intl.DateTimeFormat('en-IN', {
+  timeZone: india,
+  weekday: 'long',
 });
 const time = new Intl.DateTimeFormat('en-IN', {
   timeZone: india,
@@ -20,9 +32,14 @@ const time = new Intl.DateTimeFormat('en-IN', {
   minute: '2-digit',
 });
 
+function calendarDate(value: Date) {
+  const isThisYear = yearOnly.format(value) === yearOnly.format(new Date());
+  return (isThisYear ? dayMonth : dayMonthYear).format(value);
+}
+
 export function billDate(value: string) {
   const invoiceDate = new Date(value);
-  return date.format(invoiceDate) + ' · ' + time.format(invoiceDate);
+  return calendarDate(invoiceDate) + ', ' + time.format(invoiceDate);
 }
 
 function dayKey(timestamp: number) {
@@ -34,7 +51,8 @@ export function dayLabel(day: string) {
   const now = Date.now();
   if (day === dayKey(now)) return 'Today';
   if (day === dayKey(now - 86400000)) return 'Yesterday';
-  return date.format(new Date(day));
+  const date = new Date(day);
+  return weekday.format(date) + ', ' + calendarDate(date);
 }
 
 export function groupBills(pages: BillPage[]) {
