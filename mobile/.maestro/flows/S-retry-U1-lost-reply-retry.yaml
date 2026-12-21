@@ -12,7 +12,7 @@ onFlowStart:
 - tapOn: "Button bit 38 mm"
 - extendedWaitUntil: { visible: "In stock", timeout: 15000 }
 - tapOn: "Add stock"
-- extendedWaitUntil: { visible: "Button bit 38 mm · 6 pcs now", timeout: 15000 }
+- extendedWaitUntil: { visible: ".*· 6 pcs now", timeout: 15000 }
 - tapOn: "\\+5"
 - runScript: { file: ../scripts/act.js, env: { ACTION: net-dropreply } }
 - tapOn: "Save"

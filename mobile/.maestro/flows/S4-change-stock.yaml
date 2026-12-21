@@ -22,7 +22,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Change stock"
     timeout: 5000
-- assertVisible: "Button bit 38 mm · 6 pcs now"
+- assertVisible: ".*· 6 pcs now"
 - assertVisible: "Add"
 - assertVisible: "Remove"
 - assertVisible: "\\+20"

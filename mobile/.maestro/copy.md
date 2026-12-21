@@ -197,7 +197,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 ## Change stock sheet
 
-- `Change stock`; `Button bit 38 mm · 6 pcs now`; `Add` / `Remove`; field `Quantity`; chips `+5`, `+10`, `+20`, `+50` (each adds to the field).
+- `Change stock`; `Button bit 38 mm` (one line, ends in … when long) and ` · 6 pcs now` (never cut); `Add` / `Remove`; field `Quantity`; chips `+5`, `+10`, `+20`, `+50` (each adds to the field).
 - Result `21 pcs` (`2.625 KG`) and `after saving`; button `Save`; toast `Stock updated.`
 - Server refusal shown as is: `Only 17 in stock. Cannot remove 30.`
 
@@ -219,12 +219,13 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 ## Customer detail
 
-- Name; `98765 55667 · <address> · since <Mon YYYY>`.
+- Name (up to 2 lines); `98765 55667` under it.
+- `Details` card, one row per fact that has a value, label above value: `Business name`, `Contact person`, `Phone`, `Email`, `Address`, `Customer since` (`<Month YYYY>`).
 - Buttons `New bill` (opens a bill with this customer chosen), `Call`, `WhatsApp`.
 - `Owes you` `₹9,170`, `on 3 bills · oldest from 24 Aug`.
 - `Send reminder on WhatsApp`; message shown under it: `Namaste. ₹9,170 is pending on 3 bills at SRD Pedda Amberpet. Please pay when you can.`
 - `Business` `₹26,870`, `Paid` `₹17,700`, `Bills` `4`.
-- `Bills with dues` (newest first): `#0020 · 19 Oct`, `Bill ₹320 · not paid` or `Bill ₹6,650 · ₹3,950 due`, `Take payment` each.
+- `Bills with dues` (newest first): `#0020 · 19 Oct`, `not paid · Bill ₹320` or `₹3,950 due · Bill ₹6,650` (the due first, one line), `Take payment` each (under the text when both do not fit).
 - `Paid bills`, `Last 10 shown`: `#0022 · 31 Oct`, `3 items`, `₹11,800`, `Paid`.
 - `Edit customer`; `Delete customer` with sheet `Delete Durga Drilling?`, `Their bills stay in Bills. You cannot undo this.`, `Keep customer`, `Delete customer` (`confirm-delete-customer`); toast `Customer deleted.`
 - A customer who owes cannot be deleted **(decided by the owner, 21 Dec)**: `Delete customer` opens a dialog with no delete button: `Gopal Drilling still owes ₹9,170`, `Clear the dues on their 3 bills before you delete this customer.` (`their 1 bill` for one), `Take payment` (the payment sheet of their newest bill with a due), `Keep customer`. If the server still refuses, its sentence shows: `This customer owes ₹9,170 on 3 bills. Clear the dues before you delete the customer.`
