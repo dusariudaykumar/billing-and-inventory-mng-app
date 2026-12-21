@@ -1,0 +1,52 @@
+appId: ${APP_ID}
+name: "A1 Sign in with email and password; wrong details show the server's sentence"
+tags: [u2, account]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "SRD Billing"
+    timeout: 30000
+- assertVisible: "Bills, stock and dues for every SRD store."
+- assertVisible: "Forgot password\\? Ask the owner to reset it\\."
+- assertVisible: "You stay signed in on this phone for 7 days."
+- tapOn:
+    id: "input-email"
+- inputText: "nobody@example.test"
+- tapOn:
+    id: "input-password"
+- inputText: "Review@12345"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Account not found"
+    timeout: 15000
+- runFlow:
+    file: ../subflows/clear-field.yaml
+    env:
+      FIELD: "input-email"
+- inputText: "review@example.test"
+- runFlow:
+    file: ../subflows/clear-field.yaml
+    env:
+      FIELD: "input-password"
+- inputText: "Wrong@12345"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Incorrect password"
+    timeout: 15000
+- assertVisible: "SRD Billing"
+- tapOn: "Show"
+- assertVisible: "Hide"
+- assertVisible: "Wrong@12345"
+- runFlow:
+    file: ../subflows/clear-field.yaml
+    env:
+      FIELD: "input-password"
+- inputText: "Review@12345"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Which store are you in\\?"
+    timeout: 20000
+- takeScreenshot: A1-signed-in

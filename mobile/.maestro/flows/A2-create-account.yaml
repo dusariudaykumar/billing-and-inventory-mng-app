@@ -1,0 +1,54 @@
+appId: ${APP_ID}
+name: "A2 Create account: an unapproved email gets the server's sentence; an approved one can sign in"
+tags: [u2, account]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "SRD Billing"
+    timeout: 30000
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible:
+      id: "input-full-name"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Use an approved email address."
+- assertVisible: "Use an approved email address."
+- tapOn:
+    id: "input-full-name"
+- inputText: "Someone Else"
+- tapOn:
+    id: "input-email"
+- inputText: "someone@example.test"
+- tapOn:
+    id: "input-password"
+- inputText: "Secret@12345"
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Signup not allowed for this email"
+    timeout: 15000
+- takeScreenshot: A2-not-approved
+- runFlow:
+    file: ../subflows/clear-field.yaml
+    env:
+      FIELD: "input-email"
+- inputText: "new.staff@example.test"
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Signup successful! You can now log in."
+    timeout: 15000
+- assertVisible: "Sign in"
+- runFlow:
+    file: ../subflows/clear-field.yaml
+    env:
+      FIELD: "input-password"
+- inputText: "Secret@12345"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Which store are you in\\?"
+    timeout: 20000
+- assertVisible: "Pedda Amberpet"
+- takeScreenshot: A2-new-account-signed-in

@@ -1,0 +1,43 @@
+appId: ${APP_ID}
+name: "M1 M3 M5 More shows the account, the store, the shop details note and the bill guide"
+tags: [u2, more]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Account"
+    timeout: 10000
+- assertVisible: "Review Owner"
+- assertVisible: "review@example.test"
+- assertVisible: "Store"
+- assertVisible: "Pedda Amberpet"
+- assertVisible: "Tap to switch store"
+- assertVisible: "Shop details on bills"
+- assertVisible: ".*Change them on the web app\\."
+- scrollUntilVisible:
+    element: "How to make a bill"
+- scrollUntilVisible:
+    element: "A 1-minute guide"
+- assertVisible: "A 1-minute guide"
+- takeScreenshot: M1-more
+- tapOn: "How to make a bill"
+- extendedWaitUntil:
+    visible: "Add items"
+    timeout: 10000
+- assertVisible: "Choose a customer"
+- assertVisible: "Check the bill"
+- scrollUntilVisible:
+    element: "Share the invoice"
+- scrollUntilVisible:
+    element: "Record a payment"
+- assertVisible: "Record a payment"
+- takeScreenshot: M5-guide
+- back
+- extendedWaitUntil:
+    visible: "A 1-minute guide"
+    timeout: 5000

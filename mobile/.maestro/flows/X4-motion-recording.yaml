@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+name: "X4 Records tab switches and a sheet opening and closing, for a frame-by-frame timing check (400 ms max)"
+tags: [u2, states, manual-check]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- startRecording: X4-motion
+- tapOn: "Bills"
+- tapOn: "Stock"
+- tapOn: "Customers"
+- tapOn:
+    text: "Home"
+    index: 0
+- tapOn: "Stock"
+- tapOn: "Add item"
+- extendedWaitUntil:
+    visible: "New item"
+    timeout: 10000
+- back
+- stopRecording

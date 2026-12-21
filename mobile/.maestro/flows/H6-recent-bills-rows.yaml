@@ -1,0 +1,28 @@
+appId: ${APP_ID}
+name: "H6 Recent bills show business name, number, total and status words"
+tags: [u2, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- scrollUntilVisible:
+    element: "Recent bills"
+    timeout: 45000
+- scrollUntilVisible:
+    element: "All bills"
+- assertVisible: "All bills"
+- scrollUntilVisible:
+    element: "#0026 · .*"
+- assertVisible: "Balaji Borewells"
+- assertVisible: "#0030 · .*"
+- assertVisible: "₹5,740"
+- assertVisible: "Annapurna Rigs"
+- assertVisible: "Not paid"
+- assertVisible: "Partly paid"
+- assertNotVisible: "Balaji Naidu"
+- assertNotVisible: "Unpaid"
+- assertNotVisible: "Partially Paid"
+- takeScreenshot: H6-recent-bills

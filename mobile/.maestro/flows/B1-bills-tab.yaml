@@ -1,0 +1,62 @@
+appId: ${APP_ID}
+name: "B1 Bills tab: day groups with day totals, status words, endless scroll, pull to refresh"
+tags: [u3b, bills]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Bills"
+- extendedWaitUntil:
+    visible: "#0030 · 2 items"
+    timeout: 15000
+- assertVisible: ${S1_DAY1_LABEL}
+- assertVisible: ${S1_DAY1_TOTAL}
+- assertVisible: "Balaji Borewells"
+- assertVisible: ${S1_DAY2_LABEL}
+- assertVisible: ${S1_DAY2_TOTAL}
+- assertVisible: "#0029 · 2 items"
+- assertVisible: "Paid"
+- scrollUntilVisible:
+    element: "#0028 · 3 items"
+- assertVisible: ${S1_DAY3_LABEL}
+- scrollUntilVisible:
+    element: "Annapurna Rigs"
+- assertVisible: "Annapurna Rigs"
+- scrollUntilVisible:
+    element: "Not paid"
+- assertVisible: "Not paid"
+- scrollUntilVisible:
+    element: "#0027 · 2 items"
+- scrollUntilVisible:
+    element: "Partly paid"
+- assertVisible: "Partly paid"
+- scrollUntilVisible:
+    element: "₹1,020 due"
+- assertVisible: "₹1,020 due"
+- takeScreenshot: B1-bills-top
+- scrollUntilVisible:
+    element: "#0001 · 3 items"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Venkata Ramana Rigs"
+- assertVisible: "Venkata Ramana Rigs"
+- takeScreenshot: B1-bills-end
+- scrollUntilVisible:
+    element: "#0030 · 2 items"
+    direction: UP
+    timeout: 60000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: delete-bill
+      INVOICE: "0030"
+- swipe:
+    start: 50%, 30%
+    end: 50%, 80%
+- extendedWaitUntil:
+    notVisible: "#0030 · 2 items"
+    timeout: 15000
+- assertVisible: "#0029 · 2 items"

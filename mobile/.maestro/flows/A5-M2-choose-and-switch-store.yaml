@@ -1,0 +1,85 @@
+appId: ${APP_ID}
+name: "A5 M2 Choose a store at first sign-in; switch from More and from the Home header; data reloads for the new store"
+tags: [u2, account, more]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "SRD Billing"
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: "input-email"
+    commands:
+      - tapOn:
+          id: "input-email"
+      - inputText: "review@example.test"
+      - tapOn:
+          id: "input-password"
+      - inputText: "Review@12345"
+- runFlow:
+    when:
+      notVisible:
+        id: "input-password"
+    commands:
+      - tapOn:
+          text: "Email"
+          index: 1
+      - inputText: "review@example.test"
+      - tapOn:
+          text: "Password"
+          index: 1
+      - inputText: "Review@12345"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Which store are you in\\?"
+    timeout: 20000
+- assertVisible: "Bills, stock and customers are kept separate for each store. You can switch any time from Home."
+- assertVisible: "Pedda Amberpet"
+- assertVisible: "(?i).*code SRD-01.*"
+- assertVisible: "Srikakulam"
+- assertVisible: "(?i).*code SRD-02.*"
+- takeScreenshot: A5-picker
+- tapOn: "Pedda Amberpet"
+- extendedWaitUntil:
+    visible: "₹57,880"
+    timeout: 20000
+# M2: More, Store row, Tap to switch store.
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Tap to switch store"
+    timeout: 10000
+- tapOn: "Tap to switch store"
+- extendedWaitUntil:
+    visible: "Last used"
+    timeout: 10000
+- tapOn: "Srikakulam"
+- extendedWaitUntil:
+    visible: "₹3,090"
+    timeout: 20000
+- assertVisible: "Srikakulam"
+- assertNotVisible: "₹57,880"
+- scrollUntilVisible:
+    element: "Durga Drilling"
+- takeScreenshot: A5-store-2
+# The store name on Home also opens the picker.
+- scrollUntilVisible:
+    element: "Srikakulam"
+    direction: UP
+- tapOn: "Srikakulam"
+- extendedWaitUntil:
+    visible: "Which store are you in\\?"
+    timeout: 10000
+- tapOn: "Pedda Amberpet"
+- extendedWaitUntil:
+    visible: "₹57,880"
+    timeout: 20000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "₹57,880"
+    timeout: 20000
+- assertVisible: "Pedda Amberpet"

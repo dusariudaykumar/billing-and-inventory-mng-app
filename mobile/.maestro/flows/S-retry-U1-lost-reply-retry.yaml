@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: "U4a fix 1: lost reply on Add stock shows one Retry; Retry in the open sheet changes stock once"
+tags: [u4a, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow: { file: ../subflows/sign-in.yaml, env: { STORE: "Pedda Amberpet" } }
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "38 mm"
+- extendedWaitUntil: { visible: "Button bit 38 mm", timeout: 15000 }
+- tapOn: "Button bit 38 mm"
+- extendedWaitUntil: { visible: "In stock", timeout: 15000 }
+- tapOn: "Add stock"
+- extendedWaitUntil: { visible: "Button bit 38 mm · 6 pcs now", timeout: 15000 }
+- tapOn: "\\+5"
+- runScript: { file: ../scripts/act.js, env: { ACTION: net-dropreply } }
+- tapOn: "Save"
+- extendedWaitUntil: { visible: "Retry", timeout: 30000 }
+- assertVisible: "Could not reach the server. Check your connection."
+# The screen under the sheet may show its own load error; count only the sheet's Retry buttons.
+- assertNotVisible: { text: "Retry", index: 1, below: "Remove" }
+- assertVisible: { id: "input-quantity", text: "5" }
+- takeScreenshot: U1-one-retry-after-lost-reply
+- runScript: { file: ../scripts/act.js, env: { ACTION: assert-stock, NAME: "Button bit 38 mm", QUANTITY: "11" } }
+- runScript: { file: ../scripts/act.js, env: { ACTION: net-pass } }
+- tapOn: { text: "Retry", below: "Remove" }
+- extendedWaitUntil: { visible: "Stock updated.", timeout: 20000 }
+- extendedWaitUntil: { visible: "11", timeout: 15000 }
+- takeScreenshot: U1-after-retry
+- runScript: { file: ../scripts/act.js, env: { ACTION: assert-stock, NAME: "Button bit 38 mm", QUANTITY: "11" } }

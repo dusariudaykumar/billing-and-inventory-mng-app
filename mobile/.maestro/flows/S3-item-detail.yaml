@@ -1,0 +1,105 @@
+appId: ${APP_ID}
+name: "S3 Item detail: stock, prices, profit, stock value; delete with a confirm; old bills keep their lines"
+tags: [u4a, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "38 mm"
+- extendedWaitUntil:
+    visible: "Button bit 38 mm"
+    timeout: 15000
+- tapOn: "Button bit 38 mm"
+- extendedWaitUntil:
+    visible: "In stock"
+    timeout: 15000
+- assertVisible: "Running low"
+- assertVisible: "6( pcs)?"
+- assertVisible: "(6 )?pcs"
+- assertVisible: "Items below 10 show on Home under Running low."
+- assertVisible: "Add stock"
+- assertVisible: "Remove"
+- scrollUntilVisible:
+    element: "Selling price"
+- assertVisible: "Selling price"
+- scrollUntilVisible:
+    element: "₹1,450"
+- assertVisible: "₹1,450"
+- scrollUntilVisible:
+    element: "Buying price"
+- assertVisible: "Buying price"
+- scrollUntilVisible:
+    element: "₹1,120"
+- assertVisible: "₹1,120"
+- scrollUntilVisible:
+    element: "Profit per piece"
+- assertVisible: "Profit per piece"
+- scrollUntilVisible:
+    element: "₹330 · 23%"
+- assertVisible: "₹330 · 23%"
+- scrollUntilVisible:
+    element: "Stock value at buying price"
+- assertVisible: "Stock value at buying price"
+- scrollUntilVisible:
+    element: "₹6,720"
+- assertVisible: "₹6,720"
+- scrollUntilVisible:
+    element: "Delete item"
+- assertVisible: "Delete item"
+- scrollUntilVisible:
+    element: "Old bills keep their lines"
+- assertVisible: "Old bills keep their lines"
+- takeScreenshot: S3-item
+- back
+- tapOn:
+    text: "Clear search"
+    index: 0
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "Grinding cup"
+- extendedWaitUntil:
+    visible:
+      text: "Grinding cup"
+      below: "Search stock"
+    timeout: 15000
+- tapOn:
+    text: "Grinding cup"
+    below: "Search stock"
+- extendedWaitUntil:
+    visible: "In stock"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Delete item"
+- tapOn: "Delete item"
+- extendedWaitUntil:
+    visible: "Delete Grinding cup\\?"
+    timeout: 5000
+- assertVisible: "Old bills keep their lines."
+- tapOn: "Keep item"
+- assertVisible: "In stock"
+- tapOn: "Delete item"
+- tapOn:
+    id: "confirm-delete-item"
+- extendedWaitUntil:
+    visible: "Item deleted."
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-item
+      NAME: "Grinding cup"
+      EXISTS: "false"
+- tapOn: "Bills"
+- scrollUntilVisible:
+    element: "#0024 · 2 items"
+    timeout: 60000
+- tapOn: "#0024 · 2 items"
+- extendedWaitUntil:
+    visible: "Grinding cup"
+    timeout: 15000
+- assertVisible: "₹650 × 1.*"

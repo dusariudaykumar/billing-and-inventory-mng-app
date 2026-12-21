@@ -1,0 +1,43 @@
+appId: ${APP_ID}
+name: "H4 Add stock on a Running low row opens Change stock; All stock opens the low-stock list"
+tags: [u4a, home, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- scrollUntilVisible:
+    element: "Coupling sleeve R32"
+    centerElement: true
+- tapOn:
+    text: "Add stock"
+    index: 0
+- extendedWaitUntil:
+    visible: "Change stock"
+    timeout: 10000
+- assertVisible: "Coupling sleeve R32 · 0 pcs now"
+- tapOn: "\\+5"
+- assertVisible: "5 pcs"
+- assertVisible: "after saving"
+- tapOn: "Save"
+# Home lists only the 5 lowest items, so with 5 pcs the row leaves the card: check the sheet closed and the stock.
+- extendedWaitUntil:
+    notVisible: "Change stock"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Coupling sleeve R32"
+      QUANTITY: "5"
+- tapOn: "All stock"
+- extendedWaitUntil:
+    visible: "16 items are running low"
+    timeout: 15000
+- assertVisible: "Show all"
+- assertNotVisible: "Button bit 45 mm"
+- scrollUntilVisible:
+    element: "Coupling sleeve R32"
+    centerElement: true

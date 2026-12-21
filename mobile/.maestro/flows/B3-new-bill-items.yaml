@@ -1,0 +1,48 @@
+appId: ${APP_ID}
+name: "B3 New bill step 1: search stock, add lines, set quantity; more than in stock shows a quiet note and never blocks"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- assertVisible: "New item to stock"
+- assertVisible: "Service"
+- tapOn: "Search stock, or type a new item"
+- inputText: "R32"
+- extendedWaitUntil:
+    visible: "Shank adaptor R32"
+    timeout: 10000
+- assertVisible: "₹2,750 · 3 left"
+- assertVisible: "Coupling sleeve R32"
+- assertVisible: "₹780 · 0 in stock"
+- tapOn: "Shank adaptor R32"
+- extendedWaitUntil:
+    visible: "1 line"
+    timeout: 5000
+- runFlow:
+    file: ../subflows/set-line.yaml
+    env:
+      ITEM: "Shank adaptor R32"
+      QUANTITY: "4"
+- extendedWaitUntil:
+    visible: "₹2,750 × 4 ="
+    timeout: 5000
+- assertVisible: "₹11,000"
+- assertVisible: "Stock shows 3. It will show −1."
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Drill rod 6"
+      ITEM: "Drill rod 6 ft"
+- assertVisible: "2 lines"
+- assertVisible: "₹14,200"
+- takeScreenshot: B3-items
+- tapOn: "Next: customer"
+- extendedWaitUntil:
+    visible: "2 lines on this bill"
+    timeout: 10000
+- assertVisible: "₹14,200"

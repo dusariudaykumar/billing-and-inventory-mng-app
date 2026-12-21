@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: "X1 An empty store: Customers shows its empty state with New customer"
+tags: [u4b, states]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/empty-store.yaml
+- tapOn: "Customers"
+- extendedWaitUntil:
+    visible: "Nobody owes you money right now."
+    timeout: 15000
+- tapOn: "All · 0"
+- extendedWaitUntil:
+    visible: "No customers yet."
+    timeout: 15000
+- assertVisible: "New customer"

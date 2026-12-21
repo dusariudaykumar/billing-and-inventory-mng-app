@@ -1,0 +1,101 @@
+appId: ${APP_ID}
+name: "B10 Bill saved: stock and price changes, take payment before sending, send options, start the next bill"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "45 mm"
+      ITEM: "Button bit 45 mm"
+- runFlow:
+    file: ../subflows/set-line.yaml
+    env:
+      ITEM: "Button bit 45 mm"
+      QUANTITY: "4"
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Drill rod 6"
+      ITEM: "Drill rod 6 ft"
+- scrollUntilVisible:
+    element: "Drill rod 6 ft"
+- tapOn: "Drill rod 6 ft"
+- tapOn:
+    id: "input-price-on-this-bill"
+- eraseText: 30
+- inputText: "3300"
+- tapOn:
+    id: "input-how-many"
+- eraseText: 30
+- inputText: "2"
+- tapOn: "Make ₹3,300 the usual price"
+- scrollUntilVisible:
+    element: "Update line"
+- tapOn: "Update line"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- tapOn: "Generate invoice · ₹14,000"
+- extendedWaitUntil:
+    visible: "Invoice #${S1_NEXT_INVOICE} is ready"
+    timeout: 15000
+- assertVisible: "Ravi Teja Borewells · ₹14,000"
+- assertVisible: "Not paid yet"
+- scrollUntilVisible:
+    element: "Getting paid now\\?"
+- assertVisible: "Getting paid now\\?"
+- scrollUntilVisible:
+    element: "Sends the invoice PDF to 98765 43210"
+- assertVisible: "Sends the invoice PDF to 98765 43210"
+- scrollUntilVisible:
+    element: "Print"
+- assertVisible: "Print"
+- scrollUntilVisible:
+    element: "Other apps"
+- assertVisible: "Other apps"
+- scrollUntilVisible:
+    element: "Start next bill"
+- assertVisible: "Stock updated"
+- assertVisible: "34 → 30"
+- assertVisible: "9 → 7"
+- assertVisible: "Drill rod 6 ft price"
+- assertVisible: "₹3,200 → ₹3,300"
+- takeScreenshot: B10-saved
+- scrollUntilVisible:
+    element: "Take payment"
+    direction: UP
+- tapOn: "Take payment"
+- extendedWaitUntil:
+    visible: "Full ₹14,000"
+    timeout: 10000
+- tapOn: "Full ₹14,000"
+- tapOn: "UPI"
+- tapOn: "Save payment"
+- extendedWaitUntil:
+    visible: "Send on WhatsApp"
+    timeout: 15000
+- assertNotVisible: "Not paid yet"
+- assertVisible: "Paid"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-due
+      INVOICE: "${S1_NEXT_INVOICE}"
+      DUE: "0"
+      STATUS: "Paid"
+- scrollUntilVisible:
+    element: "Start next bill"
+- tapOn: "Start next bill"
+- extendedWaitUntil:
+    visible: "Search stock, or type a new item"
+    timeout: 10000
+- assertNotVisible: "Button bit 45 mm"

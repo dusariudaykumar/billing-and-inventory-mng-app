@@ -1,0 +1,51 @@
+appId: ${APP_ID}
+name: "X2 X6 After a restart without network, Home and Bills show cached data at once with the error; the user stays signed in"
+tags: [u2, u3b, states, release-apk]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Bills"
+- extendedWaitUntil:
+    visible: "#0030 · .*"
+    timeout: 15000
+- tapOn:
+    text: "Home"
+    index: 0
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-down
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "₹57,880"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Could not reach the server. Check your connection."
+    timeout: 20000
+- assertVisible: "Retry"
+- takeScreenshot: X2-home-cached
+- tapOn: "Bills"
+- extendedWaitUntil:
+    visible: "#0030 · .*"
+    timeout: 3000
+- takeScreenshot: X2-bills-cached
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-pass
+- tapOn:
+    text: "Home"
+    index: 0
+# Home refetches on focus once the network is back, so the error and its Retry may already be gone.
+- tapOn:
+    text: "Retry"
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Could not reach the server. Check your connection."
+    timeout: 20000
+- assertVisible: "₹57,880"

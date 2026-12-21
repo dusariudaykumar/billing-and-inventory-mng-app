@@ -1,0 +1,54 @@
+appId: ${APP_ID}
+name: "B3 An item removed on another device: Generate shows the server sentence; removing that line keeps the rest and saves"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Grinding cup"
+      ITEM: "Grinding cup"
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Drill rod 6"
+      ITEM: "Drill rod 6 ft"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: delete-item
+      NAME: "Grinding cup"
+- tapOn: "Generate invoice · ₹3,850"
+- extendedWaitUntil:
+    visible: ".*Grinding cup was removed from stock\\. Reload\\..*"
+    timeout: 15000
+- takeScreenshot: B3-removed-item
+- tapOn: "Remove"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- extendedWaitUntil:
+    visible: "Generate invoice · ₹3,200"
+    timeout: 10000
+- tapOn: "Generate invoice · ₹3,200"
+- extendedWaitUntil:
+    visible: "Invoice #${S1_NEXT_INVOICE} is ready"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-count
+      COUNT: "31"

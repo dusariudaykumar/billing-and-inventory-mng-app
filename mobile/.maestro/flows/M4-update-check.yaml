@@ -1,0 +1,44 @@
+appId: ${APP_ID}
+name: "M4 More shows the version and checks for updates; a newer version offers the download; failures say why"
+tags: [u2, more, update-url]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "Version 1\\.0\\.0"
+- extendedWaitUntil:
+    visible: "Up to date."
+    timeout: 10000
+- assertNotVisible: "Update available"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: update-newer
+- back
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "Update available"
+- scrollUntilVisible:
+    element: "Download version 1.0.1. Allow installation if Android asks, then tap Install or Update."
+- assertVisible: "Download version 1.0.1. Allow installation if Android asks, then tap Install or Update."
+- takeScreenshot: M4-update-available
+- tapOn: "Download update"
+- scrollUntilVisible:
+    element: ".*\\(HTTP 404\\).*"
+    timeout: 20000
+- takeScreenshot: M4-download-failed
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: update-missing
+- back
+- tapOn: "More"
+- scrollUntilVisible:
+    element: ".*Could not check for updates.*"
+- assertNotVisible: "Update available"
+- assertNotVisible: "Up to date."

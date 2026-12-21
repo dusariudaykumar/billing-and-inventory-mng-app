@@ -1,0 +1,94 @@
+appId: ${APP_ID}
+name: "C2 C4 Edit a customer's phone; a customer who owes cannot be deleted; delete a customer with no dues with a confirm"
+tags: [u4b, customers]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Customers"
+- tapOn: "All · 12"
+- tapOn: "Name or phone number"
+- inputText: "Gopal"
+- extendedWaitUntil:
+    visible: "Gopal Drilling"
+    timeout: 15000
+- tapOn: "Gopal Drilling"
+- extendedWaitUntil:
+    visible: "Owes you"
+    timeout: 15000
+- tapOn: "Edit customer"
+- extendedWaitUntil:
+    visible:
+      id: "input-phone"
+    timeout: 5000
+- tapOn:
+    id: "input-phone"
+- eraseText: 30
+- inputText: "9876500000"
+- tapOn: "Save customer"
+- extendedWaitUntil:
+    visible: ".*98765 00000.*"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Delete customer"
+- tapOn: "Delete customer"
+- extendedWaitUntil:
+    visible: "Gopal Drilling still owes ₹9,170"
+    timeout: 5000
+- assertVisible: "Clear the dues on their 3 bills before you delete this customer."
+- assertNotVisible:
+    id: "confirm-delete-customer"
+- tapOn: "Keep customer"
+- assertVisible: "Delete customer"
+- tapOn: "Delete customer"
+- extendedWaitUntil:
+    visible: "Gopal Drilling still owes ₹9,170"
+    timeout: 5000
+- tapOn: "Take payment"
+- extendedWaitUntil:
+    visible: "Invoice #0020 · Gopal Drilling"
+    timeout: 15000
+- back
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-customer
+      NAME: "Gopal Drilling"
+      EXISTS: "true"
+- back
+- tapOn:
+    text: "Clear search"
+    index: 0
+- tapOn: "Name or phone number"
+- inputText: "Durga"
+- tapOn: "Durga Drilling"
+- extendedWaitUntil:
+    visible: "Owes nothing"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Delete customer"
+- tapOn: "Delete customer"
+- extendedWaitUntil:
+    visible: "Delete Durga Drilling\\?"
+    timeout: 5000
+- assertVisible: ".*Their bills stay in Bills\\..*"
+- tapOn: "Keep customer"
+- assertVisible: "Owes nothing"
+- tapOn: "Delete customer"
+- tapOn:
+    id: "confirm-delete-customer"
+- extendedWaitUntil:
+    visible: "Customer deleted."
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-customer
+      NAME: "Durga Drilling"
+      EXISTS: "false"
+- extendedWaitUntil:
+    visible: "All · 11"
+    timeout: 15000

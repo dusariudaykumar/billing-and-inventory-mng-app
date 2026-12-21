@@ -1,0 +1,43 @@
+appId: ${APP_ID}
+name: "A3 Stay signed in across launches; an invalid token returns to sign-in with the reason, the email kept, and the last store"
+tags: [u2, account]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "To collect"
+    timeout: 20000
+- assertNotVisible: "Sign in"
+- assertVisible: "Pedda Amberpet"
+# The server now sees an invalid token and answers its real 401.
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-badtoken
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: ".*Please sign in again.*"
+    timeout: 20000
+- assertVisible: ".*For safety you are signed out every 7 days\\..*"
+- assertVisible: "review@example.test"
+- takeScreenshot: A3-signed-out-reason
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-pass
+- tapOn:
+    id: "input-password"
+- inputText: "Review@12345"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "To collect"
+    timeout: 20000
+- assertNotVisible: "Which store are you in\\?"
+- assertVisible: "Pedda Amberpet"

@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: "H2 To collect card shows how many customers owe; See who owes opens Customers on Owe money"
+tags: [u4b, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- assertVisible: "8 customers"
+- tapOn: "See who owes"
+- extendedWaitUntil:
+    visible: "Owe money · 8"
+    timeout: 15000
+- assertVisible: "Total to collect"
+- assertVisible: "Venkata Ramana Rigs"

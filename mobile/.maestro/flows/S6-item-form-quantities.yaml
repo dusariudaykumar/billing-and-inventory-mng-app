@@ -1,0 +1,60 @@
+appId: ${APP_ID}
+name: "S6 Item form: KG takes up to 3 decimals, Piece takes whole numbers"
+tags: [u2, stock, forms]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Stock"
+- tapOn: "Add item"
+- extendedWaitUntil:
+    visible: "New item"
+    timeout: 10000
+- tapOn:
+    id: "input-item-name"
+- eraseText: 30
+- inputText: "Grease bucket"
+- tapOn:
+    id: "input-selling-price"
+- eraseText: 30
+- inputText: "350"
+- tapOn:
+    id: "input-buying-price"
+- eraseText: 30
+- inputText: "275"
+- tapOn:
+    id: "input-pieces-in-stock-now"
+- eraseText: 30
+- inputText: "2.5"
+- tapOn: "Save item"
+- extendedWaitUntil:
+    visible: "Enter a whole number of pieces."
+    timeout: 5000
+- tapOn: "KG"
+- assertVisible: "Profit ₹75 per KG \\(21%\\)"
+- tapOn:
+    id: "input-kg-in-stock-now"
+- eraseText: 30
+- inputText: "2.1254"
+- tapOn: "Save item"
+- extendedWaitUntil:
+    visible: "Enter a quantity with up to three decimal places."
+    timeout: 5000
+- tapOn:
+    id: "input-kg-in-stock-now"
+- eraseText: 30
+- inputText: "2.125"
+- tapOn: "Save item"
+- extendedWaitUntil:
+    visible: "Item saved."
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-item
+      NAME: "Grease bucket"
+      UNITS: "KG"
+      QUANTITY: "2.125"

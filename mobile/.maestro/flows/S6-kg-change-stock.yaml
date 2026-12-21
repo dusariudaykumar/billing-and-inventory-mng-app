@@ -1,0 +1,85 @@
+appId: ${APP_ID}
+name: "S6 KG items take up to 3 decimals in Change stock and show without float noise; pieces take whole numbers"
+tags: [u4a, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: create-item
+      NAME: "Grease bucket"
+      UNITS: "KG"
+      PRICE: "350"
+      BUYING_PRICE: "275"
+      QUANTITY: "2.5"
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "Grease"
+- extendedWaitUntil:
+    visible: "Grease bucket"
+    timeout: 15000
+- tapOn: "Grease bucket"
+- extendedWaitUntil:
+    visible: "In stock"
+    timeout: 15000
+- assertVisible: "2.5"
+- tapOn: "Add stock"
+- tapOn:
+    id: "input-quantity"
+- eraseText: 30
+- inputText: "0.1254"
+- extendedWaitUntil:
+    visible: "Enter a quantity with up to three decimal places."
+    timeout: 5000
+- tapOn:
+    id: "input-quantity"
+- eraseText: 30
+- inputText: "0.125"
+- assertVisible: "2.625 KG"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "2.625"
+    timeout: 15000
+- tapOn: "Remove"
+- tapOn:
+    id: "input-quantity"
+- eraseText: 30
+- inputText: "0.2"
+- assertVisible: "2.425 KG"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "2.425"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Grease bucket"
+      QUANTITY: "2.425"
+- back
+- tapOn:
+    text: "Clear search"
+    index: 0
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "38 mm"
+- extendedWaitUntil:
+    visible: "Button bit 38 mm"
+    timeout: 15000
+- tapOn: "Button bit 38 mm"
+- extendedWaitUntil:
+    visible: "In stock"
+    timeout: 15000
+- tapOn: "Add stock"
+- tapOn:
+    id: "input-quantity"
+- eraseText: 30
+- inputText: "1.5"
+- extendedWaitUntil:
+    visible: "Enter a whole number of pieces."
+    timeout: 5000

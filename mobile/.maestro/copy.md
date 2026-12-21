@@ -1,0 +1,243 @@
+# Copy the flows assert, per screen
+
+Builders use these words exactly. Where the spec (`spec/html/*.html`) has the copy, this file repeats it. Where it has none, the line is marked **(decided)**; most of those reuse wording a builder already wrote, so nothing changes for them. `<…>` is a value. Example values are the seed's (`$SRD_TOOLS/seed.mjs`, store Pedda Amberpet).
+
+## Formats (every screen)
+
+- Money: `₹` with Indian grouping, no decimals when whole: `₹1,59,480`, `₹57,880`, `₹5,740`; two decimals only when there are paise: `₹12.50`. The invoice PDF always shows two decimals: `₹8,100.00`.
+- A negative discount line: `− ₹400` (minus sign U+2212, a space, then the amount).
+- Quantities: pieces are whole numbers. KG takes up to 3 decimals and shows without trailing zeros or float noise: `2.5`, `2.425`, `0.2`, never `2.4250` or `2.4249999`.
+- Units shown: `pcs` for Piece and pcs, `KG` for KG and kg (any case), anything else as stored (`L`, `m`, `can`).
+- Phone numbers: two groups of five digits: `98765 43210`.
+- Dates: `13 Nov` in rows; day headers `Today`, `Yesterday`, else a label that contains `<D Mon>` (spec `Monday, 14 Dec`; PR #4's `Mon, 14 Dec, 2026` also passes); Home date `<Weekday>, <D Month>` (`Sunday, 20 December`). All dates in Asia/Kolkata.
+- Status words, everywhere (chips, rows, totals, payment result): `Paid`, `Partly paid`, `Not paid`. Never `Partially Paid` or `Unpaid`.
+- Counts: `1 bill`, `2 bills`; `1 line`, `2 lines`; `1 item`, `3 items`.
+- Customer names on Home, Bills and bill detail: the business name (`Balaji Borewells`), not the contact person (`Balaji Naidu`).
+
+## Errors (every screen)
+
+| When | Sentence | Action |
+|---|---|---|
+| No network | `Could not reach the server. Check your connection.` | `Retry` |
+| Server answers 503 | `The server is unavailable. Please try again.` | `Retry` |
+| Server answers 409 on a save | `Changed on another device. Reload.` (then the screen shows the newer data) | none |
+| Server answers 401 | Sign-in screen shows `Please sign in again` and `For safety you are signed out every 7 days.` with the email filled in | sign in |
+| Any other server error | the server's `message`, as is | `Retry` where a retry makes sense |
+
+Loading: skeleton rows with `accessibilityLabel="Loading"`.
+
+## Sign in
+
+- `SRD Billing`, `Bills, stock and dues for every SRD store.`
+- Fields `Email`, `Password` with `Show` / `Hide`; button `Sign in`.
+- `Forgot password? Ask the owner to reset it.`, `You stay signed in on this phone for 7 days.`
+- Link `Create account` switches to sign-up: fields `Full name`, `Email`, `Password`; button `Create account`; hint `Use an approved email address.`; link `Back to sign in`.
+- Server sentences shown as is: `Account not found`, `Incorrect password`, `Signup not allowed for this email`, `Signup successful! You can now log in.` After a successful sign-up the screen returns to sign-in with the email kept.
+
+## Store picker
+
+- `Which store are you in?`
+- `Bills, stock and customers are kept separate for each store. You can switch any time from Home.`
+- Row: store name; one line below that ends in `code <code>` (`… · code SRD-01`) **(decided: there is no city field, so the line is the address cut to one line, then the code)**. The current store shows `Last used`.
+
+## Home
+
+- Header: store name (a button that opens the picker), account button `More`; date line `Sunday, 20 December`.
+- To collect card: `To collect`, `₹57,880`, `8 customers`, `See who owes`, `Take payment`.
+- Today card **(decided, from U2 fix 1)**: `Today`, `1 bill`, `₹5,740` (bills by invoice date, today in India).
+- `Sales in December`, `4 bills`, `₹19,490`, `₹7,340 more than November` (or `less than`, or `Same as November`); chart month labels `Jul` … `Dec`. **(decided: the full month name, as in the title `Sales in December`; the dashboard API gives `Nov`, so the app maps it)**
+- `Running low`, `All stock`; rows lowest first: `Coupling sleeve R32`, `₹780 each`, `0 left`; each row has `Add stock`. Empty: `No items are running low.`
+- `Collect from`, `All dues`; rows: business name, `3 bills` (bills with dues), due `₹9,170`.
+- `Recent bills`, `All bills`; rows: business name, `#0030 · <date or time>`, total, status word.
+- `All time` **(decided, H7)**: `Revenue` `₹1,59,480`, `Customers` `12`, `Items` `25`, then `Paid` `₹84,200`, `Partly paid` `₹43,750`, `Not paid` `₹31,530`.
+- Button `New bill`.
+
+## More
+
+- `Account`: name `Review Owner`, email `review@example.test`.
+- `Store`: store name, `Tap to switch store`.
+- `Shop details on bills`, `Name, address and phone. Change them on the web app.` (flows match the ending `Change them on the web app.`)
+- `App`: `Version 1.0.0` **(decided: the full version name; the spec's "1.0" was a mock)**, then one of: `Checking for updates…`, `Up to date.`, `Update available`, `Could not check for updates (HTTP <code>).` / `Could not check for updates. Check your connection.` Never `Update available` together with a check error. More checks the update file every time it opens **(decided)**.
+- Update offer: `Download version <name>. Allow installation if Android asks, then tap Install or Update.`, button `Download update`. A failed download: `The update download failed (HTTP <code>).` A missing version file: `The update file was not found (HTTP 404).` is acceptable as the check error. The spec's "Updates install by themselves" is not used (Android always asks).
+- `How to make a bill`, `A 1-minute guide`.
+- `Suppliers`, `Who you buy stock from` (U4b).
+- Button `Sign out`, line `You will need your email and password to sign in again.` No confirm sheet **(decided: the spec has none)**.
+
+## How to make a bill (guide)
+
+Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the bill`, `Record a payment`, `Share the invoice` (PR #3 wording).
+
+## Bills tab
+
+- Title `Bills`; search placeholder `Bill number, name or phone`; clear button `Clear search`.
+- Day header: label and day total (`Today` `₹5,740`; `Monday, 14 Dec` `₹5,750`).
+- Row: business name, `#0030 · 2 items` (lines, services included), total, status word; a partly paid row also shows `₹1,020 due`.
+- Empty: `No bills yet.` with `New bill`; no match: `No bills match your search.` with `Clear search`.
+- Button `New bill`.
+
+## Bill detail
+
+- Title `Bill #0011`; status word; total; `₹4,900 due`; a date line that contains `24 Aug` (spec `24 Aug, 10:22 pm`).
+- Customer: business name, `Owes ₹4,270 on 2 other bills` (their dues on other bills); when none: `No other dues` **(decided: PR #4 wording; clearer than the spec mock, whose numbers mixed this bill in)**.
+- Lines: name, `₹3,200 × 2 pcs` (price × quantity, then the unit), amount; a service line: `Service · ₹150 × 4`. Flows accept the unit or not after the quantity.
+- `Subtotal`, `Discount` `− ₹400`, `Total`, `Paid (Card)` (method in brackets; `Paid` alone when nothing is paid), `Balance due`.
+- Vehicle: value `TG 08 M 4521` above `Vehicle number`. Note when present.
+- Rows `Edit bill` / `Change items, prices or customer`; `Delete bill` / `Stock for its items goes back`.
+- Buttons `Send`, `Take payment` (hidden when paid).
+
+## Delete bill sheet (spec States "Delete a bill")
+
+- Title `Delete bill #0028?`; `What will change`.
+- `3 items go back to stock` (non-service lines); below it `Air filter element +2, Coupling sleeve T38 +1, and 1 more` (first two lines, then `and <n> more`).
+- When the bill has a due: `Dues go down by ₹6,380` and `Annapurna Rigs will owe ₹0`.
+- `You cannot undo this`, `Copies already sent on WhatsApp stay with them`.
+- Buttons `Keep bill`, `Delete bill` (`testID confirm-delete-bill`).
+- After: toast `Bill deleted. Stock updated.`; when another device deleted it first: `This bill was deleted.`
+
+## New bill, step 1: items
+
+- Header `New bill`, `#0031` (last invoice number + 1).
+- Search placeholder `Search stock, or type a new item` **(U3a wording)**; it clears after an item is added.
+- Chips `New item to stock`, `Service`.
+- Stock rows: name, `₹2,750 · 3 left`, or `₹780 · 0 in stock` at zero. Tapping a row adds one; items already on the bill leave this list.
+- `On this bill`, `Tap a line to change price`. Line: name, `₹2,750 × 4 =`, `₹11,000`.
+- Quiet note under a line above stock: `Stock shows 3. It will show −1.` It never blocks.
+- Footer: `2 lines`, `₹14,200`, `Next: customer`.
+
+## Line price sheet
+
+- Name; `34 in stock · usual price ₹1,850`.
+- `Price on this bill`; `Back to usual ₹1,850` (shown when the price differs).
+- `How many` (`How many KG` for KG items).
+- Switch `Make ₹1,900 the usual price`; text `Stock price changes from ₹1,850 to ₹1,900 when the invoice is made. Leave this off for a one-time price.`
+- `Line total` `₹3,800`; buttons `Update line`, `Remove from bill`.
+- On step 3, a line with a new usual price shows `new usual price`.
+
+## Service sheet (decided; spec has none)
+
+Fields `Service name` (placeholder `Bit grinding`), `Price`, `How many`; button `Add to bill`. The line shows `Service`.
+
+## New item while billing
+
+Title `New item`; `Goes into stock and onto this bill.`; the shared item form fields; button `Add to stock and bill`.
+
+## Step 2: customer
+
+- `2 lines on this bill`, `₹14,200`.
+- `New customer`, `Add them and use them on this bill`.
+- Search placeholder `Name or phone number` **(decided: same as the Customers tab, because search covers phones)**.
+- `Recent customers` (customers of the latest bills); row: business name, `98765 99001 · ₹6,380 due` or `98765 20202 · no dues`.
+- New customer sheet: the shared customer form; button `Save and use on this bill`.
+
+## Step 3: check
+
+- Customer card: name, phone, `Already owes ₹9,170` or `Owes nothing`; `Change`.
+- `Items`, `Add more`; lines as on bill detail.
+- Rows that open a one-field sheet with a `Done` button: `Discount` (field `Discount on this bill`), `Vehicle number`, `Invoice date` (value `Today, 20 Dec`), `Note` (`Optional, kept with the bill`; field help `Kept with the bill. Not printed.`), `Invoice number` (value `#0031`, editable).
+- `Subtotal`, `Discount` `− ₹400`, `Total`.
+- Button `Generate invoice · ₹6,500`; line `Stock goes down now. You can take payment next, or later.`
+
+## Generate failed
+
+- `Invoice not made`; network: `The connection dropped. No invoice was made and stock did not change. Your bill is still here.`; 503: `The server is unavailable. Your bill is still here. Trying again is safe.` **(decided)**
+- Buttons `Try again` (same request ID), `Back to bill`.
+- Item removed on another device: the server's `Grinding cup was removed from stock. Reload.`; that line offers `Remove` and `Replace` **(decided)**.
+
+## Bill saved
+
+- `Done`; `Invoice #0031 is ready`; `Ravi Teja Borewells · ₹14,000`; `Not paid yet` (or the status word after a payment).
+- `Getting paid now?`, `Optional. Take it before you send, so the invoice shows the payment.`, `Take payment`.
+- `Send on WhatsApp`, `Sends the invoice PDF to 98765 43210`; `Print`; `Other apps`.
+- `Stock updated`: item name and `34 → 30`; price change: `Drill rod 6 ft price`, `₹3,200 → ₹3,300`.
+- `Start next bill`.
+
+## Payment sheet
+
+- Title `Take payment`; `Invoice #0011 · Gopal Drilling`.
+- `Still due` `₹4,900` `of ₹8,100` (a bill just made, with nothing paid: `To pay` `₹14,000`).
+- `Received now` (₹ prefix), chip `Full ₹4,900`.
+- `How did they pay?`: `Cash`, `UPI`, `Card`, `Bank` (`Bank` saves as `Bank Transfer`).
+- `This invoice will be` + status word.
+- `<Business> will still owe ₹8,170 on 3 bills.` (all their dues after this payment; bills that still have a due) or `<Business> will owe nothing.` **(decided: one rule instead of the spec's two phrasings)**
+- More than due: `That is more than the ₹320 due.` and Save does nothing **(decided)**.
+- `Save payment`; `The invoice updates. Send it again so they get the new copy.`
+- Toast: `Payment saved.`; when the bill becomes paid: `Payment saved. This bill is paid.`
+
+## Home Take payment picker (decided)
+
+Customers with dues first (as in Collect from), search `Name or phone number`; tapping one lists their bills with dues as `#0019 · <date>` rows; tapping a bill opens the payment sheet.
+
+## Send invoice
+
+- Title `Send invoice #0011`; a preview of the PDF in the web invoice layout: `ESTIMATE`, `M/s.` and the customer, `Vehicle No.`, `Cell No.`, `Sl. No`, `PARTICULARS`, `Qty.`, `Rate`, `AMOUNT`, `SUB TOTAL:`, `DISCOUNT:`, `TOTAL:`, amounts with two decimals.
+- Buttons `Send on WhatsApp`, `Print`, `Save PDF`, `Other apps`.
+- Totals follow the web template: `SUB TOTAL:` is the bill before discount, `DISCOUNT:` `- ₹400.00`, a paid row `- ₹3,200.00`, and `TOTAL:` is the amount still due (`dueAmount`). For #0011: `₹8,500.00`, `- ₹400.00`, `- ₹3,200.00`, `₹4,900.00`. The bill total after discount (₹8,100) is not printed.
+- `Save PDF` opens the Android folder picker; the user opens a folder (Documents: Android does not let an app use the root of Download), taps `Use this folder` and `Allow`; the app then shows a notice that starts with `Saved` **(decided)**: `Saved SRD_INVOICE_0011.pdf in the folder you chose.`
+- Upload failure: `The invoice could not be uploaded for WhatsApp. It is still saved. Try again or use Other apps.` **(decided)**
+
+## Edit bill (decided: opens at the check step)
+
+Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`. 409: `Changed on another device. Reload.`, then the newer bill shows.
+
+## Stock tab
+
+- Title `Stock`; banner `16 items are running low` with `Show`; while filtered the button reads `Show all`.
+- Search placeholder `Search stock`; `Clear search`; no match: `No matching items.`; empty store: `No items in stock yet.` with `Add item`.
+- Row: name, `₹1,650 each` (`₹280 per KG` for KG), right side `8 left` when under 10, else `<qty> <unit>` (`35 L`, `29 KG`).
+- Order: newest first, as the server returns.
+- Button `Add item`.
+
+## Item detail
+
+- `Running low` (under 10); name; `In stock`, `6`, `pcs`; `Items below 10 show on Home under Running low.`
+- `Add stock`, `Remove`; button `Edit item`.
+- `Selling price` `₹1,450`; `Buying price` `₹1,120`; `Profit per piece` (`Profit per KG`) `₹330 · 23%` (percent of the selling price, rounded); `Stock value at buying price` `₹6,720`.
+- `Delete item`, `Old bills keep their lines`.
+- Delete sheet: `Delete Grinding cup?`, `Old bills keep their lines.`, `Keep item`, `Delete item` (`confirm-delete-item`); toast `Item deleted.`
+
+## Change stock sheet
+
+- `Change stock`; `Button bit 38 mm · 6 pcs now`; `Add` / `Remove`; field `Quantity`; chips `+5`, `+10`, `+20`, `+50` (each adds to the field).
+- Result `21 pcs` (`2.625 KG`) and `after saving`; button `Save`; toast `Stock updated.`
+- Server refusal shown as is: `Only 17 in stock. Cannot remove 30.`
+
+## Item form (create and edit)
+
+- Title `New item` / `Edit item`; `Item name`; `Sold by` `Piece` / `KG`; `Selling price`; `Buying price`; `Buying price is not printed on bills.`
+- Profit line: `Profit ₹300 per piece (25%)` / `Profit ₹75 per KG (21%)`.
+- Stock field `Pieces in stock now` / `KG in stock now` (create only).
+- Button `Save item`; toast `Item saved.`
+- Checks: `Enter an item name.`, `Enter a price above zero with up to two decimal places.`, `Enter a whole number of pieces.`, `Enter a quantity with up to three decimal places.`
+
+## Customers tab
+
+- Title `Customers`; filters `Owe money · 8`, `All · 12`; `Total to collect` `₹57,880`.
+- `Total to collect` counts every unpaid bill in the store, also bills of deleted customers, the same as Home's To collect, the web dashboard and the Bills tab. The customer counts (`Owe money · 8`, Home's `8 customers`) count customers who are not deleted. When deleted customers still owe, one line under the total: `₹9,170 of this is from deleted customers.` **(decided by the owner, 21 Dec)**
+- Row: business name; `2 bills · last on 13 Nov` (bills with dues on Owe money, all bills on All; last = their latest bill; `last today` / `last yesterday`); right side the due, or `No dues`. A customer without bills: `No bills yet`.
+- Search placeholder `Name or phone number`; no match `No customers match your search.`; empty Owe money `Nobody owes you money right now.`; empty store `No customers yet.` with `New customer`.
+- Button `New customer`.
+
+## Customer detail
+
+- Name; `98765 55667 · <address> · since <Mon YYYY>`.
+- Buttons `New bill` (opens a bill with this customer chosen), `Call`, `WhatsApp`.
+- `Owes you` `₹9,170`, `on 3 bills · oldest from 24 Aug`.
+- `Send reminder on WhatsApp`; message shown under it: `Namaste. ₹9,170 is pending on 3 bills at SRD Pedda Amberpet. Please pay when you can.`
+- `Business` `₹26,870`, `Paid` `₹17,700`, `Bills` `4`.
+- `Bills with dues` (newest first): `#0020 · 19 Oct`, `Bill ₹320 · not paid` or `Bill ₹6,650 · ₹3,950 due`, `Take payment` each.
+- `Paid bills`, `Last 10 shown`: `#0022 · 31 Oct`, `3 items`, `₹11,800`, `Paid`.
+- `Edit customer`; `Delete customer` with sheet `Delete Durga Drilling?`, `Their bills stay in Bills. You cannot undo this.`, `Keep customer`, `Delete customer` (`confirm-delete-customer`); toast `Customer deleted.`
+- A customer who owes cannot be deleted **(decided by the owner, 21 Dec)**: `Delete customer` opens a dialog with no delete button: `Gopal Drilling still owes ₹9,170`, `Clear the dues on their 3 bills before you delete this customer.` (`their 1 bill` for one), `Take payment` (the payment sheet of their newest bill with a due), `Keep customer`. If the server still refuses, its sentence shows: `This customer owes ₹9,170 on 3 bills. Clear the dues before you delete the customer.`
+
+## Customer form (create and edit)
+
+- Title `New customer` / `Edit customer`; `Business name` (help `Printed on the invoice after "M/s."`), `Contact person`, `Phone` (help `Invoices and reminders go to this number on WhatsApp.`), `Email (optional)`.
+- Button `Save customer`; toast `Customer saved.`
+- Checks: `Enter the business name.`, `Enter the contact person’s name.`, `Enter a 10-digit phone number.`, `Enter a valid email address.`
+
+## Suppliers (decided; no canvas screen, U4b wording)
+
+- Title `Suppliers`; search placeholder `Name or business`; row: business name, `Narsimha Rao · 98480 11111`.
+- Button `Add supplier`; sheet `New supplier` / `Edit supplier` with the customer form's fields; `Save supplier`; toast `Supplier saved.`
+- Tapping a supplier opens `Edit supplier`, which has `Delete supplier`; sheet `Delete Deccan Drill Spares?`, `They leave the Suppliers list. You cannot undo this.`, `Keep supplier`, `Delete supplier` (`confirm-delete-supplier`); toast `Supplier deleted.`
+- No match `No suppliers match your search.`; empty `No suppliers yet.`

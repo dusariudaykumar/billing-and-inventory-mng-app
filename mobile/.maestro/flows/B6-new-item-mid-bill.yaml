@@ -1,0 +1,68 @@
+appId: ${APP_ID}
+name: "B6 New item while billing goes into stock and onto the bill"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- tapOn: "New item to stock"
+- extendedWaitUntil:
+    visible: "Goes into stock and onto this bill."
+    timeout: 10000
+- tapOn:
+    id: "input-item-name"
+- eraseText: 30
+- inputText: "Hand drill 20 mm"
+- scrollUntilVisible:
+    element:
+      id: "input-selling-price"
+- tapOn:
+    id: "input-selling-price"
+- eraseText: 30
+- inputText: "1200"
+- scrollUntilVisible:
+    element:
+      id: "input-buying-price"
+- tapOn:
+    id: "input-buying-price"
+- eraseText: 30
+- inputText: "900"
+- scrollUntilVisible:
+    element:
+      id: "input-pieces-in-stock-now"
+- tapOn:
+    id: "input-pieces-in-stock-now"
+- eraseText: 30
+- inputText: "5"
+- scrollUntilVisible:
+    element: "Add to stock and bill"
+- tapOn: "Add to stock and bill"
+- extendedWaitUntil:
+    visible: "₹1,200 × 1 ="
+    timeout: 10000
+- assertVisible: "Hand drill 20 mm"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-item
+      NAME: "Hand drill 20 mm"
+      QUANTITY: "5"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- tapOn: "Generate invoice · ₹1,200"
+- extendedWaitUntil:
+    visible: "Invoice #${S1_NEXT_INVOICE} is ready"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Hand drill 20 mm"
+      QUANTITY: "4"

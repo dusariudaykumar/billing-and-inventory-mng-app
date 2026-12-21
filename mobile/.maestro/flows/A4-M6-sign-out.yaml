@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: "A4 M6 Sign out from More with the warning line; the next launch asks to sign in"
+tags: [u2, account, more]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Account"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Sign out"
+- scrollUntilVisible:
+    element: "You will need your email and password to sign in again."
+- assertVisible: "You will need your email and password to sign in again."
+- takeScreenshot: A4-more-sign-out
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "SRD Billing"
+    timeout: 10000
+- assertVisible: "Sign in"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "SRD Billing"
+    timeout: 20000
+- assertNotVisible: "To collect"

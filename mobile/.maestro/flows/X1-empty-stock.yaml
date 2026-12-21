@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+name: "X1 An empty store: Stock shows its empty state with Add item"
+tags: [u4a, states]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/empty-store.yaml
+- tapOn: "Stock"
+- extendedWaitUntil:
+    visible: "No items in stock yet."
+    timeout: 15000
+- assertVisible: "Add item"

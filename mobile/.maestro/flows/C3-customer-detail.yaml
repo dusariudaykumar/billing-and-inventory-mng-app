@@ -1,0 +1,79 @@
+appId: ${APP_ID}
+name: "C3 Customer detail: phone, call, WhatsApp, owes total, reminder message, totals, bills with dues with Take payment, paid bills, new bill for them"
+tags: [u4b, customers]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Customers"
+- tapOn: "All · 12"
+- tapOn: "Name or phone number"
+- inputText: "Gopal"
+- extendedWaitUntil:
+    visible: "Gopal Drilling"
+    timeout: 15000
+- tapOn: "Gopal Drilling"
+- extendedWaitUntil:
+    visible: "Owes you"
+    timeout: 15000
+- assertVisible: ".*98765 55667.*"
+- assertVisible: "New bill"
+- assertVisible: "Call"
+- assertVisible: "WhatsApp"
+- assertVisible: "₹9,170"
+- assertVisible: "on 3 bills · oldest from ${S1_DATE_0011}"
+- assertVisible: "Send reminder on WhatsApp"
+- assertVisible: ".*Namaste\\. ₹9,170 is pending on 3 bills at SRD Pedda Amberpet\\. Please pay when you can\\..*"
+- assertVisible: "Business"
+- assertVisible: "₹26,870"
+- assertVisible: "₹17,700"
+- takeScreenshot: C3-top
+- scrollUntilVisible:
+    element: "Bills with dues"
+- scrollUntilVisible:
+    element: "#0011 · ${S1_DATE_0011}"
+- assertVisible: "#0020 · ${S1_DATE_0020}"
+- assertVisible: ".*₹320.*not paid.*"
+- assertVisible: "#0019 · ${S1_DATE_0019}"
+- assertVisible: ".*₹6,650.*₹3,950 due.*"
+- assertVisible: ".*₹8,100.*₹4,900 due.*"
+- scrollUntilVisible:
+    element: "#0022 · ${S1_DATE_0022}"
+- assertVisible: "Paid bills"
+- assertVisible: "Last 10 shown"
+- assertVisible: "₹11,800"
+- takeScreenshot: C3-bills
+- tapOn: "#0022 · ${S1_DATE_0022}"
+- extendedWaitUntil:
+    visible: "Bill #0022"
+    timeout: 15000
+- back
+- scrollUntilVisible:
+    element: "#0020 · ${S1_DATE_0020}"
+    direction: UP
+- tapOn:
+    text: "Take payment"
+    index: 0
+- extendedWaitUntil:
+    visible: "Invoice #0020 · Gopal Drilling"
+    timeout: 15000
+- back
+- scrollUntilVisible:
+    element: "New bill"
+    direction: UP
+- tapOn: "New bill"
+- extendedWaitUntil:
+    visible: "#${S1_NEXT_INVOICE}"
+    timeout: 15000
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Drill rod 6"
+      ITEM: "Drill rod 6 ft"
+- tapOn: "Next: customer"
+- extendedWaitUntil:
+    visible: "Already owes ₹9,170"
+    timeout: 10000

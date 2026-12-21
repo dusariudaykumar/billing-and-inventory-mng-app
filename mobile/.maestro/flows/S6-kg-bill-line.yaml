@@ -1,0 +1,55 @@
+appId: ${APP_ID}
+name: "S6 A KG item takes 0.2 on a bill line; stock goes down exactly"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: create-item
+      NAME: "Grease bucket"
+      UNITS: "KG"
+      PRICE: "350"
+      BUYING_PRICE: "275"
+      QUANTITY: "2.5"
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Grease"
+      ITEM: "Grease bucket"
+- tapOn: "Grease bucket"
+- tapOn:
+    id: "input-how-many-kg"
+- eraseText: 10
+- inputText: "0.2"
+- scrollUntilVisible:
+    element: "Update line"
+- tapOn: "Update line"
+- extendedWaitUntil:
+    visible: "₹350 × 0.2 ="
+    timeout: 5000
+- assertVisible: "₹70"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- tapOn: "Generate invoice · ₹70"
+- extendedWaitUntil:
+    visible: ".*is ready"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "2.5 → 2.3"
+- assertVisible: "2.5 → 2.3"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Grease bucket"
+      QUANTITY: "2.3"

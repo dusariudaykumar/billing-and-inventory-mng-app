@@ -1,0 +1,16 @@
+# From step 1: goes to step 2, searches QUERY, picks CUSTOMER and lands on step 3.
+appId: ${APP_ID}
+---
+- tapOn: "Next: customer"
+- extendedWaitUntil:
+    visible: "Name or phone number"
+    timeout: 10000
+- tapOn: "Name or phone number"
+- inputText: ${QUERY}
+- extendedWaitUntil:
+    visible: ${CUSTOMER}
+    timeout: 10000
+- tapOn: ${CUSTOMER}
+- extendedWaitUntil:
+    visible: "Generate invoice · .*"
+    timeout: 10000

@@ -1,0 +1,36 @@
+appId: ${APP_ID}
+name: "B16 A bill keeps its own line names and prices after the stock item is renamed and repriced"
+tags: [u3b, bills]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: reprice-item
+      NAME: "Drill rod 4 ft"
+      PRICE: "2600"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: rename-item
+      NAME: "Drill rod 4 ft"
+      NEW_NAME: "Drill rod 4 feet"
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Bills"
+- extendedWaitUntil:
+    visible: "#0030 · 2 items"
+    timeout: 15000
+- tapOn: "#0030 · 2 items"
+- extendedWaitUntil:
+    visible: "Bill #0030"
+    timeout: 15000
+- assertVisible: "Drill rod 4 ft"
+- assertVisible: "₹2,450 × 2.*"
+- assertVisible: "₹4,900"
+- assertNotVisible: "Drill rod 4 feet"
+- assertNotVisible: "₹2,600 × 2.*"
+- takeScreenshot: B16-old-bill
