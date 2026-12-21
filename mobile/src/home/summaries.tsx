@@ -115,7 +115,7 @@ export function CollectFrom({
                 (customer.invoiceCount === 1 ? ' bill' : ' bills')
               }
               trailing={
-                <Text variant='amount' className='text-orange'>
+                <Text variant='amount' numberOfLines={1} className='text-orange'>
                   {money(customer.dueAmount)}
                 </Text>
               }
@@ -129,13 +129,11 @@ export function CollectFrom({
 
 export function Totals({ data }: { data: Dashboard }) {
   const { stats, revenueStatus } = data;
-  const rows = [
-    [
-      { name: 'Revenue', value: money(stats.totalRevenue) },
-      { name: 'Customers', value: stats.totalCustomers },
-      { name: 'Items', value: stats.totalItems },
-    ],
-    revenueStatus.map((status) => ({
+  const facts = [
+    { name: 'Revenue', value: money(stats.totalRevenue) },
+    { name: 'Customers', value: String(stats.totalCustomers) },
+    { name: 'Items', value: String(stats.totalItems) },
+    ...revenueStatus.map((status) => ({
       name: statusLabel[status.name],
       value: money(status.value),
     })),
@@ -144,24 +142,16 @@ export function Totals({ data }: { data: Dashboard }) {
     <>
       <Text variant='label'>All time</Text>
       <Card>
-        {rows.map((row, index) => (
-          <Fragment key={index}>
+        {facts.map((fact, index) => (
+          <Fragment key={fact.name}>
             {index > 0 && <Separator />}
-            <View className='flex-row items-center gap-2 p-3.5'>
-              {row.map((cell) => (
-                <View key={cell.name} className='flex-1 gap-1'>
-                  <Text variant='hint' adjustsFontSizeToFit numberOfLines={1}>
-                    {cell.name}
-                  </Text>
-                  <Text
-                    variant='amount'
-                    adjustsFontSizeToFit
-                    numberOfLines={1}
-                  >
-                    {cell.value}
-                  </Text>
-                </View>
-              ))}
+            <View className='flex-row items-center gap-3 px-4 py-3'>
+              <Text variant='hint' numberOfLines={1} className='min-w-0 flex-1'>
+                {fact.name}
+              </Text>
+              <Text variant='amount' numberOfLines={1} className='shrink-0'>
+                {fact.value}
+              </Text>
             </View>
           </Fragment>
         ))}

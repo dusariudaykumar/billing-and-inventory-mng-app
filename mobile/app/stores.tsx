@@ -83,16 +83,18 @@ export default function Stores() {
               <Tile className={cn(selected && 'bg-yellow')}>
                 <Icon as={Shop} />
               </Tile>
-              <View className='flex-1'>
-                <Text variant='label' numberOfLines={1} adjustsFontSizeToFit>
+              <View className='min-w-0 flex-1'>
+                <Text variant='label' numberOfLines={2}>
                   {item.name}
                 </Text>
-                <Text variant='hint' numberOfLines={1} adjustsFontSizeToFit>
+                <Text variant='hint' numberOfLines={1}>
                   {city ? city + ' · ' : ''}Code {item.code}
                 </Text>
               </View>
               {selected ? (
-                <Text variant='link'>Last used</Text>
+                <Text variant='link' numberOfLines={1} className='shrink-0'>
+                  Last used
+                </Text>
               ) : (
                 <Icon as={ChevronRight} className='text-muted-foreground' />
               )}
