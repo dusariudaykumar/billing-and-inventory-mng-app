@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { ScopedTheme } from 'uniwind';
 import { toast } from 'sonner-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import MessageCircle from 'lucide-react-native/icons/message-circle';
@@ -74,32 +75,34 @@ function OwesCard({
   const message = reminderText(totalDueAmount, invoiceCount, storeName);
   return (
     <View className='gap-2'>
-      <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
-        <Text variant='label'>Owes you</Text>
-        <Text
-          variant='title'
-          adjustsFontSizeToFit
-          numberOfLines={1}
-          className='text-[44px] leading-[56px]'
-        >
-          {money(totalDueAmount)}
-        </Text>
-        <Text className='text-foreground'>
-          on {billCount(invoiceCount)} · oldest from {shortDate(oldest)}
-        </Text>
-        <Button
-          className='mt-2.5'
-          disabled={!customer.phone}
-          onPress={() =>
-            openLink(whatsAppUrl(customer.phone, message), 'WhatsApp').catch(
-              showError
-            )
-          }
-        >
-          <Icon as={MessageCircle} className='text-primary-foreground' />
-          <Text>Send reminder on WhatsApp</Text>
-        </Button>
-      </View>
+      <ScopedTheme theme='light'>
+        <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
+          <Text variant='label'>Owes you</Text>
+          <Text
+            variant='title'
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            className='text-[44px] leading-[56px]'
+          >
+            {money(totalDueAmount)}
+          </Text>
+          <Text className='text-foreground'>
+            on {billCount(invoiceCount)} · oldest from {shortDate(oldest)}
+          </Text>
+          <Button
+            className='mt-2.5'
+            disabled={!customer.phone}
+            onPress={() =>
+              openLink(whatsAppUrl(customer.phone, message), 'WhatsApp').catch(
+                showError
+              )
+            }
+          >
+            <Icon as={MessageCircle} className='text-primary-foreground' />
+            <Text>Send reminder on WhatsApp</Text>
+          </Button>
+        </View>
+      </ScopedTheme>
       <Text variant='hint'>Message: “{message}”</Text>
     </View>
   );
