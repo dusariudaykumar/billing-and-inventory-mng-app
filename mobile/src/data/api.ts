@@ -6,8 +6,7 @@ import {
   type BaseQueryFn,
 } from '@reduxjs/toolkit/query/react';
 import { checkVersion, type UpdateInfo } from './update';
-import { toPaise } from '@/format';
-import { isCurrent, signOut, type Session } from './session';
+import { expireSession, type Session } from './session';
 import type {
   Credentials,
   User,
@@ -16,6 +15,7 @@ import type {
   Dashboard,
   Page,
   Sales,
+  DayTotal,
   Sale,
   Invoice,
   InvoiceInput,
@@ -90,7 +90,7 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
   );
   if (result.error) {
     const error = describeError(result.error);
-    if (error.status === 401 && session && isCurrent(session)) signOut();
+    if (error.status === 401 && session) expireSession(session);
     return { error };
   }
   const response = result.data as {
@@ -153,11 +153,25 @@ type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> &
     | { items?: never; totalAmount?: number }
   );
 
+function queryTags(...tags: (typeof invoiceTags)[number][]) {
+  return (_data: unknown, error?: ApiError) => {
+    if (
+      error &&
+      (error.status === 503 ||
+        error.status === 'FETCH_ERROR' ||
+        error.status === 'TIMEOUT_ERROR')
+    ) {
+      return [...tags, 'Offline' as const];
+    }
+    return tags;
+  };
+}
+
 export const api = createApi({
   baseQuery,
   refetchOnMountOrArgChange: true,
   refetchOnFocus: true,
-  tagTypes: [...invoiceTags, 'Suppliers'],
+  tagTypes: [...invoiceTags, 'Offline', 'Suppliers'],
   endpoints: (build) => ({
     version: build.query<UpdateInfo | null, string>({ queryFn: checkVersion }),
     login: build.mutation<Login, Credentials>({
@@ -170,55 +184,51 @@ export const api = createApi({
     logout: build.mutation<void, void>({
       query: () => ({ url: 'auth', method: 'DELETE' }),
     }),
-    stores: build.query<Store[], void>({ query: () => ({ url: 'stores' }) }),
+    stores: build.query<Store[], void>({
+      query: () => ({ url: 'stores' }),
+      providesTags: queryTags(),
+    }),
     store: build.query<Store, string>({
       query: (id) => ({ url: 'stores', params: { id } }),
+      providesTags: queryTags(),
     }),
     dashboard: build.query<Dashboard, void>({
       query: () => ({ url: 'dashboard' }),
-      providesTags: ['Dashboard'],
+      providesTags: queryTags('Dashboard'),
     }),
-    today: build.query<{ count: number; total: number }, number>({
-      async queryFn(midnight, _api, _options, fetch) {
-        // Dashboard returns only five bills. Sales pages are sorted by creation time.
-        const bills = new Map<string, number>();
-        for (let page = 1; ; page++) {
-          const result = await fetch({
-            url: 'sales',
-            params: { page, limit: 25 },
-          });
-          if (result.error) return { error: result.error };
-          const { sales, totalPages } = result.data as Sales;
-          for (const bill of sales) {
-            if (Date.parse(bill.createdAt) >= midnight)
-              bills.set(bill._id, toPaise(bill.totalAmount));
-          }
-          if (
-            page >= totalPages ||
-            sales.some((bill) => Date.parse(bill.createdAt) < midnight)
-          )
-            break;
+    today: build.query<DayTotal, string>({
+      async queryFn(day, _api, _options, fetch) {
+        const result = await fetch({
+          url: 'sales',
+          params: { sort: 'invoiceDate', limit: 1 },
+        });
+        if (result.error) return { error: result.error };
+        const { dayTotals } = result.data as Sales;
+        if (!Array.isArray(dayTotals)) {
+          return {
+            error: {
+              status: 'CUSTOM_ERROR',
+              message: 'The server did not return daily bill totals.',
+            },
+          };
         }
         return {
-          data: {
-            count: bills.size,
-            total:
-              Array.from(bills.values()).reduce(
-                (sum, value) => sum + value,
-                0
-              ) / 100,
+          data: dayTotals.find((entry) => entry.day === day) ?? {
+            day,
+            billCount: 0,
+            totalAmount: 0,
           },
         };
       },
-      providesTags: ['Sales'],
+      providesTags: queryTags('Sales'),
     }),
-    sales: build.query<Sales, Page>({
+    sales: build.query<Sales, Page & { sort?: 'invoiceDate' | 'createdAt' }>({
       query: (params) => ({ url: 'sales', params }),
-      providesTags: ['Sales'],
+      providesTags: queryTags('Sales'),
     }),
     invoice: build.query<Invoice, string>({
       query: (id) => ({ url: 'sales', params: { id } }),
-      providesTags: ['Sales'],
+      providesTags: queryTags('Sales'),
     }),
     createInvoice: build.mutation<
       Sale,
@@ -260,7 +270,7 @@ export const api = createApi({
     }),
     inventory: build.query<Inventory, Page>({
       query: (params) => ({ url: 'inventory', params }),
-      providesTags: ['Inventory'],
+      providesTags: queryTags('Inventory'),
     }),
     createItem: build.mutation<Item, ItemInput>({
       query: (body) => ({ url: 'inventory', method: 'POST', body }),
@@ -290,7 +300,7 @@ export const api = createApi({
     }),
     customers: build.query<Customers, Page>({
       query: (params) => ({ url: 'customers', params }),
-      providesTags: ['Customers'],
+      providesTags: queryTags('Customers'),
     }),
     owingCustomers: build.infiniteQuery<
       CustomerPage,
@@ -302,14 +312,14 @@ export const api = createApi({
     ),
     customer: build.query<CustomerDetails, string>({
       query: (id) => ({ url: 'customers', params: { id } }),
-      providesTags: ['Customers'],
+      providesTags: queryTags('Customers'),
     }),
     unpaidInvoices: build.query<UnpaidInvoices, string>({
       query: (id) => ({
         url: 'customers',
         params: { id, unpaidInvoices: true },
       }),
-      providesTags: ['Customers'],
+      providesTags: queryTags('Customers'),
     }),
     createCustomer: build.mutation<Customer, CustomerInput>({
       query: (body) => ({ url: 'customers', method: 'POST', body }),

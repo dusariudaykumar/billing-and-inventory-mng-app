@@ -1,6 +1,6 @@
 import { Linking } from 'react-native';
 
-/** WhatsApp and the dialer need the country code; the shop's numbers are Indian. */
+/** wa.me links need the country code; the shop's numbers are Indian. */
 export function internationalPhone(phone: string) {
   const digits = phone.replace(/\D/g, '');
   return digits.length === 10 ? '91' + digits : digits;

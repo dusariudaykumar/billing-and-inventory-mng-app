@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { color } from './theme';
+import { cn } from '@/lib/utils';
 
 /** Draws one row of a list as part of a single rounded card, for FlashList rows that cannot share a parent. */
 export function CardRow({
@@ -12,22 +12,13 @@ export function CardRow({
   last: boolean;
   children: ReactNode;
 }) {
-  const top = first ? 18 : 0;
-  const bottom = last ? 18 : 0;
   return (
     <View
-      style={{
-        overflow: 'hidden',
-        borderColor: color.line,
-        borderLeftWidth: 1,
-        borderRightWidth: 1,
-        borderTopWidth: first ? 1 : 0,
-        borderBottomWidth: last ? 1 : 0,
-        borderTopLeftRadius: top,
-        borderTopRightRadius: top,
-        borderBottomLeftRadius: bottom,
-        borderBottomRightRadius: bottom,
-      }}
+      className={cn(
+        'border-border overflow-hidden border-x',
+        first && 'rounded-t-[18px] border-t',
+        last && 'rounded-b-[18px] border-b'
+      )}
     >
       {children}
     </View>

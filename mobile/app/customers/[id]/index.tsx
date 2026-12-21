@@ -1,24 +1,33 @@
-import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { toast } from 'sonner-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Pencil from 'lucide-react-native/icons/pencil';
 import Phone from 'lucide-react-native/icons/phone';
 import Plus from 'lucide-react-native/icons/plus';
 import Trash2 from 'lucide-react-native/icons/trash-2';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import { useSession } from '@/data/session';
 import type { CustomerDetails, UnpaidInvoices } from '@/data/types';
 import { money } from '@/format';
+import { CustomerSheet } from '@/forms/customer-sheet';
 import { displayPhone, openLink, whatsAppUrl } from '@/customers/contact';
-import { DueBills, PaidBills } from '@/customers/detail-bills';
+import { DueBills, PaidBills, takePayment } from '@/customers/detail-bills';
 import { goBackToCustomers } from '@/customers/navigation';
 import { billCount, shortDate } from '@/customers/words';
-import { Button, IconButton } from '@/ui/controls';
-import { ErrorCard, SkeletonRows, useSnackbar } from '@/ui/feedback';
-import { color, motion, ui } from '@/ui/theme';
+import { ConfirmDelete } from '@/ui/confirm-delete';
+import { ErrorCard, SkeletonRows } from '@/ui/feedback';
+import { motion } from '@/ui/motion';
+import { Sheet } from '@/ui/sheet';
+import { SafeAreaView } from '@/ui/tab-screen';
+import { useToastAfterSheet } from '@/ui/toaster';
 
 function reminderText(due: number, bills: number, storeName: string) {
   return `Namaste. ${money(due)} is pending on ${billCount(
@@ -26,27 +35,27 @@ function reminderText(due: number, bills: number, storeName: string) {
   )} at SRD ${storeName}. Please pay when you can.`;
 }
 
+function showError(failure: Error) {
+  toast(failure.message);
+}
+
 function OwesCard({
   customer,
   dues,
-  onOpenFailed,
 }: {
   customer: CustomerDetails;
   dues: UnpaidInvoices;
-  onOpenFailed: (error: Error) => void;
 }) {
   const storeName = useSession()?.store?.name ?? '';
   const { invoiceCount, totalDueAmount } = dues.stats;
   if (!invoiceCount) {
     return (
-      <View
-        style={{ backgroundColor: color.mint, borderRadius: 22, padding: 18 }}
-      >
-        <Text style={[ui.label, { color: color.green }]}>Owes nothing</Text>
-        <Text style={ui.body}>
-          {customer.stats.totalInvoices
-            ? 'Every bill is paid.'
-            : 'No bills yet.'}
+      <View className='bg-mint gap-1 rounded-[22px] p-[18px]'>
+        <Text variant='label' className='text-green'>
+          Owes nothing
+        </Text>
+        <Text>
+          {customer.stats.totalInvoices ? 'Every bill is paid.' : 'No bills yet.'}
         </Text>
       </View>
     );
@@ -54,39 +63,34 @@ function OwesCard({
   const oldest = dues.invoices[dues.invoices.length - 1].date;
   const message = reminderText(totalDueAmount, invoiceCount, storeName);
   return (
-    <View style={{ gap: 8 }}>
-      <View
-        style={{
-          backgroundColor: color.yellow,
-          borderRadius: 22,
-          padding: 18,
-          gap: 6,
-        }}
-      >
-        <Text style={ui.label}>Owes you</Text>
+    <View className='gap-2'>
+      <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
+        <Text variant='label'>Owes you</Text>
         <Text
+          variant='title'
           adjustsFontSizeToFit
           numberOfLines={1}
-          style={[ui.title, { fontSize: 44 }]}
+          className='text-[44px] leading-[56px]'
         >
           {money(totalDueAmount)}
         </Text>
-        <Text style={[ui.body, { color: color.ink }]}>
+        <Text className='text-foreground'>
           on {billCount(invoiceCount)} · oldest from {shortDate(oldest)}
         </Text>
         <Button
-          label='Send reminder on WhatsApp'
-          icon={MessageCircle}
+          className='mt-2.5'
           disabled={!customer.phone}
           onPress={() =>
             openLink(whatsAppUrl(customer.phone, message), 'WhatsApp').catch(
-              onOpenFailed
+              showError
             )
           }
-          style={{ marginTop: 10 }}
-        />
+        >
+          <Icon as={MessageCircle} className='text-primary-foreground' />
+          <Text>Send reminder on WhatsApp</Text>
+        </Button>
       </View>
-      <Text style={ui.hint}>Message: “{message}”</Text>
+      <Text variant='hint'>Message: “{message}”</Text>
     </View>
   );
 }
@@ -98,72 +102,97 @@ function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
     { name: 'Bills', value: String(stats.totalInvoices) },
   ];
   return (
-    <View style={[ui.row, { gap: 8 }]}>
+    <View className='flex-row gap-2'>
       {tiles.map((tile) => (
-        <View
-          key={tile.name}
-          style={[ui.card, { flex: 1, padding: 12, gap: 4 }]}
-        >
-          <Text style={ui.hint}>{tile.name}</Text>
-          <Text adjustsFontSizeToFit numberOfLines={1} style={ui.amount}>
+        <Card key={tile.name} className='flex-1 gap-1 p-3'>
+          <Text variant='hint'>{tile.name}</Text>
+          <Text variant='amount' adjustsFontSizeToFit numberOfLines={1}>
             {tile.value}
           </Text>
-        </View>
+        </Card>
       ))}
     </View>
   );
 }
 
+/** Shown instead of a delete confirm: the server refuses to delete a customer who owes. */
+function StillOwesSheet({
+  customer,
+  dues,
+  onClose,
+}: {
+  customer: CustomerDetails;
+  dues: UnpaidInvoices;
+  onClose: () => void;
+}) {
+  const { invoiceCount, totalDueAmount } = dues.stats;
+  return (
+    <Sheet
+      open
+      title={`${customer.companyName} still owes ${money(totalDueAmount)}`}
+      onClose={onClose}
+      footer={
+        <View className='gap-2'>
+          <Button
+            onPress={() => {
+              onClose();
+              takePayment(dues.invoices[0].id);
+            }}
+          >
+            <Text>Take payment</Text>
+          </Button>
+          <Button variant='outline' onPress={onClose}>
+            <Text>Keep customer</Text>
+          </Button>
+        </View>
+      }
+    >
+      <Text>
+        Clear the dues on their {billCount(invoiceCount)} before you delete this
+        customer.
+      </Text>
+    </Sheet>
+  );
+}
+
+type Asking = 'edit' | 'delete' | 'still-owes' | null;
+
 export default function CustomerDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const notify = useSnackbar();
   const details = api.useCustomerQuery(id);
   const dues = api.useUnpaidInvoicesQuery(id);
   const [deleteCustomer, deletion] = api.useDeleteCustomerMutation();
+  const [asking, setAsking] = useState<Asking>(null);
+  const toastAfterSheet = useToastAfterSheet(asking === 'edit');
   const customer = details.data;
   const error = details.error ?? dues.error;
-  const showError = (failure: Error) => notify({ message: failure.message });
 
   function refresh() {
     details.refetch();
     dues.refetch();
   }
 
-  async function confirmDelete(name: string) {
+  function askDelete() {
+    const owes = (dues.data?.stats.invoiceCount ?? 0) > 0;
+    setAsking(owes ? 'still-owes' : 'delete');
+  }
+
+  async function confirmDelete() {
+    setAsking(null);
     const result = await deleteCustomer(id);
     if (result.error) {
-      notify({
-        message: result.error.message ?? `Could not delete ${name}.`,
-        action: { label: 'Retry', onPress: () => confirmDelete(name) },
-      });
+      toast(result.error.message ?? 'The customer was not deleted. Try again.');
+      refresh();
       return;
     }
-    notify({ message: name + ' deleted.' });
+    toast('Customer deleted.');
     goBackToCustomers();
   }
 
-  function askDelete(details: CustomerDetails) {
-    const owes = dues.data?.stats.totalDueAmount ?? 0;
-    Alert.alert(
-      'Delete ' + details.companyName + '?',
-      (owes > 0
-        ? `They still owe ${money(owes)}. Their bills stay in Bills. `
-        : 'Their bills stay in Bills. ') + 'You cannot undo this.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => confirmDelete(details.companyName),
-        },
-      ]
-    );
-  }
-
   return (
-    <SafeAreaView style={ui.screen}>
+    <SafeAreaView className='bg-background flex-1'>
       <ScrollView
-        contentContainerStyle={[ui.content, { paddingBottom: 40 }]}
+        contentContainerClassName='gap-4 px-5 pt-2 pb-10'
         refreshControl={
           <RefreshControl
             refreshing={!!customer && (details.isFetching || dues.isFetching)}
@@ -171,18 +200,24 @@ export default function CustomerDetail() {
           />
         }
       >
-        <View style={ui.spread}>
-          <IconButton
-            label='Back'
-            icon={ArrowLeft}
+        <View className='flex-row items-center justify-between'>
+          <Button
+            size='icon'
+            variant='outline'
+            accessibilityLabel='Back'
             onPress={goBackToCustomers}
-          />
+          >
+            <Icon as={ArrowLeft} />
+          </Button>
           {customer && (
-            <IconButton
-              label='Edit customer'
-              icon={Pencil}
-              onPress={() => router.push(`/customers/${id}/edit`)}
-            />
+            <Button
+              size='icon'
+              variant='outline'
+              accessibilityLabel='Edit customer'
+              onPress={() => setAsking('edit')}
+            >
+              <Icon as={Pencil} />
+            </Button>
           )}
         </View>
         {error && <ErrorCard error={error} retry={refresh} />}
@@ -190,11 +225,11 @@ export default function CustomerDetail() {
         {customer && (
           <Animated.View
             entering={FadeIn.duration(motion.fade)}
-            style={{ gap: 16 }}
+            className='gap-4'
           >
-            <View style={{ gap: 4 }}>
-              <Text style={ui.title}>{customer.companyName}</Text>
-              <Text style={ui.hint}>
+            <View className='gap-1'>
+              <Text variant='title'>{customer.companyName}</Text>
+              <Text variant='hint'>
                 {[
                   customer.name,
                   customer.phone && displayPhone(customer.phone),
@@ -205,45 +240,47 @@ export default function CustomerDetail() {
                   .join(' · ')}
               </Text>
             </View>
-            <View style={[ui.row, { gap: 8 }]}>
+            <View className='flex-row gap-2'>
               <Button
-                label='New bill'
-                icon={Plus}
                 variant='secondary'
-                style={{ flex: 1.2, minHeight: 46, paddingHorizontal: 10 }}
+                size='sm'
+                className='flex-[1.2] px-2.5'
                 onPress={() => router.push(`/bill/new?customerId=${id}`)}
-              />
+              >
+                <Icon as={Plus} />
+                <Text>New bill</Text>
+              </Button>
               <Button
-                label='Call'
-                icon={Phone}
                 variant='secondary'
+                size='sm'
+                className='flex-1 px-2.5'
                 disabled={!customer.phone}
-                style={{ flex: 1, minHeight: 46, paddingHorizontal: 10 }}
                 onPress={() =>
                   openLink('tel:' + customer.phone, 'the phone app').catch(
                     showError
                   )
                 }
-              />
+              >
+                <Icon as={Phone} />
+                <Text>Call</Text>
+              </Button>
               <Button
-                label='WhatsApp'
-                icon={MessageCircle}
                 variant='secondary'
+                size='sm'
+                className='flex-[1.3] px-2.5'
                 disabled={!customer.phone}
-                style={{ flex: 1.3, minHeight: 46, paddingHorizontal: 10 }}
                 onPress={() =>
                   openLink(whatsAppUrl(customer.phone), 'WhatsApp').catch(
                     showError
                   )
                 }
-              />
+              >
+                <Icon as={MessageCircle} />
+                <Text>WhatsApp</Text>
+              </Button>
             </View>
             {dues.data ? (
-              <OwesCard
-                customer={customer}
-                dues={dues.data}
-                onOpenFailed={showError}
-              />
+              <OwesCard customer={customer} dues={dues.data} />
             ) : (
               dues.isLoading && <SkeletonRows count={1} />
             )}
@@ -251,16 +288,50 @@ export default function CustomerDetail() {
             {dues.data && <DueBills invoices={dues.data.invoices} />}
             <PaidBills bills={customer.paidSales} />
             <Button
-              label='Delete customer'
-              icon={Trash2}
-              variant='danger'
+              variant='destructive'
+              className='mt-2'
               busy={deletion.isLoading}
-              onPress={() => askDelete(customer)}
-              style={{ marginTop: 8 }}
-            />
+              disabled={!dues.data}
+              onPress={askDelete}
+            >
+              <Icon as={Trash2} className='text-destructive' />
+              <Text>Delete customer</Text>
+            </Button>
           </Animated.View>
         )}
       </ScrollView>
+      {customer && asking === 'edit' && (
+        <CustomerSheet
+          open
+          customer={{
+            _id: id,
+            name: customer.name,
+            companyName: customer.companyName,
+            contactDetails: {
+              phone: customer.phone,
+              email: customer.email || null,
+              address: customer.address || null,
+            },
+          }}
+          onClose={() => setAsking(null)}
+          onSaved={() => toastAfterSheet('Customer saved.')}
+        />
+      )}
+      {customer && dues.data && asking === 'still-owes' && (
+        <StillOwesSheet
+          customer={customer}
+          dues={dues.data}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      <ConfirmDelete
+        open={asking === 'delete'}
+        thing='customer'
+        title={'Delete ' + (customer?.companyName ?? '') + '?'}
+        description='Their bills stay in Bills. You cannot undo this.'
+        onCancel={() => setAsking(null)}
+        onConfirm={() => void confirmDelete()}
+      />
     </SafeAreaView>
   );
 }

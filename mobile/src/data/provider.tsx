@@ -6,7 +6,7 @@ import { Provider } from 'react-redux';
 import { api } from './api';
 import { cache, isCurrent, useSession, type Session } from './session';
 
-const cachedQueries = [
+const cachedQueries = new Set([
   'stores',
   'dashboard',
   'today',
@@ -16,8 +16,7 @@ const cachedQueries = [
   'owingCustomers',
   'allCustomers',
   'suppliers',
-] as const;
-type CachedQuery = (typeof cachedQueries)[number];
+]);
 
 /** Endless lists keep only their first page, as plain lists do. */
 function firstPage(value: unknown) {
@@ -28,29 +27,34 @@ function firstPage(value: unknown) {
 }
 
 function createStore(session: Session | null) {
-  const persist: Middleware = () => (next) => (action) => {
-    const result = next(action);
-    if (!session || !isCurrent(session) || !isFulfilled(action)) return result;
-    const { endpointName, originalArgs } = action.meta.arg as {
-      endpointName: CachedQuery;
-      originalArgs?: { page?: number; search?: string };
-    };
-    if (
-      cachedQueries.includes(endpointName) &&
-      !originalArgs?.search &&
-      (originalArgs?.page ?? 1) === 1
-    ) {
-      cache.setItemSync(
-        endpointName,
-        JSON.stringify({
+  const persist: Middleware =
+    ({ dispatch }) =>
+    (next) =>
+    (action) => {
+      const result = next(action);
+      if (!session || !isCurrent(session) || !isFulfilled(action))
+        return result;
+      const { endpointName, originalArgs } = action.meta.arg as {
+        endpointName: string;
+        originalArgs?: { page?: number; search?: string };
+      };
+      dispatch(api.util.invalidateTags(['Offline']));
+      if (
+        cachedQueries.has(endpointName) &&
+        !originalArgs?.search &&
+        (originalArgs?.page ?? 1) === 1
+      ) {
+        cache.setItemSync(
           endpointName,
-          arg: originalArgs,
-          value: firstPage(action.payload),
-        })
-      );
-    }
-    return result;
-  };
+          JSON.stringify({
+            endpointName,
+            arg: originalArgs,
+            value: firstPage(action.payload),
+          })
+        );
+      }
+      return result;
+    };
   const store = configureStore({
     reducer: { api: api.reducer },
     middleware: (getDefault) =>
@@ -60,7 +64,7 @@ function createStore(session: Session | null) {
       ),
   });
   if (session) {
-    const entries = cachedQueries.flatMap((name) => {
+    const entries = Array.from(cachedQueries).flatMap((name) => {
       const value = cache.getItemSync(name);
       return value ? [JSON.parse(value)] : [];
     });

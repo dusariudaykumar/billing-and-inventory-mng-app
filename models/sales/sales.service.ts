@@ -96,12 +96,12 @@ export const getAllSales = async (
   }
 };
 
-const INDIA_TIME_ZONE = 'Asia/Kolkata';
+export const INDIA_TIME_ZONE = 'Asia/Kolkata';
 // India has no daylight saving time, so its offset is fixed.
-const INDIA_UTC_OFFSET = '+05:30';
+export const INDIA_UTC_OFFSET = '+05:30';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const toIndiaDay = (date: Date) =>
+export const toIndiaDay = (date: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: INDIA_TIME_ZONE }).format(date);
 
 /** For each India day on the page, the total and count of all the store's active bills that day, not only the page's. */

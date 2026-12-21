@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import Search from 'lucide-react-native/icons/search';
 import X from 'lucide-react-native/icons/x';
-import { color, ui } from './theme';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
 
 /** The typed text, and the search sent to the server once typing pauses. */
 export function useSearch() {
@@ -34,31 +36,30 @@ export function SearchBox({
   busy?: boolean;
 }) {
   return (
-    <View
-      style={[ui.row, ui.card, { borderRadius: 14, paddingHorizontal: 14 }]}
-    >
-      <Search color={color.subtle} size={22} />
-      <TextInput
+    <View className='border-input bg-card flex-row items-center gap-2 rounded-[14px] border pl-3.5'>
+      <Icon as={Search} size={22} className='text-muted-foreground' />
+      <Input
         accessibilityLabel={label}
         placeholder={placeholder}
-        placeholderTextColor={color.subtle}
-        selectionColor={color.yellow}
         value={search.text}
         onChangeText={search.setText}
         returnKeyType='search'
         autoCorrect={false}
-        style={[ui.body, { flex: 1, minHeight: 50, color: color.ink }]}
+        className='min-h-[50px] flex-1 rounded-none border-0 bg-transparent px-0'
       />
-      {busy && <ActivityIndicator color={color.ink} />}
-      {!!search.text && (
-        <Pressable
-          accessibilityRole='button'
+      {busy && <ActivityIndicator colorClassName='accent-foreground' />}
+      {search.text ? (
+        <Button
+          variant='ghost'
+          size='sm'
           accessibilityLabel='Clear search'
           onPress={search.clear}
-          hitSlop={10}
+          className='px-3'
         >
-          <X size={22} color={color.text} />
-        </Pressable>
+          <Icon as={X} size={22} className='text-body' />
+        </Button>
+      ) : (
+        <View className='w-2' />
       )}
     </View>
   );

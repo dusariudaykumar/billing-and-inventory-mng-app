@@ -1,90 +1,92 @@
-import { Alert, Keyboard } from 'react-native';
+import { useRef } from 'react';
+import { Keyboard } from 'react-native';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import Trash2 from 'lucide-react-native/icons/trash-2';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import type { Supplier } from '@/data/types';
-import { ContactFields, useContactForm } from '@/forms/contact-form';
-import { Button } from '@/ui/controls';
-import { ErrorCard, useSnackbar } from '@/ui/feedback';
+import {
+  ContactFields,
+  contactSchema,
+  toContact,
+  toContactForm,
+  type ContactForm,
+  type ContactValues,
+} from '@/forms/contact-form';
+import { ErrorCard } from '@/ui/feedback';
 import { Sheet } from '@/ui/sheet';
 
-/** Adds a supplier, or edits and deletes the one given. Mount it again for each supplier. */
+/** Adds a supplier, or edits the one given. Mount it again for each supplier. */
 export function SupplierSheet({
   supplier,
+  onSaved,
+  onDelete,
   onClose,
 }: {
   supplier?: Supplier;
+  onSaved: () => void;
+  onDelete: (supplier: Supplier) => void;
   onClose: () => void;
 }) {
-  const notify = useSnackbar();
-  const form = useContactForm(supplier);
+  const saving = useRef(false);
+  const form = useForm<ContactForm, unknown, ContactValues>({
+    resolver: zodResolver(contactSchema),
+    defaultValues: toContactForm(supplier),
+  });
   const [create, created] = api.useCreateSupplierMutation();
   const [update, updated] = api.useUpdateSupplierMutation();
-  const [remove, removed] = api.useDeleteSupplierMutation();
-  const saving = supplier ? updated : created;
-  const busy = saving.isLoading || removed.isLoading;
-  const error = saving.error ?? removed.error;
+  const { isLoading, error } = supplier ? updated : created;
 
-  async function save() {
-    Keyboard.dismiss();
-    const input = form.submit();
-    if (busy || !input) return;
+  async function submitValues(values: ContactValues) {
+    if (saving.current) return;
+    saving.current = true;
+    const input = toContact(values, supplier);
     const result = supplier
       ? await update({ id: supplier._id, ...input })
       : await create(input);
-    if (result.data) {
-      notify({ message: input.companyName + ' saved.' });
-      onClose();
+    if (!result.data) {
+      saving.current = false;
+      return;
     }
+    onSaved();
+    onClose();
   }
-
-  async function confirmDelete() {
-    if (!supplier || busy) return;
-    const result = await remove(supplier._id);
-    if (!result.error) {
-      notify({ message: supplier.companyName + ' deleted.' });
-      onClose();
-    }
-  }
-
-  function askDelete() {
-    if (!supplier) return;
-    Alert.alert(
-      'Delete ' + supplier.companyName + '?',
-      'They leave the Suppliers list. You cannot undo this.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: confirmDelete },
-      ]
-    );
+  function save() {
+    void form.handleSubmit(submitValues)();
   }
 
   return (
     <Sheet
       open
       title={supplier ? 'Edit supplier' : 'New supplier'}
-      busy={busy}
+      busy={isLoading}
       onClose={onClose}
+      footer={
+        <Button
+          busy={isLoading}
+          onPress={() => {
+            Keyboard.dismiss();
+            save();
+          }}
+        >
+          <Text>Save supplier</Text>
+        </Button>
+      }
     >
-      <ContactFields form={form} />
-      {error && (
-        <ErrorCard error={error} retry={removed.error ? confirmDelete : save} />
-      )}
-      <Button
-        label='Save supplier'
-        onPress={save}
-        busy={saving.isLoading}
-        disabled={busy}
-        style={{ marginTop: 'auto' }}
-      />
+      <ContactFields control={form.control} />
+      {error && <ErrorCard error={error} retry={save} />}
       {supplier && (
         <Button
-          label='Delete supplier'
-          icon={Trash2}
-          variant='danger'
-          onPress={askDelete}
-          busy={removed.isLoading}
-          disabled={busy}
-        />
+          variant='destructive'
+          disabled={isLoading}
+          onPress={() => onDelete(supplier)}
+        >
+          <Icon as={Trash2} className='text-destructive' />
+          <Text>Delete supplier</Text>
+        </Button>
       )}
     </Sheet>
   );

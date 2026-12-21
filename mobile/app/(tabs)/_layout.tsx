@@ -4,13 +4,18 @@ import House from 'lucide-react-native/icons/house';
 import ReceiptText from 'lucide-react-native/icons/receipt-text';
 import Users from 'lucide-react-native/icons/users';
 import * as Haptics from 'expo-haptics';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { color, motion, ui } from '@/ui/theme';
+import { useDispatch } from 'react-redux';
+import { api } from '@/data/api';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
+import { motion } from '@/ui/motion';
 
 const tabs = [
   { name: 'index', label: 'Home', icon: House },
@@ -25,6 +30,7 @@ function NavigationBar({
   emitter,
   navigateToTab,
 }: BottomTabBarProps) {
+  const dispatch = useDispatch();
   const width = useWindowDimensions().width / tabs.length;
   const offset = (state.index + 0.5) * width - 32;
   const highlight = useAnimatedStyle(() => ({
@@ -40,42 +46,23 @@ function NavigationBar({
   return (
     <View
       role='tablist'
-      style={{
-        backgroundColor: color.white,
-        paddingBottom: insets.bottom,
-        borderTopWidth: 1,
-        borderTopColor: color.line,
-        flexDirection: 'row',
-      }}
+      className='border-border bg-card flex-row border-t'
+      style={{ paddingBottom: insets.bottom }}
     >
       <Animated.View
-        style={[
-          {
-            position: 'absolute',
-            top: 10,
-            width: 64,
-            height: 32,
-            borderRadius: 16,
-            backgroundColor: color.yellow,
-          },
-          highlight,
-        ]}
+        className='bg-yellow absolute top-2.5 h-8 w-16 rounded-2xl'
+        style={highlight}
       />
       {state.routes.map((route, index) => {
         const active = index === state.index;
-        const { icon: Icon, label } = tabs[index];
-        const ink = active ? color.ink : color.subtle;
+        const { icon: TabIcon, label } = tabs[index];
+        const ink = active ? 'text-foreground' : 'text-muted-foreground';
         return (
           <Pressable
             key={route.key}
             accessibilityRole='tab'
             accessibilityState={{ selected: active }}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              paddingVertical: 10,
-              gap: 4,
-            }}
+            className='flex-1 items-center gap-1 py-2.5'
             android_ripple={{ color: '#10141811' }}
             onPress={() => {
               const event = emitter.emit({
@@ -85,17 +72,19 @@ function NavigationBar({
               });
               if (!active && !event.defaultPrevented) {
                 navigateToTab(route.key);
+                dispatch(api.util.invalidateTags(['Offline']));
                 void Haptics.selectionAsync();
               }
             }}
           >
-            <View style={{ height: 32, justifyContent: 'center' }}>
-              <Icon color={ink} size={23} />
+            <View className='h-8 justify-center'>
+              <Icon as={TabIcon} size={23} className={ink} />
             </View>
             <Text
+              variant='label'
               numberOfLines={1}
               adjustsFontSizeToFit
-              style={[ui.label, { color: ink, fontSize: 12 }]}
+              className={cn('text-xs', ink)}
             >
               {label}
             </Text>

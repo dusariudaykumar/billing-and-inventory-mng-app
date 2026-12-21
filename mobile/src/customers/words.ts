@@ -14,9 +14,12 @@ export function shortDate(value: string) {
 }
 
 export function lastBillText(value: string) {
-  return new Date(value).toDateString() === new Date().toDateString()
-    ? 'last today'
-    : 'last on ' + shortDate(value);
+  const day = new Date(value).toDateString();
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (day === new Date().toDateString()) return 'last today';
+  if (day === yesterday.toDateString()) return 'last yesterday';
+  return 'last on ' + shortDate(value);
 }
 
 export function billCount(count: number) {

@@ -1,11 +1,34 @@
-import { useState } from 'react';
+import type { Control } from 'react-hook-form';
+import { z } from 'zod';
 import type { SupplierInput } from '@/data/types';
-import { Field } from '@/ui/controls';
+import { FormField } from '@/ui/form-field';
 
 /** A customer or supplier: both keep a business name, a contact person and contact details. */
 export type Contact = SupplierInput;
 
-function toFields(contact?: Contact) {
+export const contactSchema = z.object({
+  companyName: z.string().trim().min(1, 'Enter the business name.'),
+  name: z.string().trim().min(1, 'Enter the contact person’s name.'),
+  phone: z
+    .string()
+    .transform(toLocalPhone)
+    .refine((value) => /^\d{10}$/.test(value), 'Enter a 10-digit phone number.'),
+  email: z
+    .string()
+    .trim()
+    .refine(
+      (value) => !value || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value),
+      'Enter a valid email address.'
+    ),
+});
+export type ContactForm = z.input<typeof contactSchema>;
+export type ContactValues = z.output<typeof contactSchema>;
+
+export function toLocalPhone(phone: string) {
+  return phone.replace(/[\s-]/g, '').replace(/^\+91/, '');
+}
+
+export function toContactForm(contact?: Contact): ContactForm {
   return {
     companyName: contact?.companyName ?? '',
     name: contact?.name ?? '',
@@ -14,87 +37,54 @@ function toFields(contact?: Contact) {
   };
 }
 
-export function toLocalPhone(phone: string) {
-  return phone.replace(/[\s-]/g, '').replace(/^\+91/, '');
-}
-
 /** Editing keeps the saved address, which the form does not show. */
-export function useContactForm(contact?: Contact) {
-  const [fields, setFields] = useState(() => toFields(contact));
-  const [submitted, setSubmitted] = useState(false);
-  const phone = toLocalPhone(fields.phone);
-  const errors = {
-    companyName: fields.companyName.trim() ? '' : 'Enter the business name.',
-    name: fields.name.trim() ? '' : 'Enter the contact person’s name.',
-    phone: /^\d{10}$/.test(phone) ? '' : 'Enter a 10-digit phone number.',
-    email:
-      !fields.email.trim() ||
-      /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fields.email.trim())
-        ? ''
-        : 'Enter a valid email address.',
+export function toContact(values: ContactValues, saved?: Contact): Contact {
+  return {
+    name: values.name,
+    companyName: values.companyName,
+    contactDetails: {
+      phone: values.phone,
+      email: values.email || null,
+      address: saved?.contactDetails.address ?? null,
+    },
   };
-
-  function field(key: keyof typeof fields) {
-    return {
-      sheet: true,
-      value: fields[key],
-      error: submitted ? errors[key] : undefined,
-      onChangeText: (value: string) =>
-        setFields((previous) => ({ ...previous, [key]: value })),
-    };
-  }
-
-  function submit(): Contact | null {
-    setSubmitted(true);
-    if (Object.values(errors).some(Boolean)) return null;
-    return {
-      name: fields.name.trim(),
-      companyName: fields.companyName.trim(),
-      contactDetails: {
-        phone,
-        email: fields.email.trim() || null,
-        address: contact?.contactDetails.address ?? null,
-      },
-    };
-  }
-
-  function reset() {
-    setFields(toFields(contact));
-    setSubmitted(false);
-  }
-
-  return { field, submit, reset };
 }
 
 export function ContactFields({
-  form,
+  control,
   businessHelp,
   phoneHelp,
 }: {
-  form: ReturnType<typeof useContactForm>;
+  control: Control<ContactForm, unknown, ContactValues>;
   businessHelp?: string;
   phoneHelp?: string;
 }) {
   return (
     <>
-      <Field
+      <FormField
+        control={control}
+        name='companyName'
         label='Business name'
         help={businessHelp}
-        {...form.field('companyName')}
+        sheet
       />
-      <Field label='Contact person' {...form.field('name')} />
-      <Field
+      <FormField control={control} name='name' label='Contact person' sheet />
+      <FormField
+        control={control}
+        name='phone'
         label='Phone'
         keyboardType='phone-pad'
         prefix='+91'
         help={phoneHelp}
-        {...form.field('phone')}
+        sheet
       />
-      <Field
+      <FormField
+        control={control}
+        name='email'
         label='Email (optional)'
         autoCapitalize='none'
         keyboardType='email-address'
-        {...form.field('email')}
+        sheet
       />
     </>
   );

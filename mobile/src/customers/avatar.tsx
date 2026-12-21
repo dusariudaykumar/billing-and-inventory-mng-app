@@ -1,11 +1,11 @@
-import { Text, View } from 'react-native';
-import { ui } from '@/ui/theme';
+import { Text } from '@/components/ui/text';
+import { Tile } from '@/ui/list';
 import { initials } from './words';
 
 export function Avatar({ name }: { name: string }) {
   return (
-    <View style={[ui.tile, { borderRadius: 21 }]}>
-      <Text style={ui.label}>{initials(name)}</Text>
-    </View>
+    <Tile className='rounded-full'>
+      <Text variant='label'>{initials(name)}</Text>
+    </Tile>
   );
 }
