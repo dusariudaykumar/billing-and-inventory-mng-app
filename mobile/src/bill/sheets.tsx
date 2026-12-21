@@ -363,11 +363,10 @@ function TextEditor({
         autoCapitalize={multiline ? 'sentences' : 'characters'}
         multiline={multiline}
         selectTextOnFocus
-        className={
-          multiline
-            ? 'min-h-24 flex-1 rounded-none border-0 bg-transparent px-0 pt-3.5 align-top'
-            : undefined
-        }
+        {...(multiline && {
+          className:
+            'min-h-24 flex-1 rounded-none border-0 bg-transparent px-0 pt-3.5 align-top',
+        })}
       />
     </Sheet>
   );
@@ -389,11 +388,7 @@ export function DateSheet({ open, ...props }: DateSheetProps) {
   return open ? <DatePicker {...props} /> : null;
 }
 
-function DatePicker({
-  value,
-  onClose,
-  onSave,
-}: Omit<DateSheetProps, 'open'>) {
+function DatePicker({ value, onClose, onSave }: Omit<DateSheetProps, 'open'>) {
   const selected = new Date(value);
   const [month, setMonth] = useState(
     () => new Date(selected.getFullYear(), selected.getMonth(), 1)

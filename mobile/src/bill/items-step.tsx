@@ -106,7 +106,8 @@ function LineRow({
         </View>
       )}
     >
-      <Animated.View style={highlight}>
+      {/* bg-card: a re-render can drop the animated colour for a frame, and the red remove action behind must not show. */}
+      <Animated.View className='bg-card' style={highlight}>
         <Pressable
           accessibilityRole='button'
           accessibilityHint='Change price or quantity'
