@@ -155,8 +155,12 @@ export default function BillDetail() {
         <>
           <View className='bg-card flex-row flex-wrap items-center gap-3 px-5 py-3'>
             <Button onPress={send} className='bg-whatsapp grow'>
-              <Icon as={MessageCircle} size={20} />
-              <Text>Send</Text>
+              <Icon
+                as={MessageCircle}
+                size={20}
+                className='text-whatsapp-foreground'
+              />
+              <Text className='text-whatsapp-foreground'>Send</Text>
             </Button>
             {bill.status !== 'Paid' && (
               <Button
