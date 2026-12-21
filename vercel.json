@@ -1,5 +1,6 @@
 {
   "regions": ["bom1"],
+  "fluid": true,
   "crons": [
     {
       "path": "/api/cron/cleanup-cloudinary",
