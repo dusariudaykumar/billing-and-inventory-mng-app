@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LucideIcon } from 'lucide-react-native';
 import Box from 'lucide-react-native/icons/box';
@@ -117,8 +117,11 @@ export function DeleteBillDialog({
 }) {
   const stock = stockChange(bill);
   const customer = bill.customerId;
-  // The dialog draws over the whole window, under the status and navigation bars.
+  // The dialog is centred over the whole window, under the status and navigation bars.
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const maxHeight =
+    window.height - 2 * Math.max(insets.top, insets.bottom) - 16;
   return (
     <AlertDialog
       open={open}
@@ -127,8 +130,8 @@ export function DeleteBillDialog({
       }}
     >
       <AlertDialogContent
-        style={{ marginTop: insets.top, marginBottom: insets.bottom }}
-        className='bg-card max-h-full w-full max-w-[480px] gap-0 rounded-[28px] p-5'
+        style={{ maxHeight }}
+        className='bg-card w-full max-w-[480px] gap-0 rounded-[28px] p-5'
       >
         <View className='flex-row items-center gap-3.5'>
           <Tile className='bg-rose size-[52px] rounded-2xl'>
@@ -152,8 +155,8 @@ export function DeleteBillDialog({
             </AlertDialogDescription>
           </View>
         </View>
-        <ScrollView className='shrink grow-0'>
-          <Text variant='label' className='mb-1 mt-5'>
+        <ScrollView className='mt-5 shrink grow-0'>
+          <Text variant='label' className='mb-1'>
             What will change
           </Text>
           {stock && (
