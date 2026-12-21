@@ -17,6 +17,7 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** The database failed where nothing was written: before the handler, or in a transaction before its commit. */
 export class DatabaseUnavailableError extends Error {
   constructor(cause: unknown) {
     super(DATABASE_UNAVAILABLE_MESSAGE, { cause });
@@ -35,11 +36,9 @@ export class WriteOutcomeUnknownError extends Error {
 export const isWriteRequest = (method: string | undefined) =>
   !['GET', 'HEAD', 'OPTIONS'].includes(method ?? 'GET');
 
-// The driver had no connection, so it sent nothing; a transaction that never committed wrote nothing.
-const NOTHING_SENT_ERRORS = [
+// Server selection is left out: a retried write that finds no server throws it and drops the first try's error.
+const NOTHING_WRITTEN_ERRORS = [
   DatabaseUnavailableError,
-  mongoose.Error.MongooseServerSelectionError,
-  mongoose.mongo.MongoServerSelectionError,
   mongoose.mongo.MongoNotConnectedError,
   mongoose.mongo.MongoTopologyClosedError,
 ];
@@ -80,7 +79,7 @@ export const sendErrorResponse = (
     error instanceof WriteOutcomeUnknownError ||
     (isWriteRequest(res.req?.method) &&
       isDatabaseUnavailable(error) &&
-      !NOTHING_SENT_ERRORS.some((type) => error instanceof type));
+      !NOTHING_WRITTEN_ERRORS.some((type) => error instanceof type));
   if (mayBeSaved) {
     return res
       .status(504)

@@ -25,7 +25,7 @@ const timed = async (call: Promise<ApiResponse>) => {
 };
 
 describe('when MongoDB stops while the server is warm', () => {
-  it('answers 503 within 10 seconds, keeps the session, and recovers', async () => {
+  it('answers within 10 seconds, 503 where nothing was written and 504 to a single write, keeps the session, and recovers', async () => {
     const customer = await store.addCustomer();
     const item = await store.addItem();
     const invoiceBody = store.invoiceBody(customer, [{ item, quantity: 1 }]);
@@ -42,8 +42,11 @@ describe('when MongoDB stops while the server is warm', () => {
       timed(store.changeStock(item._id, 1)),
     ]);
 
+    // The stock change is one write outside a transaction: the driver may have sent it before the server went away.
+    expect(responses.map((response) => response.status)).toEqual([
+      503, 503, 503, 504,
+    ]);
     for (const response of responses) {
-      expect(response.status).toBe(503);
       expect(response.seconds).toBeLessThan(10);
     }
 
