@@ -12,6 +12,7 @@ import { api } from '@/data/api';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { invoiceHtml } from '@/bill/invoice-html';
@@ -24,6 +25,8 @@ export default function SendInvoice() {
   const data = invoice.currentData;
   const send = useSendInvoice(data);
   const html = useMemo(() => data && invoiceHtml(data), [data]);
+  // With no WhatsApp on the phone, Other apps is the way out, so it takes the accent.
+  const otherAppsLead = send.error?.canRetry === false;
 
   return (
     <SafeAreaView
@@ -125,16 +128,24 @@ export default function SendInvoice() {
             <Text numberOfLines={1}>Print</Text>
           </Button>
           <Button
-            // With no WhatsApp on the phone, Other apps is the way out, so it leads.
-            variant={send.error?.canRetry === false ? 'default' : 'secondary'}
-            className='flex-1 gap-1.5 px-3'
+            variant='secondary'
+            className={cn('flex-1 gap-1.5 px-3', otherAppsLead && 'bg-yellow')}
             accessibilityLabel='Other apps'
             busy={send.busy === 'share'}
             disabled={!data}
             onPress={() => send.run('share')}
           >
-            <Icon as={Share2} size={22} />
-            <Text numberOfLines={1}>Other apps</Text>
+            <Icon
+              as={Share2}
+              size={22}
+              className={cn(otherAppsLead && 'text-yellow-foreground')}
+            />
+            <Text
+              numberOfLines={1}
+              className={cn(otherAppsLead && 'text-yellow-foreground')}
+            >
+              Other apps
+            </Text>
           </Button>
         </View>
       </View>

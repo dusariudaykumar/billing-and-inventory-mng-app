@@ -4,7 +4,7 @@ const phoneText = /^\+?[\d\s-]*\d[\d\s-]*$/;
 export function matchedPhone(
   search: string,
   invoiceNumber: string,
-  phone: string | undefined,
+  phone: string | undefined
 ) {
   const text = search.trim();
   if (!phone || !phoneText.test(text) || invoiceNumber.includes(text)) {
@@ -13,7 +13,7 @@ export function matchedPhone(
   // The server drops +91 the same way, since most phones are saved without it.
   const digits = (text.startsWith('+91') ? text.slice(3) : text).replace(
     /\D/g,
-    '',
+    ''
   );
   return digits && phone.replace(/\D/g, '').includes(digits) ? phone : null;
 }

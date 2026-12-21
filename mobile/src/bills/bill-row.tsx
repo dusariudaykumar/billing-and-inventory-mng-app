@@ -50,7 +50,7 @@ export function BillCard({
   const phone = matchedPhone(
     search,
     bill.invoiceNumber,
-    customer?.contactDetails?.phone,
+    customer?.contactDetails?.phone
   );
   const parts = [
     '#' + bill.invoiceNumber,
@@ -61,7 +61,7 @@ export function BillCard({
     <Card
       className={cn(
         !first && 'rounded-t-none',
-        !last && 'rounded-b-none border-b-0',
+        !last && 'rounded-b-none border-b-0'
       )}
     >
       <Pressable

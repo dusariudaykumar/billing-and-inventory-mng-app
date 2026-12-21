@@ -30,7 +30,7 @@ import {
   ToggleGroupItem,
 } from '@/components/ui/toggle-group';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { overHeader } from '@/ui/toaster';
+import { stackToaster } from '@/ui/toaster';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { customerTitle, newKey } from '@/bill/draft';
 import { BottomBar, StatusChip } from '@/bill/parts';
@@ -75,7 +75,7 @@ function fitAmountSize(width: number, characters: number) {
   const size = (width - 72 * scale) / (Math.max(characters, 4) * 0.62 * scale);
   return Math.max(
     smallestAmountSize,
-    Math.min(largestAmountSize, Math.floor(size)),
+    Math.min(largestAmountSize, Math.floor(size))
   );
 }
 
@@ -141,7 +141,7 @@ export default function TakePayment() {
   const otherBills = attempt
     ? attempt.shown.otherBills
     : unpaid.currentData?.invoices.filter(
-        (bill) => bill.id !== id && bill.dueAmount > 0,
+        (bill) => bill.id !== id && bill.dueAmount > 0
       ).length;
   const name = data?.customerId
     ? customerTitle(data.customerId)
@@ -196,7 +196,7 @@ export default function TakePayment() {
         outcome.error.message ?? 'The payment was not saved. Try again.';
       if (isResultUnknown(status)) {
         setProblem(
-          `${message} The payment may already be saved. Tap Try again to check it safely.`,
+          `${message} The payment may already be saved. Tap Try again to check it safely.`
         );
       } else {
         setAttempt(null);
@@ -207,12 +207,12 @@ export default function TakePayment() {
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    // At the top, so the bill's new total, paid and balance stay in view.
+    // Over the header, so the bill's new total, due and balance stay in view.
     toast(
       outcome.data.dueAmount
         ? 'Payment saved.'
         : 'Payment saved. This bill is paid.',
-      overHeader,
+      { toasterId: stackToaster, position: 'top-center' }
     );
     if (from === 'home') router.dismissTo('/');
     else router.back();
@@ -220,7 +220,7 @@ export default function TakePayment() {
 
   const shownMethod = attempt?.request.paymentMethod ?? method;
   const shownAmount = groupIndian(
-    attempt ? rupeesText(paise!) : (amount ?? ''),
+    attempt ? rupeesText(paise!) : (amount ?? '')
   );
   const amountSize = fitAmountSize(fieldWidth, shownAmount.length);
   const fieldError = attempt
@@ -229,7 +229,7 @@ export default function TakePayment() {
       ? `That is more than the ${money(due / 100)} due.`
       : (typed.error ?? null);
   const shownMethodLabel = methods.find(
-    (option) => option.method === shownMethod,
+    (option) => option.method === shownMethod
   )?.label;
 
   // Keep the field and its reason above the keyboard when the reason appears.
@@ -319,7 +319,7 @@ export default function TakePayment() {
                   <View
                     className={cn(
                       'flex-row items-center gap-2 border-b-2 px-3',
-                      fieldError ? 'border-red' : 'border-foreground',
+                      fieldError ? 'border-red' : 'border-foreground'
                     )}
                   >
                     <Text variant='title' className='text-muted-foreground'>
@@ -380,7 +380,7 @@ export default function TakePayment() {
                     onValueChange={(value) => {
                       // Tapping the chosen method again sends no value; the choice stays, with no tick.
                       const chosen = methods.find(
-                        (option) => option.method === value,
+                        (option) => option.method === value
                       );
                       if (!chosen || chosen.method === method) return;
                       setMethod(chosen.method);
@@ -396,7 +396,7 @@ export default function TakePayment() {
                         accessibilityLabel={label}
                         className={cn(
                           'border-input flex-1 flex-col gap-1.5 rounded-[14px] border py-3 active:scale-[0.96]',
-                          value === shownMethod && 'border-foreground',
+                          value === shownMethod && 'border-foreground'
                         )}
                       >
                         <ToggleGroupIcon as={icon} className='size-[22px]' />
@@ -411,7 +411,7 @@ export default function TakePayment() {
                       'gap-1.5 rounded-[18px] border p-4',
                       result === 'Paid'
                         ? 'bg-mint border-green/25'
-                        : 'bg-peach border-orange/25',
+                        : 'bg-peach border-orange/25'
                     )}
                   >
                     <View className='flex-row flex-wrap items-center justify-between gap-2'>

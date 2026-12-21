@@ -21,7 +21,7 @@ test('a name search shows no phone', () => {
 test('+91 and spaces in the search still match the saved phone', () => {
   assert.equal(
     matchedPhone('+91 98765-40001', '0002', '9876540001'),
-    '9876540001',
+    '9876540001'
   );
 });
 
