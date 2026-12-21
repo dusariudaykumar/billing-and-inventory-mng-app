@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "H4 Add stock on a Running low row opens Change stock; All stock opens the low-stock list"
+name: "H4 Add stock on a Running low row opens Change stock; All stock opens the complete Stock list"
 tags: [u4a, home, stock]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -34,10 +34,11 @@ onFlowStart:
       QUANTITY: "5"
 - tapOn: "All stock"
 - extendedWaitUntil:
-    visible: "16 items are running low"
+    visible: "16 items are running.low"
     timeout: 15000
-- assertVisible: "Show all"
-- assertNotVisible: "Button bit 45 mm"
+- assertNotVisible: "Show all"
+- scrollUntilVisible:
+    element: "Button bit 45 mm"
 - scrollUntilVisible:
     element: "Coupling sleeve R32"
     centerElement: true

@@ -17,13 +17,16 @@ import {
   STOCK_DECIMALS_MESSAGE,
 } from '@/lib/stock-quantity';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
-import { Inventory as InventoryInterface } from '@/models/inventory/interface';
+import {
+  Inventory as InventoryInterface,
+  ITEM_NAME_TAKEN_CODE,
+} from '@/models/inventory/interface';
 import {
   addNewItemToInventory,
   addStock,
   deleteInventoryItemById,
   getAllItemsFromInventory,
-  isInventoryItemExists,
+  findItemWithSameName,
   updateInventoryItem,
 } from '@/models/inventory/inventory.service';
 import mongoose from 'mongoose';
@@ -90,6 +93,13 @@ export const getInventoryHandler = async (
   }
 };
 
+const sendNameTaken = (res: NextApiResponse, existingName: string) =>
+  res.status(400).json({
+    success: false,
+    code: ITEM_NAME_TAKEN_CODE,
+    message: `An item named ${existingName} already exists.`,
+  });
+
 /**
  * Handles adding a new inventory item.
  */
@@ -102,7 +112,8 @@ export const addInventoryItemHandler = async (
 
     if (
       !payload ||
-      !payload.name ||
+      typeof payload.name !== 'string' ||
+      !payload.name.trim() ||
       !payload.purchasePrice ||
       !payload.sellingPrice ||
       !payload.units
@@ -123,21 +134,18 @@ export const addInventoryItemHandler = async (
     checkItemLimits(payload);
     const storeObjectId = convertStoreIdToObjectId(storeId);
 
-    // Check if item already exists in the inventory
-    const isExist = await isInventoryItemExists(storeObjectId, payload.name);
+    const name = payload.name.trim();
+    const sameName = await findItemWithSameName(storeObjectId, name);
+    if (sameName) return sendNameTaken(res, sameName.name);
 
-    if (!isExist) {
-      const item = await addNewItemToInventory(storeObjectId, payload);
-      return res.status(201).send({
-        success: true,
-        data: item,
-        message: 'Successfully added new item.',
-      });
-    }
-
-    return res.status(400).send({
-      success: false,
-      message: 'Item already exists in the inventory.',
+    const item = await addNewItemToInventory(storeObjectId, {
+      ...payload,
+      name,
+    });
+    return res.status(201).send({
+      success: true,
+      data: item,
+      message: 'Successfully added new item.',
     });
   } catch (error) {
     return sendErrorResponse(res, error, 'Inventory API Error:');
@@ -177,10 +185,16 @@ export const updateInventoryItemHandler = async (
     }
 
     checkItemLimits(req.body);
+    const rename = typeof req.body.name === 'string';
+    const name = rename ? req.body.name.trim() : undefined;
+    if (name) {
+      const sameName = await findItemWithSameName(storeObjectId, name, itemId);
+      if (sameName) return sendNameTaken(res, sameName.name);
+    }
     const updatedItem = await updateInventoryItem(
       storeObjectId,
       itemId,
-      req.body,
+      rename ? { ...req.body, name } : req.body,
       loadedUpdatedAt
     );
     return res.status(200).json({

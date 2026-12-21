@@ -3,9 +3,9 @@
 appId: ${APP_ID}
 ---
 - scrollUntilVisible:
-    element: "Search stock, or type a new item"
+    element: "Find or add an item"
     direction: UP
-- tapOn: "Search stock, or type a new item"
+- tapOn: "Find or add an item"
 - inputText: ${QUERY}
 - extendedWaitUntil:
     visible:
@@ -16,5 +16,5 @@ appId: ${APP_ID}
     text: ${ITEM}
     below: "Stock matching .*"
 - extendedWaitUntil:
-    visible: "Search stock, or type a new item"
+    visible: "Find or add an item"
     timeout: 5000

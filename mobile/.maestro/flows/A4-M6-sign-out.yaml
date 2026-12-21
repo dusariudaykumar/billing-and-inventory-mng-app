@@ -15,8 +15,8 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Sign out"
 - scrollUntilVisible:
-    element: "You will need your email and password to sign in again."
-- assertVisible: "You will need your email and password to sign in again."
+    element: "You will need your email and password to sign.in.again\\."
+- assertVisible: "You will need your email and password to sign.in.again\\."
 - takeScreenshot: A4-more-sign-out
 - tapOn: "Sign out"
 - extendedWaitUntil:

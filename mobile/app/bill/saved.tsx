@@ -22,7 +22,7 @@ import { motion } from '@/ui/motion';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { retryPrice, useAfterSave } from '@/bill/after-save';
 import { customerTitle } from '@/bill/draft';
-import { countText, formatPhone, StatusChip } from '@/bill/parts';
+import { countText, formatPhone, StatusChip, WrapPair } from '@/bill/parts';
 import { useSendInvoice } from '@/bill/send';
 import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
 
@@ -95,7 +95,10 @@ function StockCard({ invoiceId }: { invoiceId: string }) {
 }
 
 export default function BillSaved() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, number } = useLocalSearchParams<{
+    id: string;
+    number?: string;
+  }>();
   const invoice = api.useInvoiceQuery(id);
   const data = invoice.currentData;
   const send = useSendInvoice(data);
@@ -104,15 +107,20 @@ export default function BillSaved() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
-      <ScrollView contentContainerClassName='grow gap-4 p-5'>
+      <View className='items-end px-5 pt-2'>
         <Button
           variant='secondary'
           size='sm'
-          className='self-end'
-          onPress={() => router.back()}
+          className='min-h-12'
+          // Opened from a link, the screen has nothing under it to go back to.
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace('/')
+          }
         >
           <Text>Done</Text>
         </Button>
+      </View>
+      <ScrollView contentContainerClassName='grow gap-4 p-5 pt-2'>
         <View className='items-center gap-2'>
           <Animated.View
             entering={ZoomIn.duration(motion.check)}
@@ -130,12 +138,15 @@ export default function BillSaved() {
               <Text variant='title' className='text-center'>
                 Invoice #{data.invoiceNumber} is ready
               </Text>
-              <View className='max-w-full flex-row items-center gap-1'>
-                <Text numberOfLines={1} className='shrink'>
-                  {customer ? customerTitle(customer) : 'Customer'}
-                </Text>
-                <Text className='shrink-0'>· {money(data.totalAmount)}</Text>
-              </View>
+              <WrapPair
+                centered
+                first={
+                  <Text className='text-center'>
+                    {customer ? customerTitle(customer) : 'Customer'}
+                  </Text>
+                }
+                second={<Text>{money(data.totalAmount)}</Text>}
+              />
               {data.status === 'Unpaid' ? (
                 <Badge variant='destructive' className='self-center'>
                   <Text>Not paid yet</Text>
@@ -145,7 +156,9 @@ export default function BillSaved() {
               )}
             </>
           ) : (
-            <Text variant='title'>Invoice is ready</Text>
+            <Text variant='title' className='text-center'>
+              {number ? `Invoice #${number} is ready` : 'Invoice is ready'}
+            </Text>
           )}
         </View>
         {invoice.error && (
@@ -156,9 +169,8 @@ export default function BillSaved() {
           <Card className='border-foreground gap-3.5 border-2 p-4'>
             <View className='gap-1'>
               <Text variant='label'>Getting paid now?</Text>
-              <Text variant='hint'>
-                Optional. Take it before you send, so the invoice shows the
-                payment.
+              <Text variant='hint' textBreakStrategy='balanced'>
+                {'Optional. Take it before you send, so the invoice shows\u00a0the\u00a0payment.'}
               </Text>
             </View>
             <Button onPress={() => router.push(`/bills/${id}/pay`)}>
@@ -216,15 +228,16 @@ export default function BillSaved() {
           </View>
         )}
         <StockCard invoiceId={id} />
+      </ScrollView>
+      <View className='border-border bg-background border-t px-5 pb-3 pt-3'>
         <Button
           variant='secondary'
-          className='mt-auto'
           onPress={() => router.replace('/bill/new')}
         >
           <Icon as={Plus} size={22} />
           <Text>Start next bill</Text>
         </Button>
-      </ScrollView>
+      </View>
       <WhatsAppChoiceDialog {...send.whatsAppChoice} />
     </SafeAreaView>
   );

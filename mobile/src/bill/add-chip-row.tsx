@@ -8,7 +8,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { peekGap } from './peek';
 
-// The screen padding the row cancels, so it runs to the screen edges (-mx-5, pl-5).
+// The row spans the screen; its first and last chip keep the screen padding (px-5).
 const inset = 20;
 
 /** New item to stock, Service and Custom item in one row that scrolls sideways. */
@@ -44,8 +44,7 @@ export function AddChipRow({
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps='handled'
       onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
-      className='-mx-5'
-      contentContainerClassName='pl-5 pr-4'
+      contentContainerClassName='px-5'
       contentContainerStyle={{ gap }}
     >
       {chips.map(({ label, icon, onPress }, index) => (
@@ -53,6 +52,7 @@ export function AddChipRow({
           key={label}
           variant='outline'
           size='sm'
+          className='min-h-12'
           onPress={onPress}
           onLayout={(event) => measure(index)(event.nativeEvent.layout.width)}
         >

@@ -65,3 +65,38 @@ export function pricePer(price: number, units: string) {
   const label = unitLabel(units);
   return money(price) + (label === 'pcs' ? ' each' : ' per ' + label);
 }
+
+/** Splits a formatted amount into its rupees and its paise part (".50", or "" for whole rupees). */
+export function splitPaise(formatted: string) {
+  const point = formatted.lastIndexOf('.');
+  if (point === -1) return { rupees: formatted, paise: '' };
+  return { rupees: formatted.slice(0, point), paise: formatted.slice(point) };
+}
+
+/** An amount rounded to whole rupees, for comparisons where paise add only noise. */
+export function wholeRupees(amount: number) {
+  return money(Math.round(toPaise(amount) / 100));
+}
+
+const clock = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'Asia/Kolkata',
+});
+const dayAndClock = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'Asia/Kolkata',
+});
+
+/** When the shown figures were loaded: the time alone if that was on today's India date, else the date too. */
+export function figuresTime(loadedAt: number, today: string) {
+  const loadedDay = new Date(loadedAt + 330 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  return loadedDay === today
+    ? clock.format(loadedAt)
+    : dayAndClock.format(loadedAt);
+}

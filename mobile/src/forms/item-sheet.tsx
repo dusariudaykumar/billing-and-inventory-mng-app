@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { isKg, money, unitLabel } from '@/format';
-import { readPrice, readQuantity } from '@/numbers';
+import { groupIndian, readPrice, readQuantity, rupeesText } from '@/numbers';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
 import { isPieces } from '@/stock/quantity';
@@ -38,8 +38,8 @@ const schema = z
       context.addIssue({ code: 'custom', path: ['quantity'], message: error });
     }
   });
-// The server's refusal of a second item with the same name; it belongs under Item name.
-const itemExists = 'Item already exists in the inventory.';
+// The server's code for a second item with the same name; its message belongs under Item name.
+const itemNameTaken = 'ITEM_NAME_TAKEN';
 
 type ItemForm = z.input<typeof schema>;
 type SubmitValues = z.output<typeof schema>;
@@ -61,8 +61,10 @@ function unitOption(units: string) {
 function valuesOf(item: Item): ItemForm {
   return {
     name: item.name,
-    sellingPrice: String(item.sellingPrice),
-    purchasePrice: String(item.purchasePrice),
+    sellingPrice: groupIndian(rupeesText(Math.round(item.sellingPrice * 100))),
+    purchasePrice: groupIndian(
+      rupeesText(Math.round(item.purchasePrice * 100)),
+    ),
     units: unitOption(item.units),
     quantity: '',
   };
@@ -110,6 +112,16 @@ export function ItemSheet({
     control: form.control,
     name: ['sellingPrice', 'purchasePrice', 'units'],
   });
+  // Typed rupees show Indian grouping as they are typed; readPaise ignores the commas.
+  useEffect(() => {
+    for (const [name, text] of [
+      ['sellingPrice', sellingPrice],
+      ['purchasePrice', purchasePrice],
+    ] as const) {
+      const grouped = groupIndian(text);
+      if (grouped !== text) form.setValue(name, grouped, { shouldDirty: true });
+    }
+  }, [form, sellingPrice, purchasePrice]);
   const unitChoices = ['Piece', 'KG'];
   if (loaded && !unitChoices.includes(unitOption(loaded.units))) {
     unitChoices.push(loaded.units);
@@ -149,8 +161,11 @@ export function ItemSheet({
       if (loaded && 'status' in result.error && result.error.status === 409) {
         setConflictFrom(loaded.updatedAt);
       }
-      if (result.error.message === itemExists) {
-        form.setError('name', { type: 'server', message: itemExists });
+      if (result.error.code === itemNameTaken) {
+        form.setError('name', {
+          type: 'server',
+          message: result.error.message,
+        });
       }
       saving.current = false;
       return;
@@ -182,6 +197,8 @@ export function ItemSheet({
       }
       onClose={() => {
         reset();
+        // The Stock tab keeps this sheet mounted; the next New item starts empty.
+        if (!item) form.reset(empty);
         onClose();
       }}
     >
@@ -191,7 +208,7 @@ export function ItemSheet({
         </Text>
       )}
       {loadError}
-      {error && error.message !== itemExists && (
+      {error && error.code !== itemNameTaken && (
         <ErrorCard error={error} retry={save} />
       )}
       <FormField control={form.control} name='name' label='Item name' sheet />

@@ -50,6 +50,43 @@ export function takePayment(billId: string) {
   router.push(`/bills/${billId}/pay`);
 }
 
+/** Bill number and date beside Take payment; the due and the bill total under them at full width. */
+function DueBillRow({ bill }: { bill: UnpaidInvoices['invoices'][number] }) {
+  const notPaid = bill.customerPaid <= 0;
+  return (
+    <Pressable
+      accessibilityRole='button'
+      onPress={() => router.push(`/bills/${bill.id}`)}
+      android_ripple={{ color: '#80808033' }}
+      className='gap-1 px-4 py-3'
+    >
+      {/* The bill number keeps its natural width; at a large font Take payment moves under it. */}
+      <View className='flex-row flex-wrap items-center gap-x-3 gap-y-1'>
+        <Text variant='label'>
+          {billTitle(bill.invoiceNumber, bill.date)}
+        </Text>
+        <Button
+          variant='secondary'
+          size='sm'
+          className='ml-auto min-h-12 px-3.5'
+          onPress={() => takePayment(bill.id)}
+        >
+          <Text>Take payment</Text>
+        </Button>
+      </View>
+      {/* Each fact stays whole; a line break falls only between them. */}
+      <View className='flex-row flex-wrap gap-x-1.5'>
+        <Text variant='hint' className={notPaid ? 'text-red' : 'text-orange'}>
+          {notPaid ? 'Not paid' : money(bill.dueAmount) + ' due'}
+        </Text>
+        <Text variant='hint'>
+          {(notPaid ? '· Bill ' : 'of ') + money(bill.totalAmount)}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
 export function DueBills({
   invoices,
 }: {
@@ -62,36 +99,12 @@ export function DueBills({
         Bills with dues
       </Text>
       <Card>
-        {invoices.map((bill, index) => {
-          const notPaid = bill.customerPaid <= 0;
-          return (
-            <View key={bill.id}>
-              {index > 0 && <Separator />}
-              <BillRow
-                id={bill.id}
-                title={billTitle(bill.invoiceNumber, bill.date)}
-                trailing={
-                  <Button
-                    variant='secondary'
-                    size='sm'
-                    className='px-3.5'
-                    onPress={() => takePayment(bill.id)}
-                  >
-                    <Text>Take payment</Text>
-                  </Button>
-                }
-              >
-                <Text
-                  variant='hint'
-                  className={notPaid ? 'text-red' : 'text-orange'}
-                >
-                  {notPaid ? 'not paid' : money(bill.dueAmount) + ' due'}
-                </Text>
-                {' · Bill ' + money(bill.totalAmount)}
-              </BillRow>
-            </View>
-          );
-        })}
+        {invoices.map((bill, index) => (
+          <View key={bill.id}>
+            {index > 0 && <Separator />}
+            <DueBillRow bill={bill} />
+          </View>
+        ))}
       </Card>
     </>
   );

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   PixelRatio,
@@ -30,6 +30,7 @@ import {
   ToggleGroupItem,
 } from '@/components/ui/toggle-group';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
+import { stackToaster } from '@/ui/toaster';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { customerTitle, newKey } from '@/bill/draft';
 import { BottomBar, StatusChip } from '@/bill/parts';
@@ -104,9 +105,24 @@ export default function TakePayment() {
   const [fieldWidth, setFieldWidth] = useState(0);
   const sending = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
+  const [scrollHeight, setScrollHeight] = useState(0);
+  const amountY = useRef(0);
+  const methodsBottom = useRef(0);
+  const amountFocused = useRef(false);
   // The result sits below the methods on short phones; bring it into view once the choice is made.
   const showResult = () =>
     requestAnimationFrame(() => scroll.current?.scrollToEnd());
+
+  // After the amount is typed, the method choice comes next; show it whole with its heading.
+  useEffect(() => {
+    const listener = Keyboard.addListener('keyboardDidHide', () => {
+      if (!amountFocused.current) return;
+      amountFocused.current = false;
+      const hidden = methodsBottom.current - scrollHeight;
+      if (hidden > 0) scroll.current?.scrollTo({ y: hidden + 16 });
+    });
+    return () => listener.remove();
+  }, [scrollHeight]);
 
   const due = data ? toPaise(data.dueAmount) : 0;
   if (data && amount === undefined) setAmount(rupeesText(due));
@@ -154,10 +170,7 @@ export default function TakePayment() {
       void send(attempt);
       return;
     }
-    if (!valid) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
+    if (!valid) return;
     setProblem(undefined);
     // One key belongs to one sent amount and method; kept only while its result is unknown.
     const next = {
@@ -183,19 +196,23 @@ export default function TakePayment() {
         outcome.error.message ?? 'The payment was not saved. Try again.';
       if (isResultUnknown(status)) {
         setProblem(
-          `${message} The payment may already be saved. Try again saves it once, never twice.`
+          `${message} The payment may already be saved. Tap Try again to check it safely.`
         );
       } else {
         setAttempt(null);
         setProblem(message);
       }
+      // The failure shows above the amount; bring it and the payment it is about into view.
+      requestAnimationFrame(() => scroll.current?.scrollTo({ y: 0 }));
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    // Over the header, so the bill's new total, due and balance stay in view.
     toast(
       outcome.data.dueAmount
         ? 'Payment saved.'
-        : 'Payment saved. This bill is paid.'
+        : 'Payment saved. This bill is paid.',
+      { toasterId: stackToaster, position: 'top-center' }
     );
     if (from === 'home') router.dismissTo('/');
     else router.back();
@@ -206,13 +223,19 @@ export default function TakePayment() {
     attempt ? rupeesText(paise!) : (amount ?? '')
   );
   const amountSize = fitAmountSize(fieldWidth, shownAmount.length);
-  const warning =
-    problem ??
-    (attempt
-      ? null
-      : tooMuch
-        ? `That is more than the ${money(due / 100)} due.`
-        : (typed.error ?? null));
+  const fieldError = attempt
+    ? null
+    : tooMuch
+      ? `That is more than the ${money(due / 100)} due.`
+      : (typed.error ?? null);
+  const shownMethodLabel = methods.find(
+    (option) => option.method === shownMethod
+  )?.label;
+
+  // Keep the field and its reason above the keyboard when the reason appears.
+  useEffect(() => {
+    if (fieldError) scroll.current?.scrollTo({ y: amountY.current });
+  }, [fieldError]);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
@@ -232,13 +255,27 @@ export default function TakePayment() {
       </View>
       <ScrollView
         ref={scroll}
+        onLayout={(event) => setScrollHeight(event.nativeEvent.layout.height)}
         keyboardShouldPersistTaps='handled'
-        contentContainerClassName='gap-4 p-5'
+        contentContainerClassName='gap-3 px-5 pb-4 pt-2'
       >
         {invoice.error && !data && (
           <ErrorCard error={invoice.error} retry={invoice.refetch} />
         )}
         {!data && !invoice.error && <SkeletonRows count={3} />}
+        {data && problem && (
+          <View className='bg-rose gap-1 rounded-2xl p-3.5'>
+            {attempt && (
+              <Text variant='label'>
+                {money(attempt.request.amount)} by {shownMethodLabel} for
+                invoice #{data.invoiceNumber}
+              </Text>
+            )}
+            <Text accessibilityLiveRegion='polite' className='text-destructive'>
+              {problem}
+            </Text>
+          </View>
+        )}
         {data && (
           <>
             <View className='items-center gap-1'>
@@ -270,10 +307,11 @@ export default function TakePayment() {
             ) : (
               <>
                 <View
-                  onLayout={(event) =>
-                    setFieldWidth(event.nativeEvent.layout.width)
-                  }
-                  className='items-center gap-2.5'
+                  onLayout={(event) => {
+                    setFieldWidth(event.nativeEvent.layout.width);
+                    amountY.current = event.nativeEvent.layout.y;
+                  }}
+                  className='items-center gap-2'
                 >
                   <Text variant='label' className='text-body text-[15px]'>
                     Received now
@@ -281,7 +319,7 @@ export default function TakePayment() {
                   <View
                     className={cn(
                       'flex-row items-center gap-2 border-b-2 px-3',
-                      warning ? 'border-red' : 'border-foreground'
+                      fieldError ? 'border-red' : 'border-foreground'
                     )}
                   >
                     <Text variant='title' className='text-muted-foreground'>
@@ -296,15 +334,22 @@ export default function TakePayment() {
                         setAmount(value.replace(/,/g, ''));
                         setProblem(undefined);
                       }}
+                      onFocus={() => {
+                        amountFocused.current = true;
+                      }}
                       keyboardType='decimal-pad'
                       selectTextOnFocus
                       style={{
                         fontSize: amountSize,
                         lineHeight: Math.round(amountSize * 1.33),
                       }}
-                      className='font-display h-auto min-h-0 w-auto min-w-[140px] rounded-none border-0 bg-transparent p-0 text-center'
+                      // A payment waiting for Try again is read-only, not wrong, so it keeps full colour.
+                      className='font-display h-auto min-h-0 w-auto min-w-[140px] rounded-none border-0 bg-transparent p-0 text-center opacity-100'
                     />
                   </View>
+                  {fieldError && (
+                    <Text className='text-red text-center'>{fieldError}</Text>
+                  )}
                   <Button
                     variant='secondary'
                     size='sm'
@@ -316,44 +361,50 @@ export default function TakePayment() {
                   >
                     <Text>{'Full ' + money(due / 100)}</Text>
                   </Button>
-                  {warning && (
-                    <Text className='text-red text-center'>{warning}</Text>
-                  )}
                 </View>
-                <Text variant='label' className='text-[15px]'>
-                  How did they pay?
-                </Text>
-                <ToggleGroup
-                  type='single'
-                  variant='outline'
-                  value={shownMethod}
-                  disabled={!!attempt}
-                  onValueChange={(value) => {
-                    // Tapping the chosen method again sends no value; the choice stays.
-                    const chosen = methods.find(
-                      (option) => option.method === value
-                    );
-                    if (chosen) setMethod(chosen.method);
-                    showResult();
-                    void Haptics.selectionAsync();
+                <View
+                  onLayout={(event) => {
+                    const { y, height } = event.nativeEvent.layout;
+                    methodsBottom.current = y + height;
                   }}
-                  className='gap-2'
+                  className='gap-3'
                 >
-                  {methods.map(({ method: value, label, icon }) => (
-                    <ToggleGroupItem
-                      key={value}
-                      value={value}
-                      accessibilityLabel={label}
-                      className={cn(
-                        'border-input flex-1 flex-col gap-1.5 rounded-[14px] border py-3.5 active:scale-[0.96]',
-                        value === shownMethod && 'border-foreground'
-                      )}
-                    >
-                      <ToggleGroupIcon as={icon} className='size-[22px]' />
-                      <Text className='font-label text-base'>{label}</Text>
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
+                  <Text variant='label' className='text-[15px]'>
+                    How did they pay?
+                  </Text>
+                  <ToggleGroup
+                    type='single'
+                    variant='outline'
+                    value={shownMethod}
+                    disabled={!!attempt}
+                    onValueChange={(value) => {
+                      // Tapping the chosen method again sends no value; the choice stays, with no tick.
+                      const chosen = methods.find(
+                        (option) => option.method === value
+                      );
+                      if (!chosen || chosen.method === method) return;
+                      setMethod(chosen.method);
+                      showResult();
+                      void Haptics.selectionAsync();
+                    }}
+                    className='gap-2'
+                  >
+                    {methods.map(({ method: value, label, icon }) => (
+                      <ToggleGroupItem
+                        key={value}
+                        value={value}
+                        accessibilityLabel={label}
+                        className={cn(
+                          'border-input flex-1 flex-col gap-1.5 rounded-[14px] border py-2.5 active:scale-[0.96]',
+                          value === shownMethod && 'border-foreground'
+                        )}
+                      >
+                        <ToggleGroupIcon as={icon} className='size-[22px]' />
+                        <Text className='font-label text-base'>{label}</Text>
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                </View>
                 {valid && (
                   <View
                     className={cn(
@@ -363,13 +414,23 @@ export default function TakePayment() {
                         : 'bg-peach border-orange/25'
                     )}
                   >
-                    <View className='flex-row items-center justify-between gap-2'>
-                      <Text variant='label'>This invoice will be</Text>
-                      <StatusChip status={result} />
+                    <View className='flex-row flex-wrap items-center justify-between gap-2'>
+                      <Text variant='label'>
+                        {result === 'Paid'
+                          ? 'This invoice will be'
+                          : 'Due after this payment'}
+                      </Text>
+                      <StatusChip status={result} className='ml-auto' />
                     </View>
                     {result !== 'Paid' && (
-                      <Text variant='title' className='text-orange'>
-                        {money(left / 100)} still due
+                      // The one figure that may shrink, and only as the last step, so it stays whole.
+                      <Text
+                        variant='title'
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        className='text-orange'
+                      >
+                        {money(left / 100)}
                       </Text>
                     )}
                     <Text>{owesText()}</Text>
@@ -382,13 +443,22 @@ export default function TakePayment() {
       </ScrollView>
       {data && due > 0 && (
         <BottomBar>
-          <Button busy={payment.isLoading} onPress={save}>
+          <Button
+            busy={payment.isLoading}
+            disabled={!attempt && !valid}
+            onPress={save}
+          >
             <Text>
               {attempt && !payment.isLoading ? 'Try again' : 'Save payment'}
             </Text>
           </Button>
-          <Text variant='hint' className='text-center text-[13px]'>
-            The invoice updates. Send it again so they get the new copy.
+          <Text
+            variant='hint'
+            textBreakStrategy='balanced'
+            className='text-center text-[13px]'
+          >
+            The invoice updates. Send it again so they get the new{'\u00A0'}
+            copy.
           </Text>
         </BottomBar>
       )}

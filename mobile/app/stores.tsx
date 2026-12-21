@@ -18,16 +18,6 @@ import { SafeAreaView } from '@/ui/tab-screen';
 
 const List = withUniwind(FlashList) as typeof FlashList;
 
-function storeCity(address?: string) {
-  if (!address) return '';
-  const parts = address.split(',').map((part) => part.trim());
-  const city = parts.length > 1 ? parts[parts.length - 2] : parts[0];
-  return city
-    .replace(/^Dist:\s*/i, '')
-    .replace(/\s*-?\s*\d{3}\s?\d{3}\.?$/, '')
-    .trim();
-}
-
 export default function Stores() {
   const session = useSession();
   const { data, isLoading, isFetching, error, refetch } = api.useStoresQuery();
@@ -69,7 +59,6 @@ export default function Stores() {
           </View>
         }
         renderItem={({ item }) => {
-          const city = storeCity(item.address);
           const selected = session?.store?._id === item._id;
           return (
             <Pressable
@@ -79,33 +68,30 @@ export default function Stores() {
                 if (!selected) selectStore(item);
               }}
               className={cn(
-                'border-border bg-card mb-3 flex-row items-center gap-3 overflow-hidden rounded-[18px] border p-4',
+                'border-border bg-card mb-3 gap-2 overflow-hidden rounded-[18px] border p-4',
                 selected && 'border-foreground border-2',
               )}
             >
-              <Tile className={cn(selected && 'bg-yellow')}>
-                <Icon
-                  as={Shop}
-                  className={cn(selected && 'text-accent-foreground')}
-                />
-              </Tile>
-              <View className='min-w-0 flex-1'>
-                <Text variant='label' numberOfLines={2}>
-                  {item.name}
-                </Text>
-                <Text variant='hint' numberOfLines={1}>
-                  {city ? city + ' · ' : ''}Code {item.code}
-                </Text>
+              <View className='flex-row items-center justify-between gap-3'>
+                <Tile className={cn(selected && 'bg-yellow')}>
+                  <Icon
+                    as={Shop}
+                    className={cn(selected && 'text-accent-foreground')}
+                  />
+                </Tile>
+                {selected ? (
+                  <Badge className='bg-sky'>
+                    <Text className='text-blue'>Last used</Text>
+                  </Badge>
+                ) : (
+                  <Icon as={ChevronRight} className='text-muted-foreground' />
+                )}
               </View>
-              {selected ? (
-                <Badge className='bg-sky'>
-                  <Text numberOfLines={1} className='text-blue'>
-                    Last used
-                  </Text>
-                </Badge>
-              ) : (
-                <Icon as={ChevronRight} className='text-muted-foreground' />
-              )}
+              <Text variant='label'>{item.name}</Text>
+              <View className='gap-0.5'>
+                <Text variant='hint'>Code {item.code}</Text>
+                {!!item.address && <Text variant='hint'>{item.address}</Text>}
+              </View>
             </Pressable>
           );
         }}

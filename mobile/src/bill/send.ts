@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import * as Haptics from 'expo-haptics';
 import { Directory, File, Paths } from 'expo-file-system';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import type { Invoice } from '@/data/types';
-import { sendPdfsOnWhatsApp, useWhatsAppPicker } from '@/whatsapp/send-pdfs';
+import {
+  sendPdfsOnWhatsApp,
+  useWhatsAppPicker,
+  WhatsAppMissingError,
+} from '@/whatsapp/send-pdfs';
 import { invoiceFileName, invoiceHtml } from './invoice-html';
 
 export type SendAction = 'whatsapp' | 'print' | 'share' | 'save';
@@ -67,7 +70,11 @@ export async function makeBillPdfs(invoices: Invoice[]) {
 
 export function useSendInvoice(invoice: Invoice | undefined) {
   const [busy, setBusy] = useState<SendAction>();
-  const [error, setError] = useState<{ action: SendAction; message: string }>();
+  const [error, setError] = useState<{
+    action: SendAction;
+    message: string;
+    canRetry: boolean;
+  }>();
   const [notice, setNotice] = useState<string>();
   const { pickWhatsApp, choice: whatsAppChoice } = useWhatsAppPicker();
 
@@ -112,9 +119,10 @@ export function useSendInvoice(invoice: Invoice | undefined) {
     try {
       await steps[action](invoice);
     } catch (failure) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      // No vibration here: the error card that shows this failure gives the one error vibration.
       setError({
         action,
+        canRetry: !(failure instanceof WhatsAppMissingError),
         message:
           action === 'whatsapp'
             ? messageOf(failure)

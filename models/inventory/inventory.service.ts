@@ -1,3 +1,4 @@
+import escapeRegExp from 'lodash/escapeRegExp';
 import {
   ApiRequestError,
   CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
@@ -51,13 +52,27 @@ export const addNewItemToInventory = async (
   return item;
 };
 
-export const isInventoryItemExists = async (
+/** "Bit", "bit " and "BIT" are one item: case, outer spaces and repeated spaces do not count. */
+const sameItemName = (name: string) =>
+  new RegExp(
+    '^\\s*' +
+      name.trim().split(/\s+/).map(escapeRegExp).join('\\s+') +
+      '\\s*$',
+    'i'
+  );
+
+/** The store's other item in stock whose name matches `name` apart from case and spaces. */
+export const findItemWithSameName = (
   storeId: mongoose.Types.ObjectId,
-  itemName: string
-) => {
-  const isExists = await Inventory.findOne({ storeId, name: itemName });
-  return !!isExists;
-};
+  name: string,
+  exceptId?: mongoose.Types.ObjectId
+) =>
+  Inventory.findOne({
+    storeId,
+    isActive: true,
+    name: sameItemName(name),
+    ...(exceptId && { _id: { $ne: exceptId } }),
+  }).select('name');
 
 const EDITABLE_ITEM_FIELDS = [
   'name',

@@ -13,7 +13,12 @@ import Box from 'lucide-react-native/icons/box';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import UserRound from 'lucide-react-native/icons/user-round';
-import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
+import {
+  MonthlySales,
+  CollectFrom,
+  SectionTitle,
+  Totals,
+} from '@/home/summaries';
 import { api } from '@/data/api';
 import { useSession } from '@/data/session';
 import { Badge } from '@/components/ui/badge';
@@ -22,10 +27,11 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-import { formatDate, money, indiaDay, pricePer } from '@/format';
+import { figuresTime, formatDate, money, indiaDay, pricePer } from '@/format';
 import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { ListRow, Tile } from '@/ui/list';
+import { HeroAmount } from '@/ui/hero-amount';
+import { ListRow, Tile, TwoLineRow } from '@/ui/list';
 import { LowBadge } from '@/stock/low-badge';
 import { StatusBadge } from '@/bills/status';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
@@ -45,10 +51,16 @@ function useToday() {
   return day;
 }
 
-function Header() {
+function Header({ onLayout }: { onLayout: (bottom: number) => void }) {
   const store = useSession()?.store;
   return (
-    <View className='flex-row items-center justify-between gap-2'>
+    <View
+      className='flex-row items-center justify-between gap-2'
+      onLayout={(event) => {
+        const { y, height } = event.nativeEvent.layout;
+        onLayout(y + height);
+      }}
+    >
       <Pressable
         accessibilityRole='button'
         onPress={() => router.push('/stores')}
@@ -78,32 +90,19 @@ function Header() {
   );
 }
 
-function SectionTitle({
-  title,
-  link,
-  onPress,
-}: {
-  title: string;
-  link: string;
-  onPress: () => void;
-}) {
-  return (
-    <View className='flex-row items-center justify-between gap-2'>
-      <Text variant='label'>{title}</Text>
-      <Text variant='link' onPress={onPress}>
-        {link}
-      </Text>
-    </View>
-  );
-}
-
 export default function Home() {
   const day = useToday();
   const date = new Date(day + 'T12:00:00');
-  const { data, isLoading, error, refetch, isFetching } =
+  const { data, isLoading, error, refetch, isFetching, fulfilledTimeStamp } =
     api.useDashboardQuery();
   const today = api.useTodayQuery(day);
   const loadError = error ?? today.error;
+  // After a failed refresh the last figures stay; the notice says how old they are.
+  const shownSince = [
+    data && fulfilledTimeStamp,
+    today.currentData && today.fulfilledTimeStamp,
+  ].filter((time): time is number => !!time);
+  const [headerBottom, setHeaderBottom] = useState(0);
   function refresh() {
     refetch();
     today.refetch();
@@ -117,10 +116,12 @@ export default function Home() {
           <RefreshControl
             refreshing={!!data && isFetching}
             onRefresh={refresh}
+            // Below the store switcher, so the store name stays readable while figures load.
+            progressViewOffset={headerBottom}
           />
         }
       >
-        <Header />
+        <Header onLayout={setHeaderBottom} />
         <Text variant='hint'>
           {date.toLocaleDateString('en-IN', {
             weekday: 'long',
@@ -128,11 +129,24 @@ export default function Home() {
             month: 'long',
           })}
         </Text>
-        {loadError && <ErrorCard error={loadError} retry={refresh} />}
+        {loadError &&
+          (shownSince.length ? (
+            <ErrorCard
+              error={{
+                message:
+                  'Showing figures from ' +
+                  figuresTime(Math.min(...shownSince), day) +
+                  '. Could not reach the server.',
+              }}
+              retry={refresh}
+            />
+          ) : (
+            <ErrorCard error={loadError} retry={refresh} />
+          ))}
         {isLoading && <SkeletonRows />}
         {data && (
           <ScopedTheme theme='light'>
-            <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
+            <View className='bg-yellow gap-1 rounded-[22px] p-[18px] pb-2'>
               <View className='flex-row items-center justify-between'>
                 <Text variant='label'>To collect</Text>
                 <Badge className='bg-foreground/10'>
@@ -144,15 +158,8 @@ export default function Home() {
                   </Text>
                 </Badge>
               </View>
-              <Text
-                variant='title'
-                adjustsFontSizeToFit
-                numberOfLines={1}
-                className='text-[44px] leading-[65px]'
-              >
-                {money(data.stats.totalDue)}
-              </Text>
-              <View className='mt-1.5 flex-row justify-end'>
+              <HeroAmount amount={data.stats.totalDue} />
+              <View className='flex-row justify-end'>
                 <Button
                   variant='link'
                   size='sm'
@@ -191,7 +198,7 @@ export default function Home() {
             <SectionTitle
               title='Running low'
               link='All stock'
-              onPress={() => router.navigate('/stock?filter=low')}
+              onPress={() => router.navigate('/stock?filter=all')}
             />
             <Card>
               {!data.lowStockItems.length && (
@@ -200,9 +207,9 @@ export default function Home() {
               {data.lowStockItems.map((item, index) => (
                 <Fragment key={item._id}>
                   {index > 0 && <Separator />}
-                  <ListRow
+                  <TwoLineRow
                     title={item.name}
-                    subtitle={pricePer(item.sellingPrice, item.units)}
+                    detail={pricePer(item.sellingPrice, item.units)}
                     onPress={() =>
                       router.push('/stock/' + item._id + '/adjust')
                     }
@@ -211,7 +218,7 @@ export default function Home() {
                         <Icon as={Box} size={21} className='text-body' />
                       </Tile>
                     }
-                    trailing={
+                    aside={
                       <LowBadge value={item.quantity} units={item.units} />
                     }
                   />
@@ -229,22 +236,18 @@ export default function Home() {
               {data.recentSales.map((bill, index) => (
                 <Fragment key={bill._id}>
                   {index > 0 && <Separator />}
-                  <ListRow
+                  <TwoLineRow
                     title={
                       bill.customerInfo.companyName || bill.customerInfo.name
                     }
                     onPress={() => router.push(`/bills/${bill._id}`)}
-                    subtitle={
+                    detail={
                       '#' + bill.invoiceNumber + ' · ' + formatDate(bill.date)
                     }
-                    trailing={
-                      <>
-                        <Text variant='amount' numberOfLines={1}>
-                          {money(bill.totalAmount)}
-                        </Text>
-                        <StatusBadge status={bill.status} />
-                      </>
+                    aside={
+                      <Text variant='amount'>{money(bill.totalAmount)}</Text>
                     }
+                    asideDetail={<StatusBadge status={bill.status} />}
                   />
                 </Fragment>
               ))}
