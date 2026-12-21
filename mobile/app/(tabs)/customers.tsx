@@ -89,7 +89,7 @@ export default function Customers() {
   return (
     <TabScreen label='New customer' onPress={() => setSheetOpen(true)}>
       <View className='gap-4 px-5 pt-5 pb-3'>
-        {/* With the keyboard up at a large font, the title would leave no room for a whole result. */}
+        {/* With the keyboard up at a large font, the title and total would leave no room for a whole result. */}
         {!keyboardOpen && <Text variant='title'>Customers</Text>}
         <SearchBox
           label='Search customers'
@@ -120,7 +120,7 @@ export default function Customers() {
         )}
         ListHeaderComponent={
           <View className='gap-3 pb-3'>
-            {summary && (
+            {summary && !keyboardOpen && (
               <View className='flex-row flex-wrap items-center justify-between gap-x-3'>
                 <Text variant='label' className='text-body text-sm'>
                   {search.search
