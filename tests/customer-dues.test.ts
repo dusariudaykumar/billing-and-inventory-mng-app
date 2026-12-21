@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import Customer from '@/models/customers/customer.model';
 import {
   createStoreClient,
   setUpTestApp,
@@ -51,6 +52,10 @@ const addBill = async (
   return response.body.data;
 };
 
+/** Old data: customers deleted while they still owed, before the server refused that. */
+const deleteBeforeTheOwingRule = (customer: { _id: string }) =>
+  Customer.updateOne({ _id: customer._id }, { $set: { isActive: false } });
+
 /** Ravi owes on two bills, Sita paid everything, Gopal has no bills, and a deleted customer still owes. */
 const addShop = async () => {
   const ravi = await addCustomer('Ravi Borewells', '9876543210');
@@ -62,9 +67,7 @@ const addShop = async () => {
   await addBill(ravi, 300, 300, '2026-12-19T10:00:00.000Z');
   await addBill(sita, 800, 800, '2026-11-21T10:00:00.000Z');
   await addBill(gone, 700, 0, '2026-12-01T10:00:00.000Z');
-  expect(
-    (await store.call('DELETE', `/api/customers?id=${gone._id}`)).status
-  ).toBe(200);
+  await deleteBeforeTheOwingRule(gone);
   return { ravi, sita, gopal };
 };
 
@@ -93,7 +96,12 @@ describe('listing customers with their dues', () => {
       lastBillDate: '2026-12-19T10:00:00.000Z',
     });
     expect(totalResults).toBe(2);
-    expect(summary).toEqual({ owing: 2, all: 4, totalDue: 5100 });
+    expect(summary).toEqual({
+      owing: 2,
+      all: 4,
+      totalDue: 5800,
+      deletedCustomersDue: 700,
+    });
   });
 
   it('lists every active customer by name, with no dues for those who paid or never bought', async () => {
@@ -116,7 +124,12 @@ describe('listing customers with their dues', () => {
       bills: 1,
       lastBillDate: '2026-11-21T10:00:00.000Z',
     });
-    expect(summary).toEqual({ owing: 1, all: 3, totalDue: 1100 });
+    expect(summary).toEqual({
+      owing: 1,
+      all: 3,
+      totalDue: 1800,
+      deletedCustomersDue: 700,
+    });
 
     const first = await store.call(
       'GET',
@@ -164,8 +177,9 @@ describe('listing customers with their dues', () => {
     ).toEqual(['Ravi Borewells']);
     expect(response.body.data.summary).toEqual({
       owing: 1,
-      all: 1,
-      totalDue: 1100,
+      all: 3,
+      totalDue: 1800,
+      deletedCustomersDue: 700,
     });
   });
 
@@ -245,6 +259,42 @@ describe('the dashboard', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data.stats.customersWithDuesCount).toBe(1);
+  });
+});
+
+describe('the total to collect', () => {
+  const totals = async () => {
+    const [dashboard, customers] = await Promise.all([
+      store.call('GET', '/api/dashboard'),
+      store.call('GET', '/api/customers?withDues=true&filter=due'),
+    ]);
+    expect(dashboard.status).toBe(200);
+    expect(customers.status).toBe(200);
+    return {
+      home: {
+        totalDue: dashboard.body.data.stats.totalDue,
+        owing: dashboard.body.data.stats.customersWithDuesCount,
+      },
+      customers: customers.body.data.summary,
+    };
+  };
+
+  it('stays the same on Home and Customers when a customer who owes was deleted', async () => {
+    const ravi = await addCustomer('Ravi Borewells', '9876543210');
+    const sita = await addCustomer('Sita Quarries', '9000000002');
+    await addBill(ravi, 1000, 400, '2026-12-02T10:00:00.000Z');
+    await addBill(sita, 800, 0, '2026-12-03T10:00:00.000Z');
+    expect(await totals()).toEqual({
+      home: { totalDue: 1400, owing: 2 },
+      customers: { owing: 2, all: 2, totalDue: 1400, deletedCustomersDue: 0 },
+    });
+
+    await deleteBeforeTheOwingRule(sita);
+
+    expect(await totals()).toEqual({
+      home: { totalDue: 1400, owing: 1 },
+      customers: { owing: 1, all: 1, totalDue: 1400, deletedCustomersDue: 800 },
+    });
   });
 });
 

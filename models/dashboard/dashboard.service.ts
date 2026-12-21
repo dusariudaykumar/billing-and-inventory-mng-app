@@ -1,6 +1,6 @@
 // models/dashboard/dashboard.service.ts
 import Customer from '@/models/customers/customer.model';
-import { countCustomersWithDues } from '@/models/customers/customer.service';
+import { getStoreDues } from '@/models/customers/customer.service';
 import Inventory from '@/models/inventory/inventory.model';
 import { InvoiceStatus } from '@/models/sales/interface';
 import Sales from '@/models/sales/sales.modal';
@@ -16,11 +16,11 @@ import mongoose from 'mongoose';
  */
 export const fetchDashboardData = async (storeId: mongoose.Types.ObjectId) => {
   const [
-    { totalRevenue, totalDue, revenueStatus },
+    { totalRevenue, revenueStatus },
     totalCustomers,
     totalItems,
     customersWithDues,
-    customersWithDuesCount,
+    storeDues,
     monthlySalesData,
     recentSales,
     lowStockItems,
@@ -29,7 +29,7 @@ export const fetchDashboardData = async (storeId: mongoose.Types.ObjectId) => {
     Customer.countDocuments({ isActive: true, storeId }),
     Inventory.countDocuments({ isActive: true, storeId }),
     getCustomersWithDues(storeId),
-    countCustomersWithDues(storeId),
+    getStoreDues(storeId),
     getMonthlySalesData(storeId, Number(toIndiaDay(new Date()).slice(0, 4))),
     getRecentSales(storeId),
     getLowStockItems(storeId),
@@ -37,11 +37,11 @@ export const fetchDashboardData = async (storeId: mongoose.Types.ObjectId) => {
 
   return {
     totalRevenue,
-    totalDue,
+    totalDue: storeDues.totalDue,
     totalCustomers,
     totalItems,
     customersWithDues,
-    customersWithDuesCount,
+    customersWithDuesCount: storeDues.owingCustomers,
     monthlySalesData,
     revenueStatus,
     recentSales,
@@ -59,21 +59,18 @@ const getSalesTotals = async (storeId: mongoose.Types.ObjectId) => {
   const totalsByStatus = await Sales.aggregate<{
     _id: string;
     revenue: number;
-    due: number;
   }>([
     { $match: { isActive: true, storeId } },
     {
       $group: {
         _id: '$status',
         revenue: { $sum: '$totalAmount' },
-        due: { $sum: '$dueAmount' },
       },
     },
   ]);
 
   return {
     totalRevenue: totalsByStatus.reduce((sum, row) => sum + row.revenue, 0),
-    totalDue: totalsByStatus.reduce((sum, row) => sum + row.due, 0),
     revenueStatus: REVENUE_CHART_STATUSES.map((status) => ({
       name: status,
       value: totalsByStatus.find((row) => row._id === status)?.revenue ?? 0,

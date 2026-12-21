@@ -158,7 +158,7 @@ export const getCustomersWithDues = async (
     ...(billsByCustomer.get(customer._id.toString()) ?? NO_BILLS),
   });
 
-  const [owing, allCount] = await Promise.all([
+  const [owing, matchingCount, storeCount, storeDues] = await Promise.all([
     Customer.find({ ...customerFilter, _id: { $in: owingIds } })
       .lean()
       .then((customers) =>
@@ -171,6 +171,8 @@ export const getCustomersWithDues = async (
           )
       ),
     Customer.countDocuments(customerFilter),
+    Customer.countDocuments({ isActive: true, storeId }),
+    getStoreDues(storeId),
   ]);
 
   const skip = (page - 1) * limit;
@@ -185,7 +187,7 @@ export const getCustomersWithDues = async (
             .limit(limit)
             .lean()
         ).map(withBills);
-  const count = filter === 'due' ? owing.length : allCount;
+  const count = filter === 'due' ? owing.length : matchingCount;
 
   return {
     customers,
@@ -193,22 +195,26 @@ export const getCustomersWithDues = async (
     currentPage: page,
     totalResults: count,
     summary: {
-      owing: owing.length,
-      all: allCount,
-      totalDue: roundToPaise(
-        owing.reduce((sum, customer) => sum + customer.dueAmount, 0)
-      ),
+      owing: storeDues.owingCustomers,
+      all: storeCount,
+      totalDue: storeDues.totalDue,
+      deletedCustomersDue: storeDues.deletedCustomersDue,
     },
   };
 };
 
-/** Skips deleted customers, so the count matches the app's Owe money list. */
-export const countCustomersWithDues = async (
-  storeId: mongoose.Types.ObjectId
-) => {
-  const [result] = await Sales.aggregate<{ count: number }>([
+/**
+ * What the store has to collect: every unpaid bill, also of deleted customers, and the part
+ * that deleted customers owe. Counts only customers who are not deleted.
+ */
+export const getStoreDues = async (storeId: mongoose.Types.ObjectId) => {
+  const [result] = await Sales.aggregate<{
+    totalDue: number;
+    deletedCustomersDue: number;
+    owingCustomers: number;
+  }>([
     { $match: { storeId, isActive: true, dueAmount: { $gt: 0 } } },
-    { $group: { _id: '$customerId' } },
+    { $group: { _id: '$customerId', dueAmount: { $sum: '$dueAmount' } } },
     {
       $lookup: {
         from: Customer.collection.name,
@@ -221,10 +227,23 @@ export const countCustomersWithDues = async (
         as: 'customer',
       },
     },
-    { $match: { 'customer.0': { $exists: true } } },
-    { $count: 'count' },
+    { $addFields: { isDeleted: { $eq: [{ $size: '$customer' }, 0] } } },
+    {
+      $group: {
+        _id: null,
+        totalDue: { $sum: '$dueAmount' },
+        deletedCustomersDue: {
+          $sum: { $cond: ['$isDeleted', '$dueAmount', 0] },
+        },
+        owingCustomers: { $sum: { $cond: ['$isDeleted', 0, 1] } },
+      },
+    },
   ]);
-  return result?.count ?? 0;
+  return {
+    totalDue: roundToPaise(result?.totalDue ?? 0),
+    deletedCustomersDue: roundToPaise(result?.deletedCustomersDue ?? 0),
+    owingCustomers: result?.owingCustomers ?? 0,
+  };
 };
 
 export const getRecentPaidSales = async (
