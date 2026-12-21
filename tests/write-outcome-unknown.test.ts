@@ -94,10 +94,11 @@ describe('VF-003 a bill save that passes the deadline while MongoDB is paused', 
 describe('VF-003 a single write whose retry finds no server', () => {
   // The driver retries a write after a network error and, when no server answers, throws the server-selection error alone.
   const replyTo = async (method: string, error: unknown) => {
-    const { sendErrorResponse } = await import('@/lib/api-error');
+    const { markIfRouteWrites, sendErrorResponse } = await import(
+      '@/lib/api-error'
+    );
     const reply: { status?: number; body?: any } = {};
     const res: any = {
-      req: { method },
       status: (status: number) => {
         reply.status = status;
         return res;
@@ -107,6 +108,7 @@ describe('VF-003 a single write whose retry finds no server', () => {
         return res;
       },
     };
+    markIfRouteWrites({ method } as any, res, ['PATCH']);
     sendErrorResponse(res, error, 'test');
     return [reply.status, reply.body.message];
   };

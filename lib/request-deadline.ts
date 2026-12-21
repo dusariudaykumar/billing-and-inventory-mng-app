@@ -1,7 +1,9 @@
 import {
   DATABASE_UNAVAILABLE_MESSAGE,
-  isWriteRequest,
+  markIfRouteWrites,
+  mayRequestWrite,
   WRITE_MAY_BE_SAVED_MESSAGE,
+  WritingMethod,
 } from '@/lib/api-error';
 import logger from '@/lib/logger';
 import { NextApiRequest, NextApiResponse } from 'next';
@@ -19,9 +21,15 @@ const ignoreLaterWrites = (res: NextApiResponse) => {
   res.end = () => res;
 };
 
+export interface RouteWrites {
+  // The methods of this route that may write to the database; only they get the 504 "may already be saved".
+  writingMethods: readonly WritingMethod[];
+}
+
 export const withRequestDeadline =
-  (handler: ApiHandler) =>
+  (handler: ApiHandler, { writingMethods }: RouteWrites) =>
   async (req: NextApiRequest, res: NextApiResponse) => {
+    markIfRouteWrites(req, res, writingMethods);
     let timer: NodeJS.Timeout | undefined;
     const deadline = new Promise<'late'>((resolve) => {
       timer = setTimeout(() => resolve('late'), REQUEST_DEADLINE_MS);
@@ -47,7 +55,7 @@ export const withRequestDeadline =
       'Request deadline:'
     );
     // The handler goes on and may still save the change, so a late write must not be told that nothing was saved.
-    if (isWriteRequest(req.method)) {
+    if (mayRequestWrite(res)) {
       res
         .status(504)
         .json({ success: false, message: WRITE_MAY_BE_SAVED_MESSAGE });

@@ -8,6 +8,7 @@ import {
   startReplicaSet,
   startTestApp,
   StoreClient,
+  TEST_USER,
   TestApp,
 } from './helpers/test-app';
 
@@ -55,6 +56,7 @@ describe('when the MongoDB connection hangs without closing', () => {
     proxy.hang();
     const responses = await Promise.all([
       timed(app.request('GET', '/api/auth', { bearerToken: token })),
+      timed(app.request('POST', '/api/auth', { body: TEST_USER })),
       timed(store.call('GET', '/api/sales')),
       timed(
         store.call(
@@ -93,6 +95,7 @@ describe('when the MongoDB connection hangs without closing', () => {
     expect(
       responses.map(({ status, body }) => ({ status, message: body?.message }))
     ).toEqual([
+      unreachable,
       unreachable,
       unreachable,
       mayBeSaved,

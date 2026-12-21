@@ -1,16 +1,17 @@
 import {
   DatabaseUnavailableError,
   isDatabaseUnavailable,
+  markIfRouteWrites,
   sendErrorResponse,
 } from '@/lib/api-error';
 import dbConnect from '@/lib/dbConnect';
-import { withRequestDeadline } from '@/lib/request-deadline';
+import { RouteWrites, withRequestDeadline } from '@/lib/request-deadline';
 import { getRequestToken } from '@/lib/request-token';
 import { verifyToken } from '@/lib/verifyToken';
 import { getUserFromToken } from '@/models/users/user.service';
 import { NextApiRequest, NextApiResponse } from 'next';
 
-interface WithAuthOptions {
+interface WithAuthOptions extends RouteWrites {
   // A route that waits on another service, such as an upload, must not get the database's 503 at 9 s.
   hasDatabaseDeadline?: boolean;
   // A removed user's token stays signed until it expires; routes that change who or what exists check the user is still there.
@@ -22,9 +23,11 @@ export function withAuth(
   {
     hasDatabaseDeadline = true,
     requiresExistingUser = false,
-  }: WithAuthOptions = {}
+    writingMethods,
+  }: WithAuthOptions
 ) {
   const authenticated = async (req: NextApiRequest, res: NextApiResponse) => {
+    markIfRouteWrites(req, res, writingMethods);
     const token = getRequestToken(req);
     if (!token) {
       return res.status(401).json({ success: false, message: 'Unauthorized' });
@@ -62,6 +65,6 @@ export function withAuth(
     }
   };
   return hasDatabaseDeadline
-    ? withRequestDeadline(authenticated)
+    ? withRequestDeadline(authenticated, { writingMethods })
     : authenticated;
 }
