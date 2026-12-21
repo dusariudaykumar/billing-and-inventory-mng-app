@@ -40,6 +40,9 @@ const schema = z
       context.addIssue({ code: 'custom', path: ['quantity'], message });
     }
   });
+// The server's refusal of a second item with the same name; it belongs under Item name.
+const itemExists = 'Item already exists in the inventory.';
+
 type ItemForm = z.input<typeof schema>;
 type SubmitValues = z.output<typeof schema>;
 
@@ -147,6 +150,9 @@ export function ItemSheet({
       if (loaded && 'status' in result.error && result.error.status === 409) {
         setConflictFrom(loaded.updatedAt);
       }
+      if (result.error.message === itemExists) {
+        form.setError('name', { type: 'server', message: itemExists });
+      }
       saving.current = false;
       return;
     }
@@ -163,6 +169,7 @@ export function ItemSheet({
       open={open}
       title={item ? 'Edit item' : 'New item'}
       busy={isLoading}
+      hasChanges={form.formState.isDirty}
       footer={
         <Button
           busy={isLoading}
@@ -185,7 +192,9 @@ export function ItemSheet({
         </Text>
       )}
       {loadError}
-      {error && <ErrorCard error={error} retry={save} />}
+      {error && error.message !== itemExists && (
+        <ErrorCard error={error} retry={save} />
+      )}
       <FormField control={form.control} name='name' label='Item name' sheet />
       <View className='flex-row items-start gap-3'>
         <View className='flex-1'>
@@ -228,7 +237,7 @@ export function ItemSheet({
         value={units}
         onValueChange={(value) => {
           if (value) {
-            form.setValue('units', value);
+            form.setValue('units', value, { shouldDirty: true });
             if (form.formState.isSubmitted) void form.trigger('quantity');
           }
         }}

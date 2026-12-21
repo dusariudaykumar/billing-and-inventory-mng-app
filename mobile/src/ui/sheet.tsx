@@ -1,7 +1,7 @@
 import {
   createContext,
+  useContext,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -23,13 +23,40 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { motion } from './motion';
 
-export const RevealFocusedInput = createContext<(() => void) | null>(null);
+type Measurable = Pick<React.ComponentRef<typeof View>, 'measureInWindow'>;
+
+/** Scrolls the given box (a whole form field) or else the focused input above the footer. */
+export const RevealFocusedInput = createContext<
+  ((box?: Measurable | null) => void) | null
+>(null);
+
+/** For a field built without FormField: keeps the whole box, message included, above the footer. */
+export function SheetFieldBox({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  const reveal = useContext(RevealFocusedInput);
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  return (
+    <View
+      ref={box}
+      className={className}
+      onLayout={() => reveal?.(box.current)}
+    >
+      {children}
+    </View>
+  );
+}
 
 export function Sheet({
   title,
   open,
   onClose,
   busy,
+  hasChanges,
   children,
   footer,
 }: {
@@ -37,6 +64,8 @@ export function Sheet({
   open: boolean;
   onClose: () => void;
   busy?: boolean;
+  /** Typed changes not saved yet: a swipe down or a tap outside then leaves the sheet open. */
+  hasChanges?: boolean;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -44,12 +73,18 @@ export function Sheet({
   const scroll = useRef<BottomSheetScrollViewMethods>(null);
   const footerBox = useRef<React.ComponentRef<typeof View>>(null);
   const scrollY = useRef(0);
+  const focusedField = useRef<Measurable | null>(null);
   const insets = useSafeAreaInsets();
-  function reveal() {
+  function reveal(box?: Measurable | null) {
+    if (box) focusedField.current = box;
     // Android pans the focused field above the keyboard, not above the Save footer.
-    const input = TextInput.State.currentlyFocusedInput();
-    if (!input || !footerBox.current) return;
-    input.measureInWindow((_x, inputY, _width, inputHeight) => {
+    const target: Measurable | null =
+      box ??
+      focusedField.current ??
+      TextInput.State.currentlyFocusedInput() ??
+      null;
+    if (!target || !footerBox.current) return;
+    target.measureInWindow((_x, inputY, _width, inputHeight) => {
       footerBox.current?.measureInWindow((_left, footerY) => {
         const hidden = inputY + inputHeight + 16 - footerY;
         if (hidden > 0) {
@@ -58,7 +93,8 @@ export function Sheet({
       });
     });
   }
-  const keyboardOpen = useKeyboardOpen(reveal);
+  const keyboardHeight = useKeyboardHeight();
+  const keyboardOpen = keyboardHeight > 0;
   const background = useResolveClassNames('bg-card rounded-[28px]');
   const handle = useResolveClassNames('h-[5px] w-10 bg-input');
   function close() {
@@ -80,7 +116,7 @@ export function Sheet({
           snapPoints={['100%']}
           enableDynamicSizing={false}
           topInset={insets.top}
-          enablePanDownToClose={!busy}
+          enablePanDownToClose={!busy && !hasChanges}
           keyboardBehavior='interactive'
           android_keyboardInputMode='adjustPan'
           keyboardBlurBehavior='restore'
@@ -113,20 +149,23 @@ export function Sheet({
               {...props}
               appearsOnIndex={0}
               disappearsOnIndex={-1}
-              pressBehavior={busy ? 'none' : 'close'}
+              pressBehavior={busy || hasChanges ? 'none' : 'close'}
             />
           )}
         >
           <BottomSheetScrollView
             ref={scroll}
+            // The keyboard room is laid out only now, so the field can scroll above the footer.
+            onContentSizeChange={() => keyboardOpen && reveal()}
             onScroll={(event) => {
               scrollY.current = event.nativeEvent.contentOffset.y;
             }}
             enableFooterMarginAdjustment={!!footer}
             keyboardShouldPersistTaps='handled'
             contentContainerClassName='grow gap-3 px-5'
+            // The sheet runs on under the keyboard; this room lets the last field scroll above it.
             contentContainerStyle={{
-              paddingBottom: footer ? 16 : insets.bottom + 20,
+              paddingBottom: (footer ? 16 : insets.bottom + 20) + keyboardHeight,
             }}
           >
             <View className='flex-row items-center justify-between gap-2'>
@@ -154,19 +193,17 @@ export function Sheet({
   );
 }
 
-function useKeyboardOpen(onShown: () => void) {
-  const [open, setOpen] = useState(false);
-  const shown = useEffectEvent(onShown);
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(0);
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => {
-      setOpen(true);
-      setTimeout(shown, 50);
-    });
-    const hide = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    const show = Keyboard.addListener('keyboardDidShow', (event) =>
+      setHeight(event.endCoordinates.height)
+    );
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
     return () => {
       show.remove();
       hide.remove();
     };
   }, []);
-  return open;
+  return height;
 }

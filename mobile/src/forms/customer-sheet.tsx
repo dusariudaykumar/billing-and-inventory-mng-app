@@ -68,6 +68,7 @@ export function CustomerSheet({
       open={open}
       title={customer ? 'Edit customer' : 'New customer'}
       busy={isLoading}
+      hasChanges={form.formState.isDirty}
       footer={
         <Button
           busy={isLoading}

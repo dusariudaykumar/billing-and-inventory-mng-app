@@ -20,7 +20,7 @@ import { ItemRoute, type ItemState } from '@/stock/item-route';
 import { isPieces, quantityError, roundQuantity } from '@/stock/quantity';
 import { ErrorCard } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
-import { Sheet } from '@/ui/sheet';
+import { Sheet, SheetFieldBox } from '@/ui/sheet';
 import { stackToaster, useToastOnUnmount } from '@/ui/toaster';
 
 type Action = 'Add' | 'Remove';
@@ -56,7 +56,11 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   const current = roundQuantity(item.quantity);
   const invalid =
     quantityError(amount, item.units) ??
-    (value <= 0 ? 'Enter a quantity above zero.' : undefined);
+    (value <= 0
+      ? 'Enter a quantity above zero.'
+      : action === 'Remove' && fresh && value > current
+        ? `Only ${formatQuantity(current)} ${unit} in stock.`
+        : undefined);
   const change = action === 'Remove' ? -value : value;
   const after = roundQuantity(current + change);
 
@@ -67,7 +71,8 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   }
   function step(by: number) {
     void Haptics.selectionAsync();
-    edit(String(Math.max(0, roundQuantity((invalid ? 0 : value) + by))));
+    const typed = quantityError(amount, item.units) ? 0 : value;
+    edit(String(Math.max(0, roundQuantity(typed + by))));
   }
   async function save() {
     if (invalid || !fresh || saving.current) return;
@@ -89,10 +94,11 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
       open
       title='Change stock'
       busy={isLoading}
+      hasChanges={amount !== ''}
       footer={
-        !error && (
+        !unknown && (
           <Button
-            disabled={!!invalid || !fresh}
+            disabled={!!invalid || !fresh || !!error}
             busy={isLoading}
             onPress={save}
           >
@@ -116,7 +122,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
           </Text>
         )}
       </View>
-      <View className='gap-5'>
+      <SheetFieldBox className='gap-5'>
         <View pointerEvents={locked ? 'none' : 'auto'} className='gap-5'>
           <ToggleGroup
             type='single'
@@ -239,7 +245,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
             </Text>
           </View>
         )}
-      </View>
+      </SheetFieldBox>
     </Sheet>
   );
 }
