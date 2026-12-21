@@ -13,6 +13,7 @@ import {
   STOCK_DECIMALS_MESSAGE,
 } from '@/lib/stock-quantity';
 import {
+  deletedBillInvoiceNumberMessage,
   DISCOUNT_BELOW_ZERO_MESSAGE,
   INVOICE_NUMBER_LENGTH_MESSAGE,
   isAboveMaxBillTotal,
@@ -45,6 +46,7 @@ import {
 } from '@/models/sales/interface';
 import {
   buildAddPaymentUpdate,
+  checkBillAmounts,
   getInvoiceBalance,
   paiseOf,
   paymentFingerprintOf,
@@ -489,14 +491,13 @@ export const toCheckedBillNumbers = <T extends Partial<ISales>>(body: T): T => {
 const EDGE_SPACES =
   '[\\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*';
 
-// The storeId index bounds the scan to one store.
+// Deleted bills count too: a number is never used twice in a store. The storeId index bounds the scan to one store.
 export const usedInvoiceNumberFilter = (
   storeId: mongoose.Types.ObjectId,
   invoiceNumber: string,
   exceptInvoiceId?: mongoose.Types.ObjectId
 ) => ({
   storeId,
-  isActive: true,
   invoiceNumber: {
     $regex: `^${EDGE_SPACES}${cleanParam(invoiceNumber)}${EDGE_SPACES}$`,
   },
@@ -522,18 +523,21 @@ const lockStoreBillNumbers = async (
   }
 };
 
-const refuseCustomerOutsideStore = async (
+/** Writes the bill's customer, so the save conflicts with that customer's delete; refuses a customer who is not one of the store's. */
+const lockStoreCustomer = async (
   storeId: mongoose.Types.ObjectId,
   customerId: unknown,
   session: ClientSession
 ) => {
   const isStoreCustomer =
     mongoose.isObjectIdOrHexString(customerId) &&
-    (await Customer.exists({
-      _id: customerId,
-      storeId,
-      isActive: true,
-    }).session(session));
+    (
+      await Customer.updateOne(
+        { _id: customerId, storeId, isActive: true },
+        { $inc: { billLock: 1 } },
+        { session, timestamps: false }
+      )
+    ).matchedCount === 1;
   if (!isStoreCustomer) {
     throw new ApiRequestError(400, CUSTOMER_NOT_IN_STORE_MESSAGE);
   }
@@ -545,12 +549,20 @@ const refuseUsedInvoiceNumber = async (
   session: ClientSession,
   exceptInvoiceId?: mongoose.Types.ObjectId
 ) => {
-  const used = await Sales.exists(
-    usedInvoiceNumberFilter(storeId, invoiceNumber, exceptInvoiceId)
-  ).session(session);
-  if (used) {
-    throw new ApiRequestError(409, usedInvoiceNumberMessage(invoiceNumber));
-  }
+  const used = await Sales.findOne(
+    usedInvoiceNumberFilter(storeId, invoiceNumber, exceptInvoiceId),
+    { isActive: 1 }
+  )
+    .sort({ isActive: -1 })
+    .session(session)
+    .lean();
+  if (!used) return;
+  throw new ApiRequestError(
+    409,
+    used.isActive
+      ? usedInvoiceNumberMessage(invoiceNumber)
+      : deletedBillInvoiceNumberMessage(invoiceNumber)
+  );
 };
 
 const isUsedInvoiceNumberError = (error: unknown) =>
@@ -560,13 +572,12 @@ const isUsedInvoiceNumberError = (error: unknown) =>
 
 const PLAIN_DIGITS = `^${EDGE_SPACES}\\d+${EDGE_SPACES}$`;
 
-/** The highest plain-digit bill number of the store plus one, as wide as that number ("0250" gives "0251"); null when that is too long to save. */
+/** The highest plain-digit number of the store's bills, deleted ones included, plus one, as wide as that number ("0250" gives "0251"); null when that is too long to save. */
 export const getNextInvoiceNumber = async (
   storeId: mongoose.Types.ObjectId
 ): Promise<string | null> => {
   const savedNumbers: string[] = await Sales.distinct('invoiceNumber', {
     storeId,
-    isActive: true,
     invoiceNumber: { $regex: PLAIN_DIGITS },
   });
   let highest: { value: bigint; width: number } | undefined;
@@ -640,12 +651,18 @@ export const createInvoice = async (
   const invoiceNumber = normaliseInvoiceNumber(payload.invoiceNumber);
   const balance = getInvoiceBalance(totalAmount, customerPaid);
   const formattedItems = formatItems(items);
+  checkBillAmounts({
+    lines: formattedItems,
+    savedLines: [],
+    discount: info.discount ?? 0,
+    totalAmount,
+  });
 
   try {
     return await runInTransaction(async (session) => {
       await lockStoreBillNumbers(storeId, session);
       await refuseUsedInvoiceNumber(storeId, invoiceNumber, session);
-      await refuseCustomerOutsideStore(storeId, customerId, session);
+      await lockStoreCustomer(storeId, customerId, session);
       await moveStock(storeId, { sold: formattedItems }, session);
       const [created] = await Sales.create(
         [
@@ -719,7 +736,7 @@ export const updateInvoice = async (
       payload.customerId !== undefined &&
       String(payload.customerId) !== existing.customerId.toString()
     ) {
-      await refuseCustomerOutsideStore(storeId, payload.customerId, session);
+      await lockStoreCustomer(storeId, payload.customerId, session);
     }
     Object.assign(
       changes,
@@ -728,8 +745,17 @@ export const updateInvoice = async (
         payload.customerPaid ?? existing.customerPaid
       )
     );
-    if (payload.items) {
-      changes.items = formatItems(payload.items);
+    if (payload.items) changes.items = formatItems(payload.items);
+    // Without a new total, the controller has let through no new lines or discount, so the saved total stays.
+    if (payload.totalAmount !== undefined) {
+      checkBillAmounts({
+        lines: changes.items ?? existing.items,
+        savedLines: existing.items,
+        discount: payload.discount ?? existing.discount ?? 0,
+        totalAmount: payload.totalAmount,
+      });
+    }
+    if (changes.items) {
       await moveStock(
         storeId,
         { sold: changes.items, returned: existing.items },

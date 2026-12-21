@@ -7,10 +7,9 @@ import Sales from '@/models/sales/sales.modal';
 import { getUnpaidInvoicesByCustomerId } from '@/models/sales/sales.service';
 import {
   createCustomer,
-  deleteCustomer,
+  deleteCustomerWithoutDues,
   getAllCustomers,
   getCustomerById,
-  getCustomerDue,
   getCustomersWithDues,
   getRecentPaidSales,
   isCustomerExists,
@@ -19,15 +18,6 @@ import {
 import { ICustomer } from 'models/customers/interface';
 import mongoose from 'mongoose';
 import { NextApiRequest, NextApiResponse } from 'next';
-
-/** "₹9,170", or "₹850.50" when there are paise. */
-const rupees = (amount: number) =>
-  new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
 
 /**
  * Handles fetching all customers with optional search and pagination.
@@ -336,27 +326,7 @@ export const deleteCustomerHandler = async (
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
 
-    const existingCustomer = await getCustomerById(storeObjectId, id as string);
-    if (!existingCustomer) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Customer not found' });
-    }
-
-    const { dueAmount, dueBills } = await getCustomerDue(
-      storeObjectId,
-      id as string
-    );
-    if (dueBills > 0) {
-      return res.status(409).json({
-        success: false,
-        message: `This customer owes ${rupees(dueAmount)} on ${dueBills} ${
-          dueBills === 1 ? 'bill' : 'bills'
-        }. Clear the dues before you delete the customer.`,
-      });
-    }
-
-    await deleteCustomer(storeObjectId, id as string);
+    await deleteCustomerWithoutDues(storeObjectId, id as string);
     return res
       .status(200)
       .json({ success: true, message: 'Customer deleted successfully' });

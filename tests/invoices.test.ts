@@ -1,3 +1,4 @@
+import { getBillTotals } from '@/helpers/invoice-amounts';
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -538,7 +539,7 @@ describe('old bills with an item that was later removed from stock', () => {
         ...invoice.items,
         ...store.invoiceBody(customer, [{ item, quantity: 1 }]).items,
       ],
-      totalAmount: 150,
+      totalAmount: 100,
       updatedAt: invoice.updatedAt,
     });
 
@@ -642,7 +643,7 @@ describe('bills sold in KG', () => {
       const edited = await store.call('PUT', `/api/sales?id=${invoiceId}`, {
         items: store.invoiceBody(customer, [{ item: kgItem, quantity: 0.3 }])
           .items,
-        totalAmount: 300,
+        totalAmount: 15,
         updatedAt: invoice.updatedAt,
       });
       expect(edited.status).toBe(200);
@@ -679,26 +680,43 @@ describe('bills sold in KG', () => {
       { _id: kgItem._id },
       { $set: { quantity: 1.001 - 0.3005 } }
     );
-    const saveLines = async (quantities: number[], notes?: string) => {
+    // As the phone does: the saved line goes back as it was loaded, and a new or changed line is priced by the line rule.
+    const saveLines = async (
+      newQuantities: number[],
+      {
+        keepSavedLine = false,
+        notes,
+      }: { keepSavedLine?: boolean; notes?: string } = {}
+    ) => {
       const invoice = (await store.call('GET', `/api/sales?id=${invoiceId}`))
         .body.data;
-      return store.call('PUT', `/api/sales?id=${invoiceId}`, {
-        items: store.invoiceBody(
+      const items = [
+        ...(keepSavedLine ? invoice.items : []),
+        ...store.invoiceBody(
           customer,
-          quantities.map((quantity) => ({ item: kgItem, quantity }))
+          newQuantities.map((quantity) => ({ item: kgItem, quantity }))
         ).items,
-        totalAmount: 300,
+      ];
+      return store.call('PUT', `/api/sales?id=${invoiceId}`, {
+        items,
+        totalAmount: getBillTotals(
+          items.map((line: { amount: number }) => line.amount),
+          0
+        ).afterDiscountTotalAmount,
         notes,
         updatedAt: invoice.updatedAt,
       });
     };
 
-    const unchanged = await saveLines([0.3005], 'Vehicle number fixed');
+    const unchanged = await saveLines([], {
+      keepSavedLine: true,
+      notes: 'Vehicle number fixed',
+    });
     expect(unchanged.status).toBe(200);
     expect(unchanged.body.data.notes).toBe('Vehicle number fixed');
     expect(await store.getStock(kgItem._id)).toBe(1.001 - 0.3005);
 
-    const addedLine = await saveLines([0.3005, 0.3005]);
+    const addedLine = await saveLines([0.3005], { keepSavedLine: true });
     expect(addedLine.status).toBe(400);
     expect(addedLine.body.message).toBe(
       `The quantity of ${kgItem.name} can have at most 3 decimal places (1 gram in KG).`

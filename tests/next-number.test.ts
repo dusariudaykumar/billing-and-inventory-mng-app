@@ -115,7 +115,7 @@ describe('VX-9 next bill number', () => {
     );
   });
 
-  it('a deleted bill frees its number, and the next number goes back', async () => {
+  it('a deleted bill keeps its number, and the next number goes past it', async () => {
     const store = createStoreClient(setup.app, setup.token);
     const customer = await store.addCustomer();
     const item = await store.addItem({ quantity: 100 });
@@ -140,6 +140,7 @@ describe('VX-9 next bill number', () => {
     console.log(
       `[VX-9d] saved 0250, 0251; deleted 0251 (${removed.status}); next = ${next}; new bill with it: ${reused.status}`
     );
+    expect([next, reused.status]).toEqual(['0252', 201]);
   });
 });
 

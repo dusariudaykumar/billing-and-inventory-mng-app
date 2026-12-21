@@ -1,9 +1,11 @@
+import { ApiRequestError } from '@/lib/api-error';
+import { runInTransaction } from '@/lib/transaction';
 import Customer from 'models/customers/customer.model';
 import { ICustomer } from 'models/customers/interface';
 import { InvoiceStatus } from 'models/sales/interface';
 import { toPaise } from 'models/sales/invoice-money';
 import Sales from 'models/sales/sales.modal';
-import mongoose from 'mongoose';
+import mongoose, { ClientSession } from 'mongoose';
 
 /**
  * Retrieves all customers based on query, pagination, and sorting.
@@ -94,23 +96,46 @@ export const updateCustomer = async (
   });
 };
 
-/**
- * Deletes a customer by ID.
- */
-export const deleteCustomer = async (
+/** "₹9,170", or "₹850.50" when there are paise. */
+const rupees = (amount: number) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+
+/** Deletes a customer who owes nothing; a bill saved for them at the same moment conflicts with the write, so one of the two is retried and sees the other. */
+export const deleteCustomerWithoutDues = async (
   storeId: mongoose.Types.ObjectId,
   id: string
-) => {
-  return await Customer.findOneAndUpdate(
-    { _id: id, storeId },
-    { $set: { isActive: false } }
-  );
-};
+) =>
+  runInTransaction(async (session) => {
+    const customer = await Customer.exists({ _id: id, storeId }).session(
+      session
+    );
+    if (!customer) throw new ApiRequestError(404, 'Customer not found');
+    const { dueAmount, dueBills } = await getCustomerDue(storeId, id, session);
+    if (dueBills > 0) {
+      throw new ApiRequestError(
+        409,
+        `This customer owes ${rupees(dueAmount)} on ${dueBills} ${
+          dueBills === 1 ? 'bill' : 'bills'
+        }. Clear the dues before you delete the customer.`
+      );
+    }
+    await Customer.updateOne(
+      { _id: id, storeId },
+      { $set: { isActive: false } },
+      { session }
+    );
+  });
 
 /** What one customer still owes, over their active bills. */
 export const getCustomerDue = async (
   storeId: mongoose.Types.ObjectId,
-  customerId: string
+  customerId: string,
+  session?: ClientSession
 ) => {
   const [result] = await Sales.aggregate<{
     dueAmount: number;
@@ -131,7 +156,7 @@ export const getCustomerDue = async (
         dueBills: { $sum: 1 },
       },
     },
-  ]);
+  ]).session(session ?? null);
   return {
     dueAmount: roundToPaise(result?.dueAmount ?? 0),
     dueBills: result?.dueBills ?? 0,
