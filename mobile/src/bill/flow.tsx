@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
+  Keyboard,
   Pressable,
   ScrollView,
   View,
@@ -24,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { motion } from '@/ui/motion';
-import { Sheet } from '@/ui/sheet';
+import { Sheet, useKeyboardHeight } from '@/ui/sheet';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { Tile } from '@/ui/list';
 import { readPaise, rupeesText } from '@/numbers';
@@ -142,6 +143,7 @@ export function BillFlow({
   const scrollY = useRef(0);
   const stepScrollY = useRef<Partial<Record<Step, number>>>({});
   const [removed, setRemoved] = useState<RemovedLine | null>(null);
+  const keyboardHeight = useKeyboardHeight();
   const [hiddenAmount, setHiddenAmount] = useState<string | null>(null);
   const [create, created] = api.useCreateInvoiceMutation();
   const [save, saved] = api.useUpdateInvoiceMutation();
@@ -204,7 +206,9 @@ export function BillFlow({
   function scrollIntoView(target: Measurable, keepInView?: Measurable) {
     scrollBox.current?.measureInWindow((_x, top, _width, height) => {
       target.measureInWindow((_left, targetY, _w, targetHeight) => {
-        const bottom = top + height - 12;
+        // The keyboard covers the bill instead of shrinking it, so its top is the visible bottom.
+        const keyboardTop = Keyboard.metrics()?.screenY ?? Infinity;
+        const bottom = Math.min(top + height, keyboardTop) - 12;
         const below = targetY + targetHeight - bottom;
         const above = top + 12 - targetY;
         const apply = (limit: number) => {
@@ -460,7 +464,9 @@ export function BillFlow({
           scrollY.current = event.nativeEvent.contentOffset.y;
         }}
         scrollEventThrottle={32}
-        contentContainerClassName='gap-4 py-5 pb-8'
+        contentContainerClassName='gap-4 pt-5'
+        // Room under the last row so anything can scroll above the open keyboard.
+        contentContainerStyle={{ paddingBottom: 32 + keyboardHeight }}
       >
         <Animated.View key={step} entering={Entering.duration(motion.progress)}>
           {step === 0 && (

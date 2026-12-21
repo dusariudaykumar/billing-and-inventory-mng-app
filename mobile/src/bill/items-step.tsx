@@ -18,7 +18,7 @@ import Trash2 from 'lucide-react-native/icons/trash-2';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
-import { isKg, money, unitLabel } from '@/format';
+import { isKg, money } from '@/format';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -43,6 +43,7 @@ import {
   countText,
   LineName,
   rateText,
+  stockCountText,
   Stepper,
   useDebounced,
   useLatest,
@@ -59,12 +60,9 @@ function matchRank(name: string, query: string) {
 }
 
 function stockLabel(item: Item) {
-  if (item.quantity < 0) {
-    return `${countText(-item.quantity)} ${unitLabel(item.units)} short`;
-  }
   return item.quantity > 0 && item.quantity < 10
     ? `${countText(item.quantity)} left`
-    : `${countText(item.quantity)} in stock`;
+    : stockCountText(item.quantity, item.units);
 }
 
 // Add sits beside the name; price and stock get the full row width below, so neither is cut.
@@ -436,6 +434,14 @@ export function ItemsStep({
     </View>
   );
 
+  const chipRow = (
+    <AddChipRow
+      key='chips'
+      openNewItem={openNewItem}
+      openCustom={openCustom}
+    />
+  );
+
   return (
     <View className='gap-3.5'>
       <View ref={searchBox} collapsable={false} className='px-5'>
@@ -451,9 +457,11 @@ export function ItemsStep({
           }
         />
       </View>
-      <AddChipRow openNewItem={openNewItem} openCustom={openCustom} />
-      {/* Keyed blocks move instead of mounting again, so the lines do not replay their added-line flash. */}
-      {query ? [stockRows, billLines] : [billLines, stockRows]}
+      {/* Keyed blocks move instead of mounting again, so the lines do not replay their added-line flash.
+          While searching, matches come first so the best one shows above the keyboard. */}
+      {query
+        ? [stockRows, chipRow, billLines]
+        : [chipRow, billLines, stockRows]}
     </View>
   );
 }

@@ -26,7 +26,7 @@ import {
   type Line,
   type StockSnapshot,
 } from './draft';
-import { countText } from './parts';
+import { countText, stockCountText } from './parts';
 
 // FormField passes className straight to the input, so a bigger font must repeat its input classes.
 const bigInput =
@@ -198,7 +198,7 @@ function LineEditor({
       {line.kind === 'stock' && (
         <Text variant='hint' className='-mt-3'>
           {stock
-            ? `${countText(stock.quantity)} in stock · usual price ${money(
+            ? `${stockCountText(stock.quantity, stock.units)} · usual price ${money(
                 stock.sellingPrice
               )}`
             : lookup === 'loading'

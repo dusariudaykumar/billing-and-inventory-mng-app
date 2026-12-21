@@ -392,6 +392,13 @@ export function useDebounced(value: string, delay = 250) {
   return debounced;
 }
 
+/** Stock on hand; below zero it says how many are short, as on Home and Stock. */
+export function stockCountText(quantity: number, units: string) {
+  return quantity < 0
+    ? `${countText(-quantity)} ${unitLabel(units)} short`
+    : `${countText(quantity)} in stock`;
+}
+
 export function countText(count: number) {
   const exact = exactQuantity(count);
   return exact < 0 ? '\u2212' + -exact : String(exact);

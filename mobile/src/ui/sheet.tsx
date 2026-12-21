@@ -183,7 +183,7 @@ export function Sheet({
             keyboardShouldPersistTaps='handled'
             // Title and Close stay in view while a long form scrolls.
             stickyHeaderIndices={[0]}
-            contentContainerClassName='grow gap-3 px-5'
+            contentContainerClassName='gap-3 px-5'
             // The sheet runs on under the keyboard; this room lets the last field scroll above it.
             contentContainerStyle={{
               paddingBottom: (footer ? 16 : insets.bottom + 20) + keyboardHeight,
@@ -228,7 +228,7 @@ export function Sheet({
   );
 }
 
-function useKeyboardHeight() {
+export function useKeyboardHeight() {
   const [height, setHeight] = useState(0);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (event) =>
