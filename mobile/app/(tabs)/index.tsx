@@ -5,7 +5,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  Text,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -15,71 +14,95 @@ import UserRound from 'lucide-react-native/icons/user-round';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
 import { api } from '@/data/api';
 import { useSession } from '@/data/session';
-import { formatDate, money, startOfDay } from '@/format';
-import { IconButton } from '@/ui/controls';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Separator } from '@/components/ui/separator';
+import { Text } from '@/components/ui/text';
+import {
+  formatDate,
+  money,
+  indiaDay,
+  pricePer,
+  quantity,
+} from '@/format';
+import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { Divider, ListRow } from '@/ui/list';
-import { newBill, TabScreen } from '@/ui/tab-screen';
-import { color, ui } from '@/ui/theme';
+import { ListRow, Tile } from '@/ui/list';
+import { PaymentStatus } from '@/ui/payment-status';
+import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
 
 function useToday() {
-  const [midnight, setMidnight] = useState(startOfDay);
+  const [day, setDay] = useState(indiaDay);
   useEffect(() => {
-    const refresh = () => setMidnight(startOfDay());
-    const next = new Date(midnight);
-    next.setDate(next.getDate() + 1);
-    const timer = setTimeout(refresh, next.getTime() - Date.now() + 1);
+    const refresh = () => setDay(indiaDay());
+    const next = Date.parse(day + 'T00:00:00+05:30') + 86400000;
+    const timer = setTimeout(refresh, next - Date.now() + 1);
     const listener = AppState.addEventListener('change', refresh);
     return () => {
       clearTimeout(timer);
       listener.remove();
     };
-  }, [midnight]);
-  return midnight;
+  }, [day]);
+  return day;
 }
 
 function Header() {
   const store = useSession()?.store;
   return (
-    <View style={ui.spread}>
+    <View className='flex-row items-center justify-between gap-2'>
       <Pressable
         accessibilityRole='button'
         onPress={() => router.push('/stores')}
-        style={[
-          ui.row,
-          ui.card,
-          {
-            padding: 6,
-            paddingRight: 14,
-            borderRadius: 30,
-            gap: 8,
-            flexShrink: 1,
-          },
-        ]}
+        className='border-border bg-card shrink flex-row items-center gap-2 rounded-[30px] border p-1.5 pr-3.5'
       >
         <Image
           source={require('../../assets/mark.png')}
-          style={{ width: 34, height: 34, borderRadius: 17 }}
+          className='size-[34px] rounded-full'
         />
-        <Text numberOfLines={1} style={[ui.label, { flexShrink: 1 }]}>
+        <Text variant='label' numberOfLines={1} className='shrink'>
           {store?.name}
         </Text>
-        <ChevronDown size={18} color={color.ink} />
+        <Icon as={ChevronDown} size={18} />
       </Pressable>
-      <IconButton
-        icon={UserRound}
-        label='More'
+      <Button
+        size='icon'
+        variant='outline'
+        accessibilityLabel='More'
         onPress={() => router.push('/more')}
-      />
+      >
+        <Icon as={UserRound} size={22} />
+      </Button>
+    </View>
+  );
+}
+
+function SectionTitle({
+  title,
+  link,
+  onPress,
+}: {
+  title: string;
+  link: string;
+  onPress: () => void;
+}) {
+  return (
+    <View className='flex-row items-center justify-between gap-2'>
+      <Text variant='label'>{title}</Text>
+      <Text variant='link' onPress={onPress}>
+        {link}
+      </Text>
     </View>
   );
 }
 
 export default function Home() {
-  const midnight = useToday();
+  const day = useToday();
+  const date = new Date(day + 'T12:00:00');
   const { data, isLoading, error, refetch, isFetching } =
     api.useDashboardQuery();
-  const today = api.useTodayQuery(midnight);
+  const today = api.useTodayQuery(day);
   const loadError = error ?? today.error;
   function refresh() {
     refetch();
@@ -89,7 +112,7 @@ export default function Home() {
   return (
     <TabScreen label='New bill' onPress={newBill}>
       <ScrollView
-        contentContainerStyle={[ui.content, { paddingBottom: 104 }]}
+        contentContainerClassName={cn('gap-4 p-5', fabClearance)}
         refreshControl={
           <RefreshControl
             refreshing={!!data && isFetching}
@@ -98,8 +121,8 @@ export default function Home() {
         }
       >
         <Header />
-        <Text style={ui.hint}>
-          {new Date(midnight).toLocaleDateString('en-IN', {
+        <Text variant='hint'>
+          {date.toLocaleDateString('en-IN', {
             weekday: 'long',
             day: 'numeric',
             month: 'long',
@@ -108,122 +131,96 @@ export default function Home() {
         {loadError && <ErrorCard error={loadError} retry={refresh} />}
         {isLoading && <SkeletonRows />}
         {data && (
-          <View
-            style={{
-              backgroundColor: color.yellow,
-              borderRadius: 22,
-              padding: 18,
-              gap: 6,
-            }}
-          >
-            <Text style={ui.label}>To collect</Text>
+          <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
+            <Text variant='label'>To collect</Text>
             <Text
+              variant='title'
               adjustsFontSizeToFit
               numberOfLines={1}
-              style={[ui.title, { fontSize: 44 }]}
+              className='text-[44px] leading-[65px]'
             >
               {money(data.stats.totalDue)}
             </Text>
           </View>
         )}
         {today.currentData && (
-          <View style={[ui.card, { padding: 16, gap: 6 }]}>
-            <View style={ui.spread}>
-              <Text style={ui.label}>Bills created today</Text>
-              <Text style={ui.hint}>
-                {today.currentData.count}{' '}
-                {today.currentData.count === 1 ? 'bill' : 'bills'}
+          <Card className='gap-1.5 p-4'>
+            <View className='flex-row items-center justify-between gap-2'>
+              <Text variant='label'>Today</Text>
+              <Text variant='hint'>
+                {today.currentData.billCount}{' '}
+                {today.currentData.billCount === 1 ? 'bill' : 'bills'}
               </Text>
             </View>
-            <Text style={ui.title}>{money(today.currentData.total)}</Text>
-          </View>
+            <Text variant='title'>{money(today.currentData.totalAmount)}</Text>
+          </Card>
         )}
         {data && (
           <>
-            <MonthlySales months={data.monthlySalesData} date={midnight} />
-            <View style={ui.spread}>
-              <Text style={ui.label}>Running low</Text>
-              <Text style={ui.link} onPress={() => router.navigate('/stock')}>
-                All stock
-              </Text>
-            </View>
-            <View style={ui.card}>
+            <MonthlySales
+              months={data.monthlySalesData}
+              date={date.getTime()}
+            />
+            <SectionTitle
+              title='Running low'
+              link='All stock'
+              onPress={() => router.navigate('/stock')}
+            />
+            <Card>
               {!data.lowStockItems.length && (
                 <ListRow title='No items are running low.' />
               )}
               {data.lowStockItems.map((item, index) => (
                 <Fragment key={item._id}>
-                  {index > 0 && <Divider />}
+                  {index > 0 && <Separator />}
                   <ListRow
                     title={item.name}
-                    subtitle={money(item.sellingPrice) + ' / ' + item.units}
+                    subtitle={pricePer(item.sellingPrice, item.units)}
                     leading={
-                      <View style={ui.tile}>
-                        <Box color={color.text} size={21} />
-                      </View>
+                      <Tile>
+                        <Icon as={Box} size={21} className='text-body' />
+                      </Tile>
                     }
                     trailing={
-                      <Text
-                        style={[
-                          ui.label,
-                          {
-                            fontSize: 13,
-                            paddingVertical: 4,
-                            paddingHorizontal: 9,
-                            borderRadius: 16,
-                            color: item.quantity > 0 ? color.amber : color.red,
-                            backgroundColor:
-                              item.quantity > 0 ? color.cream : color.rose,
-                          },
-                        ]}
+                      <Badge
+                        variant={item.quantity > 0 ? 'warning' : 'destructive'}
                       >
-                        {item.quantity} left
-                      </Text>
+                        <Text>{quantity(item.quantity)} left</Text>
+                      </Badge>
                     }
                   />
                 </Fragment>
               ))}
-            </View>
+            </Card>
             <CollectFrom customers={data.customersWithDues} />
-            <View style={ui.spread}>
-              <Text style={ui.label}>Recent bills</Text>
-              <Text style={ui.link} onPress={() => router.navigate('/bills')}>
-                All bills
-              </Text>
-            </View>
-            <View style={ui.card}>
+            <SectionTitle
+              title='Recent bills'
+              link='All bills'
+              onPress={() => router.navigate('/bills')}
+            />
+            <Card>
               {!data.recentSales.length && <ListRow title='No bills yet.' />}
               {data.recentSales.map((bill, index) => (
                 <Fragment key={bill._id}>
-                  {index > 0 && <Divider />}
+                  {index > 0 && <Separator />}
                   <ListRow
-                    title={bill.customerInfo.name}
+                    title={
+                      bill.customerInfo.companyName || bill.customerInfo.name
+                    }
                     onPress={() => router.push(`/bills/${bill._id}`)}
                     subtitle={
                       '#' + bill.invoiceNumber + ' · ' + formatDate(bill.date)
                     }
                     trailing={
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={ui.amount}>{money(bill.totalAmount)}</Text>
-                        <Text
-                          style={[
-                            ui.hint,
-                            {
-                              color:
-                                bill.status === 'Paid'
-                                  ? color.green
-                                  : color.orange,
-                            },
-                          ]}
-                        >
-                          {bill.status}
-                        </Text>
+                      <View className='items-end'>
+                        <Text variant='amount'>{money(bill.totalAmount)}</Text>
+                        <PaymentStatus status={bill.status} />
                       </View>
                     }
                   />
                 </Fragment>
               ))}
-            </View>
+            </Card>
             <Totals data={data} />
           </>
         )}

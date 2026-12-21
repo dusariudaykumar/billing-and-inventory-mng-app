@@ -1,26 +1,46 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image,
   Keyboard,
   Pressable,
   ScrollView,
-  Text,
+  type ScrollViewInstance,
   View,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import LockKeyhole from 'lucide-react-native/icons/lock-keyhole';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
 import { api } from '@/data/api';
-import { signIn } from '@/data/session';
-import { Button, Field } from '@/ui/controls';
+import { expiredEmail, signIn } from '@/data/session';
 import { ErrorCard } from '@/ui/feedback';
-import { color, ui } from '@/ui/theme';
+import { FormField } from '@/ui/form-field';
+
+const schema = z.object({
+  name: z.string().trim(),
+  email: z.string().trim().min(1),
+  password: z.string().min(1),
+});
+type SignInForm = z.infer<typeof schema>;
 
 export default function SignIn() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const previousEmail = expiredEmail();
+  const form = useForm<SignInForm>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: '', email: previousEmail ?? '', password: '' },
+  });
+  const [name, email, password] = useWatch({
+    control: form.control,
+    name: ['name', 'email', 'password'],
+  });
+  const submitting = useRef(false);
   const [visible, setVisible] = useState(false);
-  const [name, setName] = useState('');
   const [register, setRegister] = useState(false);
   const [login, loginState] = api.useLoginMutation();
   const [signup, signupState] = api.useSignupMutation();
@@ -28,172 +48,141 @@ export default function SignIn() {
   const disabled = !email.trim() || !password || (register && !name.trim());
   const insets = useSafeAreaInsets();
   const compact = useWindowDimensions().height < 740;
+  const scroll = useRef<ScrollViewInstance>(null);
+  // On short phones the error card pushes the submit button below the screen edge.
+  useEffect(() => {
+    if (error) scroll.current?.scrollToEnd();
+  }, [error]);
 
   async function submit() {
     Keyboard.dismiss();
-    if (isLoading || disabled) return;
-    if (register) {
-      const result = await signup({
-        name: name.trim(),
-        email: email.trim(),
-        password,
+    if (submitting.current || disabled) return;
+    submitting.current = true;
+    const values = form.getValues();
+    try {
+      if (register) {
+        const result = await signup({
+          name: values.name.trim(),
+          email: values.email.trim(),
+          password: values.password,
+        });
+        if (result.data) setRegister(false);
+        return;
+      }
+      const result = await login({
+        email: values.email.trim(),
+        password: values.password,
       });
-      if (result.data) setRegister(false);
-      return;
+      if (result.data) signIn(result.data);
+    } finally {
+      submitting.current = false;
     }
-    const result = await login({ email: email.trim(), password });
-    if (result.data) signIn(result.data);
   }
   return (
     <ScrollView
+      ref={scroll}
       keyboardShouldPersistTaps='handled'
-      style={ui.screen}
-      contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + 20 }}
+      className='bg-background flex-1'
+      contentContainerClassName='grow'
+      contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
     >
       <View
-        style={{
-          backgroundColor: color.yellow,
-          padding: 24,
-          paddingTop: insets.top + (compact ? 16 : 36),
-          paddingBottom: compact ? 18 : 44,
-          overflow: 'hidden',
-        }}
+        className={cn('bg-yellow overflow-hidden p-6', compact ? 'pb-[18px]' : 'pb-11')}
+        style={{ paddingTop: insets.top + (compact ? 16 : 36) }}
       >
-        <View
-          style={{
-            width: 240,
-            height: 240,
-            borderRadius: 120,
-            borderWidth: 34,
-            borderColor: '#10141812',
-            position: 'absolute',
-            right: -60,
-            top: 40,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <View
-            style={{
-              width: 60,
-              height: 60,
-              borderRadius: 30,
-              backgroundColor: '#10141812',
-            }}
-          />
+        <View className='absolute -right-[60px] top-10 size-60 items-center justify-center rounded-full border-[34px] border-[#10141812]'>
+          <View className='size-[60px] rounded-full bg-[#10141812]' />
         </View>
         <Image
           source={require('../assets/mark.png')}
-          style={{
-            width: compact ? 46 : 72,
-            height: compact ? 46 : 72,
-            borderRadius: 20,
-            borderWidth: 1,
-            borderColor: '#10141829',
-          }}
+          className={cn(
+            'rounded-[20px] border border-[#10141829]',
+            compact ? 'size-[46px]' : 'size-[72px]'
+          )}
         />
         <Text
-          style={[ui.title, { fontSize: 36, marginTop: compact ? 10 : 24 }]}
+          variant='title'
+          className={cn('text-[36px] leading-[53px]', compact ? 'mt-2.5' : 'mt-6')}
         >
           SRD Billing
         </Text>
         <Text
-          style={[
-            ui.body,
-            {
-              fontSize: compact ? 14 : 17,
-              marginTop: 8,
-              maxWidth: compact ? undefined : 260,
-              color: '#3A3000',
-            },
-          ]}
+          className={cn(
+            'mt-2 text-[#3A3000]',
+            compact ? 'text-sm' : 'max-w-[260px] text-[17px]'
+          )}
         >
           Bills, stock and dues for every SRD store.
         </Text>
       </View>
-      <View
-        style={[
-          ui.content,
-          {
-            paddingTop: compact ? 12 : 28,
-            gap: compact ? 12 : 16,
-            flexGrow: 1,
-          },
-        ]}
-      >
+      <View className={cn('grow p-5', compact ? 'gap-3 pt-3' : 'gap-4 pt-7')}>
+        {previousEmail && !register && (
+          <Text accessibilityLiveRegion='polite'>
+            Please sign in again. For safety you are signed out every 7 days.
+          </Text>
+        )}
         {register && (
-          <Field
+          <FormField
+            control={form.control}
+            name='name'
             label='Full name'
-            value={name}
-            onChangeText={setName}
             autoComplete='name'
           />
         )}
         {signupState.data && (
-          <Text
-            accessibilityLiveRegion='polite'
-            style={[ui.body, { color: color.green }]}
-          >
+          <Text accessibilityLiveRegion='polite' className='text-green'>
             {signupState.data}
           </Text>
         )}
-        <Field
+        <FormField
+          control={form.control}
+          name='email'
           label='Email'
-          value={email}
-          onChangeText={setEmail}
           autoComplete='email'
           autoCapitalize='none'
           keyboardType='email-address'
           autoCorrect={false}
+          help={register ? 'Use an approved email address.' : undefined}
         />
-        <Field
+        <FormField
+          control={form.control}
+          name='password'
           label='Password'
-          value={password}
-          onChangeText={setPassword}
           autoCapitalize='none'
           autoComplete={register ? 'new-password' : 'current-password'}
           onSubmitEditing={submit}
           secureTextEntry={!visible}
           suffix={
             <Pressable onPress={() => setVisible(!visible)} hitSlop={10}>
-              <Text style={ui.label}>{visible ? 'Hide' : 'Show'}</Text>
+              <Text variant='label'>{visible ? 'Hide' : 'Show'}</Text>
             </Pressable>
           }
         />
         {error && <ErrorCard error={error} retry={submit} />}
+        <Button disabled={disabled} busy={isLoading} onPress={submit}>
+          <Text>{register ? 'Create account' : 'Sign in'}</Text>
+        </Button>
         <Button
-          label={register ? 'Create account' : 'Sign in'}
-          disabled={disabled}
-          busy={isLoading}
-          onPress={submit}
-        />
-        <Pressable
-          accessibilityRole='button'
+          variant='link'
+          size='sm'
           disabled={isLoading}
-          style={{
-            minHeight: 44,
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
           onPress={() => {
             loginState.reset();
             signupState.reset();
             setRegister(!register);
           }}
         >
-          <Text style={ui.link}>
-            {register ? 'Back to sign in' : 'Create account'}
+          <Text>{register ? 'Back to sign in' : 'Create account'}</Text>
+        </Button>
+        {!register && (
+          <Text variant='hint' className='text-center'>
+            Forgot password? Ask the owner to reset it.
           </Text>
-        </Pressable>
-        <Text style={[ui.hint, { textAlign: 'center' }]}>
-          {register
-            ? 'Use an approved email address.'
-            : 'Forgot password? Ask the owner to reset it.'}
-        </Text>
+        )}
       </View>
-      <View style={[ui.row, { justifyContent: 'center', gap: 6 }]}>
-        <LockKeyhole size={16} color={color.subtle} />
-        <Text style={[ui.hint, { fontSize: 13 }]}>
+      <View className='flex-row items-center justify-center gap-1.5'>
+        <Icon as={LockKeyhole} size={16} className='text-muted-foreground' />
+        <Text variant='hint' className='text-[13px]'>
           You stay signed in on this phone for 7 days.
         </Text>
       </View>

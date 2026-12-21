@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { api } from '@/data/api';
 import { CustomerSheet } from '@/forms/customer-sheet';
-import { useSnackbar } from '@/ui/feedback';
 import { RecentList } from '@/ui/recent-list';
+import { useToastAfterSheet } from '@/ui/toaster';
 
 export default function Customers() {
   const [open, setOpen] = useState(false);
-  const notify = useSnackbar();
+  const toastAfterSheet = useToastAfterSheet(open);
   const query = api.useCustomersQuery({});
   return (
     <>
@@ -24,9 +24,7 @@ export default function Customers() {
       <CustomerSheet
         open={open}
         onClose={() => setOpen(false)}
-        onSaved={(customer) =>
-          notify({ message: customer.companyName + ' saved.' })
-        }
+        onSaved={() => toastAfterSheet('Customer saved.')}
       />
     </>
   );

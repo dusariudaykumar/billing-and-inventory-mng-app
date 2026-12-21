@@ -94,7 +94,9 @@ export type Sale = RecordFields &
     status: InvoiceStatus;
     clientRequestId?: string;
   };
+export type DayTotal = { day: string; billCount: number; totalAmount: number };
 export type Sales = Totals & {
+  dayTotals?: DayTotal[];
   current: number;
   sales: (Sale & { customerInfo?: Customer })[];
 };
@@ -122,7 +124,7 @@ export type Dashboard = {
     '_id' | 'invoiceNumber' | 'totalAmount' | 'status'
   > & {
     date: string;
-    customerInfo: { name: string };
+    customerInfo: { name: string; companyName?: string };
   })[];
   lowStockItems: Item[];
   customersWithDues: {

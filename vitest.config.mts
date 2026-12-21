@@ -1,0 +1,25 @@
+import { fileURLToPath } from 'url';
+import { defineConfig } from 'vitest/config';
+
+const root = fileURLToPath(new URL('.', import.meta.url)).replace(/\/$/, '');
+
+export default defineConfig({
+  // tsconfig keeps JSX for Next to compile; tests compile it here.
+  oxc: { jsx: { runtime: 'automatic' } },
+  resolve: {
+    alias: [
+      { find: /^@\//, replacement: `${root}/` },
+      {
+        find: /^(lib|models|interfaces|store|middleware|helpers)\//,
+        replacement: `${root}/$1/`,
+      },
+    ],
+  },
+  test: {
+    include: ['tests/**/*.test.ts'],
+    environment: 'node',
+    testTimeout: 30_000,
+    hookTimeout: 120_000,
+    root,
+  },
+});
