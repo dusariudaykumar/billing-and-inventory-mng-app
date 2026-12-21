@@ -1,8 +1,8 @@
+import { sendErrorResponse } from '@/lib/api-error';
 import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { ISupplier } from '@/models/suppliers/interface';
 import * as supplierService from '@/models/suppliers/supplier.service';
-import logger from 'lib/logger';
 import _ from 'lodash';
 import { NextApiRequest, NextApiResponse } from 'next';
 
@@ -45,11 +45,7 @@ export const handleGetSuppliers = async (
     );
     return res.status(200).json({ success: true, data: suppliers });
   } catch (error) {
-    logger(error, 'Error while fetching suppliers');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Error while fetching suppliers');
   }
 };
 
@@ -106,11 +102,7 @@ export const handleCreateSupplier = async (
       message: 'Supplier created successfully!',
     });
   } catch (error) {
-    logger(error, 'Error while creating supplier');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Error while creating supplier');
   }
 };
 
@@ -158,11 +150,7 @@ export const handleUpdateSupplier = async (
       message: 'Supplier updated successfully.',
     });
   } catch (error) {
-    logger(error, 'Error while updating supplier');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Error while updating supplier');
   }
 };
 
@@ -206,10 +194,6 @@ export const handleDeleteSupplier = async (
       .status(200)
       .json({ success: true, message: 'Supplier deleted successfully.' });
   } catch (error) {
-    logger(error, 'Error while deleting supplier');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Error while deleting supplier');
   }
 };

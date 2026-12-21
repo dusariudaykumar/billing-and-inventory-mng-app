@@ -1,3 +1,8 @@
+import {
+  DATABASE_UNAVAILABLE_MESSAGE,
+  isDatabaseUnavailable,
+} from '@/lib/api-error';
+import { getRequestToken } from '@/lib/request-token';
 import { verifyToken } from '@/lib/verifyToken';
 import { serialize } from 'cookie';
 import { NextApiRequest, NextApiResponse } from 'next';
@@ -6,6 +11,22 @@ import {
   getUserFromToken,
   registerUser,
 } from './user.service';
+
+/** An unreachable database is 503, so the web and the phone keep their session instead of signing out. */
+const sendAuthError = (
+  res: NextApiResponse,
+  error: Error,
+  refusalStatus: 401 | 403
+) => {
+  if (isDatabaseUnavailable(error)) {
+    return res
+      .status(503)
+      .json({ success: false, message: DATABASE_UNAVAILABLE_MESSAGE });
+  }
+  return res
+    .status(refusalStatus)
+    .json({ success: false, message: error.message });
+};
 
 /**
  * Handle Login
@@ -37,7 +58,7 @@ export const handleLogin = async (
 
     return res.status(200).json({ success: true, data: { ...user, token } });
   } catch (error: any) {
-    return res.status(401).json({ success: false, message: error.message });
+    return sendAuthError(res, error, 401);
   }
 };
 
@@ -63,7 +84,7 @@ export const handleSignup = async (
       message: 'Signup successful! You can now log in.',
     });
   } catch (error: any) {
-    return res.status(403).json({ success: false, message: error.message });
+    return sendAuthError(res, error, 403);
   }
 };
 
@@ -75,7 +96,7 @@ export const handleVerifyToken = async (
   res: NextApiResponse
 ) => {
   try {
-    const token = req.cookies.token;
+    const token = getRequestToken(req);
     if (!token) throw new Error('No token');
 
     const decoded = verifyToken(token);
@@ -84,7 +105,7 @@ export const handleVerifyToken = async (
 
     return res.status(200).json({ success: true, data: user });
   } catch (error: any) {
-    return res.status(401).json({ success: false, message: error.message });
+    return sendAuthError(res, error, 401);
   }
 };
 

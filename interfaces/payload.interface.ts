@@ -25,7 +25,14 @@ export interface CreateInvoicePayload {
   status: string;
   paymentMethod: string;
   notes: string;
+  clientRequestId: string;
 }
+
+export type UpdateInvoicePayload = Partial<
+  Omit<CreateInvoicePayload, 'clientRequestId'>
+> & {
+  updatedAt: string;
+};
 
 export interface Item {
   itemId: string;

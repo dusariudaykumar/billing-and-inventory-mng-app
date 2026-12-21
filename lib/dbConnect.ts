@@ -41,6 +41,10 @@ async function dbConnect(): Promise<typeof mongoose> {
   if (!cached.promise) {
     const opts: mongoose.ConnectOptions = {
       bufferCommands: false,
+      // An unreachable database must answer 503 within 10 s, not after the 30 s default.
+      serverSelectionTimeoutMS: 5000,
+      // No socketTimeoutMS: in driver 4.12 it also closes idle pooled connections. withRequestDeadline bounds a hung query.
+      connectTimeoutMS: 3000,
     };
 
     cached.promise = mongoose

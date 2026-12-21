@@ -1,0 +1,15 @@
+
+def signingDir = new File(System.getProperty("user.home"), ".config/srd-app")
+def secrets = new Properties()
+new File(signingDir, "signing.properties").withInputStream { secrets.load(it) }
+android {
+    signingConfigs {
+        srd {
+            storeFile new File(signingDir, "release.jks")
+            storePassword secrets.password
+            keyAlias "srd"
+            keyPassword secrets.password
+        }
+    }
+    buildTypes.release.signingConfig = signingConfigs.srd
+}

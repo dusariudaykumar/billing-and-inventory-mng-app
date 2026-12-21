@@ -1,4 +1,4 @@
-import logger from '@/lib/logger';
+import { sendErrorResponse } from '@/lib/api-error';
 import { NextApiRequest, NextApiResponse } from 'next';
 import { createStore, getAllStores, getStoreById } from './store.service';
 
@@ -23,12 +23,8 @@ export const getStoresHandler = async (
 
     const stores = await getAllStores();
     return res.status(200).json({ success: true, data: stores });
-  } catch (error: any) {
-    logger(error, 'Error fetching stores');
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+  } catch (error) {
+    return sendErrorResponse(res, error, 'Error fetching stores');
   }
 };
 
@@ -59,16 +55,12 @@ export const createStoreHandler = async (
 
     return res.status(201).json({ success: true, data: store });
   } catch (error: any) {
-    logger(error, 'Error creating store');
     if (error.code === 11000) {
       return res.status(400).json({
         success: false,
         message: 'Store code already exists',
       });
     }
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Error creating store');
   }
 };

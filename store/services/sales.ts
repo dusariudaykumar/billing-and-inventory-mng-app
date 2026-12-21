@@ -1,6 +1,7 @@
 import {
   BasicQueryParams,
   CreateInvoicePayload,
+  UpdateInvoicePayload,
 } from '@/interfaces/payload.interface';
 import {
   GetAllSalesAPIResponse,
@@ -39,7 +40,7 @@ export const salesApi = createApi({
 
     updateInvoice: builder.mutation<
       UpdateInvoiceAPIResponse,
-      { id: string; payload: Partial<CreateInvoicePayload> }
+      { id: string; payload: UpdateInvoicePayload }
     >({
       query: ({ id, payload }) => ({
         url: `/sales?id=${id}`,

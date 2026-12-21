@@ -1,0 +1,308 @@
+import { useEffect } from 'react';
+import { Pressable, View } from 'react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import Plus from 'lucide-react-native/icons/plus';
+import Pencil from 'lucide-react-native/icons/pencil';
+import Truck from 'lucide-react-native/icons/truck';
+import Calendar from 'lucide-react-native/icons/calendar';
+import NotebookPen from 'lucide-react-native/icons/notebook-pen';
+import Hash from 'lucide-react-native/icons/hash';
+import { api } from '@/data/api';
+import { money } from '@/format';
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Separator } from '@/components/ui/separator';
+import { Text } from '@/components/ui/text';
+import { Tile } from '@/ui/list';
+import {
+  customerTitle,
+  lineAmount,
+  subtotal,
+  total,
+  usualPriceChange,
+  type BillMode,
+  type Draft,
+  type Line,
+} from './draft';
+import {
+  Chip,
+  CollapsingRow,
+  formatPhone,
+  Initials,
+  rateText,
+  RollingText,
+} from './parts';
+
+export type DetailSheet = 'discount' | 'vehicle' | 'date' | 'note' | 'number';
+
+function dateLabel(iso: string) {
+  const date = new Date(iso);
+  const day = date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+  });
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return 'Today, ' + day;
+  if (date.toDateString() === yesterday.toDateString())
+    return 'Yesterday, ' + day;
+  return date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function DetailRow({
+  icon,
+  title,
+  value,
+  action,
+  onPress,
+}: {
+  icon: LucideIcon;
+  title: string;
+  value: string;
+  action: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole='button'
+      onPress={onPress}
+      android_ripple={{ color: '#80808033' }}
+      className='flex-row items-center gap-3 p-3.5'
+    >
+      <Tile>
+        <Icon as={icon} size={21} className='text-body' />
+      </Tile>
+      <View className='flex-1 gap-0.5'>
+        <Text variant='label'>{title}</Text>
+        <Text variant='hint' numberOfLines={2}>
+          {value}
+        </Text>
+      </View>
+      <Text variant='link'>{action}</Text>
+    </Pressable>
+  );
+}
+
+function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
+  const details = api.useCustomerQuery(customerId);
+  const { error, refetch } = details;
+  // Nothing else asks again after a dropped reply, so keep trying until the dues load.
+  useEffect(() => {
+    if (!error) return;
+    const timer = setInterval(refetch, 5000);
+    return () => clearInterval(timer);
+  }, [error, refetch]);
+  if (error)
+    return (
+      <Text variant='hint' className='text-red'>
+        Could not load what they owe: {error.message}
+      </Text>
+    );
+  const due = details.currentData?.stats.dueAmount;
+  if (due === undefined)
+    return <Text variant='hint'>Loading what they owe…</Text>;
+  if (!due) return <Text variant='hint'>Owes nothing</Text>;
+  return (
+    <Text variant='hint' className='text-orange'>
+      {mode.kind === 'edit'
+        ? 'Owes ' + money(due) + ' in total'
+        : 'Already owes ' + money(due)}
+    </Text>
+  );
+}
+
+function ItemLine({ line, onPress }: { line: Line; onPress: () => void }) {
+  const newUsual = usualPriceChange(line);
+  return (
+    <Pressable
+      accessibilityRole='button'
+      onPress={onPress}
+      android_ripple={{ color: '#80808033' }}
+      className='flex-row items-center gap-3 py-3.5'
+    >
+      <View className='flex-1 gap-1'>
+        <View className='flex-row flex-wrap items-center gap-2'>
+          <Text variant='label' className='shrink'>
+            {line.name}
+          </Text>
+          {line.kind === 'service' && <Chip label='Service' />}
+        </View>
+        <Text variant='hint'>
+          {rateText(line)}
+          {newUsual && (
+            <Text variant='hint' className='text-green'>
+              {' '}
+              · new usual price
+            </Text>
+          )}
+        </Text>
+      </View>
+      <Text variant='amount'>{money(lineAmount(line) / 100)}</Text>
+    </Pressable>
+  );
+}
+
+export function CheckStep({
+  draft,
+  mode,
+  onCustomer,
+  onItems,
+  onLine,
+  leaving,
+  finishRemove,
+  onDetail,
+  invoiceNumber,
+}: {
+  draft: Draft;
+  mode: BillMode;
+  invoiceNumber: string | null;
+  onCustomer: () => void;
+  onItems: () => void;
+  onLine: (line: Line) => void;
+  leaving: ReadonlySet<string>;
+  finishRemove: (line: Line) => void;
+  onDetail: (sheet: DetailSheet) => void;
+}) {
+  const customer = draft.customer;
+  const paid = mode.kind === 'edit' ? Math.round(mode.customerPaid * 100) : 0;
+  return (
+    <View className='gap-3.5'>
+      <Pressable
+        accessibilityRole='button'
+        onPress={onCustomer}
+        className='border-border bg-card flex-row items-center gap-3 overflow-hidden rounded-[18px] border p-4'
+      >
+        {customer ? (
+          <>
+            <Initials name={customerTitle(customer)} />
+            <View className='flex-1 gap-0.5'>
+              <Text variant='label'>{customerTitle(customer)}</Text>
+              <Text variant='hint'>{formatPhone(customer.phone)}</Text>
+              <Owes customerId={customer.id} mode={mode} />
+            </View>
+            <Text variant='link'>Change</Text>
+          </>
+        ) : (
+          <>
+            <View className='flex-1'>
+              <Text variant='label'>No customer yet</Text>
+              <Text variant='hint'>Choose who this bill is for.</Text>
+            </View>
+            <Text variant='link'>Choose</Text>
+          </>
+        )}
+      </Pressable>
+      <Card className='px-4'>
+        <View className='flex-row items-center justify-between gap-2 pt-2'>
+          <Text variant='label'>Items</Text>
+          <Pressable
+            accessibilityRole='button'
+            onPress={onItems}
+            className='flex-row items-center gap-1 py-2.5'
+          >
+            <Icon as={Plus} size={18} className='text-blue' />
+            <Text variant='link'>Add more</Text>
+          </Pressable>
+        </View>
+        {draft.lines.map((line) => (
+          <CollapsingRow
+            key={line.key}
+            leaving={leaving.has(line.key)}
+            onGone={() => finishRemove(line)}
+          >
+            <Separator />
+            <ItemLine line={line} onPress={() => onLine(line)} />
+          </CollapsingRow>
+        ))}
+      </Card>
+      <Card className='gap-2.5 p-4'>
+        <View className='flex-row items-center justify-between gap-2'>
+          <Text>Subtotal</Text>
+          <Text>{money(subtotal(draft.lines) / 100)}</Text>
+        </View>
+        <Pressable
+          accessibilityRole='button'
+          onPress={() => onDetail('discount')}
+          className='min-h-11 flex-row items-center justify-between gap-2'
+        >
+          <Text>Discount</Text>
+          {draft.discount ? (
+            <View className='flex-row items-center gap-2'>
+              <Text className='text-green'>
+                − {money(draft.discount / 100)}
+              </Text>
+              <Icon as={Pencil} size={17} className='text-blue' />
+            </View>
+          ) : (
+            <Text variant='link'>Add</Text>
+          )}
+        </Pressable>
+        <Separator />
+        <View className='flex-row items-center justify-between gap-2'>
+          <Text variant='heading' className='text-[19px] leading-7'>
+            Total
+          </Text>
+          <RollingText
+            value={money(total(draft) / 100)}
+            variant='title'
+            className='font-display text-[21px] leading-[31px] tabular-nums'
+          />
+        </View>
+        {paid > 0 && (
+          <>
+            <View className='flex-row items-center justify-between gap-2'>
+              <Text>Paid</Text>
+              <Text>{money(paid / 100)}</Text>
+            </View>
+            <View className='flex-row items-center justify-between gap-2'>
+              <Text variant='label' className='text-orange'>
+                Balance due
+              </Text>
+              <Text variant='amount' className='text-orange'>
+                {money(Math.max(total(draft) - paid, 0) / 100)}
+              </Text>
+            </View>
+          </>
+        )}
+      </Card>
+      <Card>
+        <DetailRow
+          icon={Truck}
+          title='Vehicle number'
+          value={draft.vehicleNumber || 'Not added'}
+          action={draft.vehicleNumber ? 'Edit' : 'Add'}
+          onPress={() => onDetail('vehicle')}
+        />
+        <Separator />
+        <DetailRow
+          icon={Calendar}
+          title='Invoice date'
+          value={dateLabel(draft.invoiceDate)}
+          action='Change'
+          onPress={() => onDetail('date')}
+        />
+        <Separator />
+        <DetailRow
+          icon={NotebookPen}
+          title='Note'
+          value={draft.notes || 'Optional, kept with the bill'}
+          action={draft.notes ? 'Edit' : 'Add'}
+          onPress={() => onDetail('note')}
+        />
+        <Separator />
+        <DetailRow
+          icon={Hash}
+          title='Invoice number'
+          value={invoiceNumber ? '#' + invoiceNumber : 'Not set'}
+          action='Change'
+          onPress={() => onDetail('number')}
+        />
+      </Card>
+    </View>
+  );
+}

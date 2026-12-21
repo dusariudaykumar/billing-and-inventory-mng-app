@@ -1,21 +1,34 @@
+import { sendErrorResponse } from '@/lib/api-error';
 import { InvoiceStatus } from '@/interfaces/response.interface';
+import { generateCustomerId } from '@/lib/generateCustomerId';
 import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
+import { toPhoneConditions } from '@/lib/phone-search';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import Sales from '@/models/sales/sales.modal';
 import { getUnpaidInvoicesByCustomerId } from '@/models/sales/sales.service';
-import logger from 'lib/logger';
-import _ from 'lodash';
 import {
   createCustomer,
   deleteCustomer,
   getAllCustomers,
   getCustomerById,
+  getCustomerDue,
+  getCustomersWithDues,
+  getRecentPaidSales,
   isCustomerExists,
   updateCustomer,
 } from 'models/customers/customer.service';
 import { ICustomer } from 'models/customers/interface';
 import mongoose from 'mongoose';
 import { NextApiRequest, NextApiResponse } from 'next';
+
+/** "₹9,170", or "₹850.50" when there are paise. */
+const rupees = (amount: number) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
 
 /**
  * Handles fetching all customers with optional search and pagination.
@@ -35,17 +48,52 @@ export const getCustomersHandler = async (
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
     let baseQuery: object = {};
-    const { page = 1, limit = 10, search } = req.query;
-
-    const searchProps = ['name', 'companyName'];
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      withDues,
+      filter = 'all',
+    } = req.query;
 
     if (typeof search === 'string') {
-      const searchQuery = _.chain(searchProps)
-        .map((prop) => textToMongoRegExpStatements(prop, search))
-        .flatten()
-        .filter(Boolean)
-        .value();
-      baseQuery = { $or: searchQuery };
+      const searchQuery = [
+        ...textToMongoRegExpStatements('name', search),
+        ...textToMongoRegExpStatements('companyName', search),
+        ...toPhoneConditions(search),
+      ];
+      if (searchQuery.length > 0) baseQuery = { $or: searchQuery };
+    }
+
+    if (withDues === 'true') {
+      if (filter !== 'due' && filter !== 'all') {
+        return res.status(400).json({
+          success: false,
+          message: 'filter must be "due" or "all".',
+        });
+      }
+      const pageSize = Number(limit);
+      if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'limit must be a whole number from 1 to 100.',
+        });
+      }
+      const pageNumber = Number(page);
+      if (!Number.isInteger(pageNumber) || pageNumber < 1) {
+        return res.status(400).json({
+          success: false,
+          message: 'page must be a whole number of 1 or more.',
+        });
+      }
+      const customers = await getCustomersWithDues(
+        storeObjectId,
+        baseQuery,
+        filter,
+        pageSize,
+        pageNumber
+      );
+      return res.status(200).json({ success: true, data: customers });
     }
 
     const customers = await getAllCustomers(
@@ -56,11 +104,7 @@ export const getCustomersHandler = async (
     );
     return res.status(200).json({ success: true, data: customers });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -103,7 +147,17 @@ export const createCustomerHandler = async (
     );
 
     if (!isExist) {
-      const newCustomer = await createCustomer(storeObjectId, payload);
+      const customerID =
+        payload.customerID ||
+        (await generateCustomerId(
+          payload.name,
+          payload.contactDetails.phone ?? '',
+          payload.companyName
+        ));
+      const newCustomer = await createCustomer(storeObjectId, {
+        ...payload,
+        customerID,
+      });
       return res.status(201).send({ success: true, data: newCustomer });
     }
 
@@ -111,11 +165,7 @@ export const createCustomerHandler = async (
       .status(400)
       .send({ success: false, message: 'Customer already exists' });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -168,6 +218,7 @@ export const getCustomerDetailsHandler = async (
       customerId: new mongoose.Types.ObjectId(id as string),
       isActive: true,
     });
+    const paidSales = await getRecentPaidSales(storeObjectId, id as string);
 
     const stats = {
       totalBusiness: allSales.reduce((sum, sale) => sum + sale.totalAmount, 0),
@@ -213,6 +264,7 @@ export const getCustomerDetailsHandler = async (
       ),
       stats,
       recentSales,
+      paidSales,
     };
 
     return res.status(200).json({
@@ -220,11 +272,7 @@ export const getCustomerDetailsHandler = async (
       data: customerData,
     });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -269,11 +317,7 @@ export const updateCustomerHandler = async (
     );
     return res.status(200).json({ success: true, data: updatedCustomer });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -310,16 +354,25 @@ export const deleteCustomerHandler = async (
         .json({ success: false, message: 'Customer not found' });
     }
 
+    const { dueAmount, dueBills } = await getCustomerDue(
+      storeObjectId,
+      id as string
+    );
+    if (dueBills > 0) {
+      return res.status(409).json({
+        success: false,
+        message: `This customer owes ${rupees(dueAmount)} on ${dueBills} ${
+          dueBills === 1 ? 'bill' : 'bills'
+        }. Clear the dues before you delete the customer.`,
+      });
+    }
+
     await deleteCustomer(storeObjectId, id as string);
     return res
       .status(200)
       .json({ success: true, message: 'Customer deleted successfully' });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -372,10 +425,6 @@ export const getCustomerUnpaidInvoicesHandler = async (
       },
     });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };

@@ -1,0 +1,5 @@
+
+tasks.matching { it.name == 'createBundleReleaseJsAndAssets' }.configureEach {
+    inputs.property('apiUrl', System.getenv('EXPO_PUBLIC_API_URL'))
+    inputs.property('updateUrl', System.getenv('EXPO_PUBLIC_UPDATE_URL') ?: '')
+}

@@ -38,6 +38,7 @@ import _ from 'lodash';
 import { Loader2, Minus, Plus, Settings, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 
 // Form errors type
 interface FormErrors {
@@ -114,6 +115,10 @@ const CreateInvoice = () => {
     });
 
   const [createInvoice, { isLoading }] = useCreateInvoiceMutation();
+  // One key per bill, so saving again after an error cannot save the bill twice.
+  const [clientRequestId, setClientRequestId] = useState(() =>
+    crypto.randomUUID()
+  );
 
   // Debounce search inputs.
   const debouncedCustomerSearch = useDebounce(customerParams.search);
@@ -194,14 +199,25 @@ const CreateInvoice = () => {
           totalAmount: calculations.afterDiscountTotalAmount,
           discount: calculations.discount,
           notes: formData.notes,
+          clientRequestId,
         };
-        await createInvoice(invoiceData).unwrap();
+        try {
+          await createInvoice(invoiceData).unwrap();
+        } catch (error) {
+          toast.error(
+            (error as { data?: { message?: string } })?.data?.message ||
+              'The bill was not saved. Try again.'
+          );
+          return;
+        }
+        setClientRequestId(crypto.randomUUID());
         router.push('/sales');
       }
     },
     [
       calculations.afterDiscountTotalAmount,
       calculations.discount,
+      clientRequestId,
       createInvoice,
       formData,
       selectedProducts,
@@ -309,6 +325,7 @@ const CreateInvoice = () => {
               Invoice Number <span className='ml-1 text-red-500'>*</span>
             </Label>
             <Input
+              id='invoiceNumber'
               onChange={(e) =>
                 handleInputChange('invoiceNumber', e.target.value)
               }
