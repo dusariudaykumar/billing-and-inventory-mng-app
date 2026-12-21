@@ -1,5 +1,5 @@
 # On step 1 of a bill: searches stock for QUERY and adds ITEM once. The search box clears after an add.
-# The result row is picked below the "Stock matching" heading: the search box holds the typed text and can match ITEM too.
+# The row is picked by its Add button: the search box holds the typed text and can match ITEM too.
 appId: ${APP_ID}
 ---
 - scrollUntilVisible:
@@ -8,13 +8,9 @@ appId: ${APP_ID}
 - tapOn: "Find or add an item"
 - inputText: ${QUERY}
 - extendedWaitUntil:
-    visible:
-      text: ${ITEM}
-      below: "Stock matching .*"
+    visible: "Add ${ITEM}"
     timeout: 10000
-- tapOn:
-    text: ${ITEM}
-    below: "Stock matching .*"
+- tapOn: "Add ${ITEM}"
 - extendedWaitUntil:
     visible: "Find or add an item"
     timeout: 5000

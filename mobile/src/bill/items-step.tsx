@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Keyboard, Pressable, View } from 'react-native';
 import Animated, {
   FadeIn,
   interpolateColor,
@@ -19,7 +19,8 @@ import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Item } from '@/data/types';
-import { isKg, money } from '@/format';
+import { money, unitLabel } from '@/format';
+import { isPieces } from '@/stock/quantity';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -50,6 +51,7 @@ import {
   useLatest,
   type Measurable,
 } from './parts';
+import { withUnit } from './line-edits';
 
 export type ScrollIntoView = (target: Measurable, keepInView?: Measurable) => void;
 
@@ -62,7 +64,7 @@ function matchRank(name: string, query: string) {
 
 function stockLabel(item: Item) {
   return item.quantity > 0 && item.quantity < 10
-    ? `${countText(item.quantity)} left`
+    ? stockCountText(item.quantity, item.units).replace(/ in stock$/, ' left')
     : stockCountText(item.quantity, item.units);
 }
 
@@ -74,6 +76,7 @@ function StockRow({ item, onAdd }: { item: Item; onAdd: () => void }) {
       android_ripple={{ color: '#80808033' }}
       className='bg-card gap-1 px-4 py-3'
     >
+      {/* The button overlaps the row padding, so a one-line name keeps its price line right under it. */}
       <View className='flex-row items-center gap-3'>
         <Text variant='label' className='flex-1'>
           {item.name}
@@ -81,7 +84,7 @@ function StockRow({ item, onAdd }: { item: Item; onAdd: () => void }) {
         <Button
           variant='secondary'
           size='sm'
-          className='min-h-12 px-3.5'
+          className='-my-2 min-h-12 px-3.5'
           accessibilityLabel={'Add ' + item.name}
           onPress={onAdd}
         >
@@ -186,41 +189,48 @@ function LineRow({
           android_ripple={{ color: '#80808033' }}
           className='gap-1 p-4'
         >
-          <View className='flex-row items-start gap-3'>
+          {/* The stepper overlaps the row padding, so a one-line name keeps its price line right under it. */}
+          <View className='flex-row items-center gap-3'>
             <View className='flex-1'>
               <LineName line={line} />
             </View>
-            {line.kind === 'service' ? null : isKg(line.units) ? (
-              <Text variant='label' className='pt-0.5'>
-                {countText(line.quantity)}
-                {'\u00a0'}KG
-              </Text>
+            {line.kind === 'service' ? null : isPieces(line.units) ? (
+              <View className='-my-2'>
+                <Stepper
+                  label={line.name}
+                  value={line.quantity}
+                  onChange={onQuantity}
+                />
+              </View>
             ) : (
-              <Stepper
-                label={line.name}
-                value={line.quantity}
-                onChange={onQuantity}
-              />
+              <Text variant='label'>
+                {withUnit(countText(line.quantity), unitLabel(line.units))}
+              </Text>
             )}
           </View>
-          {/* The pencil sits inside the text so it stays beside the amount when the line wraps. */}
+          {/* The formula breaks only before its amount; the pencil stays beside the amount. */}
           <Text variant='hint'>
-            {line.kind !== 'service' && rateText(line) + ' = '}
+            {line.kind !== 'service' && rateText(line) + '\u00a0= '}
             <Text variant='hint' className='font-label text-foreground'>
               {money(lineAmount(line) / 100) + '\u00a0'}
             </Text>
             <Icon as={Pencil} size={15} className='text-blue' />
           </Text>
           {short && line.kind === 'stock' && (
-            <View className='flex-row items-start gap-1.5'>
-              <Icon
-                as={TriangleAlert}
-                size={15}
-                className='text-amber mt-0.5'
-              />
-              <Text variant='hint' className='text-amber flex-1'>
-                Stock shows {countText(line.stock!.quantity)}. It will show{' '}
-                {countText(after!)}.
+            <View className='gap-0.5'>
+              <View className='flex-row items-start gap-1.5'>
+                <Icon
+                  as={TriangleAlert}
+                  size={15}
+                  className='text-amber mt-0.5'
+                />
+                <Text variant='hint' className='text-amber flex-1'>
+                  {stockCountText(after!, line.units).replace(/ /g, '\u00a0') +
+                    ' after this\u00a0bill.'}
+                </Text>
+              </View>
+              <Text variant='hint' textBreakStrategy='balanced'>
+                {'You can still make this bill. Fix the stock count later in\u00a0Stock.'}
               </Text>
             </View>
           )}
@@ -295,7 +305,9 @@ export function ItemsStep({
   const addedKey = seenLines.added;
   const form = useForm({ defaultValues: { search: '' } });
   const search = useWatch({ control: form.control, name: 'search' });
-  const query = useDebounced(search.trim());
+  const debounced = useDebounced(search.trim());
+  // A cleared box ends the search at once, so the added item never shows a false "no match".
+  const query = search.trim() ? debounced : '';
   const stock = api.useInventoryQuery({
     page: 1,
     limit: 30,
@@ -320,11 +332,6 @@ export function ItemsStep({
     }, 50);
     return () => clearTimeout(timer);
   }, [firstMatchId, latestScroll]);
-  const short = draft.lines.some((line) => {
-    const after =
-      line.kind === 'stock' && line.stock ? stockAfter(line, mode) : null;
-    return after !== null && after < 0;
-  });
 
   function setLine(key: string, change: (line: Line) => Line) {
     update((current) => ({
@@ -341,6 +348,7 @@ export function ItemsStep({
       lines: addStockItem(current.lines, item),
     }));
     form.setValue('search', '');
+    Keyboard.dismiss();
     void Haptics.selectionAsync();
   }
 
@@ -354,7 +362,7 @@ export function ItemsStep({
       </View>
       {draft.lines.length === 0 ? (
         <Text variant='hint'>
-          Nothing on this bill yet. Add items from stock, or add a service.
+          {'Nothing on this bill yet. Add items from stock, a custom item or a\u00a0service.'}
         </Text>
       ) : (
         <Card>
@@ -391,19 +399,16 @@ export function ItemsStep({
           ))}
         </Card>
       )}
-      {short && (
-        <Text variant='hint'>
-          Nothing stops the bill. Fix the count later from the Stock tab if you
-          want.
-        </Text>
-      )}
     </View>
   );
   const stockRows = (
     <View key='stock' className='gap-3.5 px-5'>
-      <Text variant='label' className='mt-1.5'>
-        {query ? 'Stock matching “' + query + '”' : 'Add from stock'}
-      </Text>
+      {/* The search box already shows the words; no heading lifts the first match above the keyboard. */}
+      {!query && (
+        <Text variant='label' className='mt-1.5'>
+          Add from stock
+        </Text>
+      )}
       {stock.error && <ErrorCard error={stock.error} retry={stock.refetch} />}
       {stock.isFetching && !stock.currentData && <SkeletonRows />}
       {available &&

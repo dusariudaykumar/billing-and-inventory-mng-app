@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Keyboard, Pressable, Switch, View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,14 +9,14 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { api } from '@/data/api';
 import { isKg, money } from '@/format';
 import { groupIndian, readPrice, readQuantity, rupeesText } from '@/numbers';
-import { numberField } from '@/forms/number-field';
+import { numberField, useGroupedRupees } from '@/forms/number-field';
 import { isPieces } from '@/stock/quantity';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { FormField } from '@/ui/form-field';
-import { Sheet, SheetFieldBox } from '@/ui/sheet';
+import { Sheet } from '@/ui/sheet';
 import {
   changeLine,
   lineAmount,
@@ -26,6 +26,17 @@ import {
   type StockSnapshot,
 } from './draft';
 import { countText, stockCountText } from './parts';
+import {
+  addShopDays,
+  compareShopDays,
+  daysInMonth,
+  monthsLong,
+  moveToShopDay,
+  sameShopDay,
+  shopDay,
+  weekdayOf,
+  type ShopDay,
+} from './shop-date';
 
 // FormField passes className straight to the input, so a bigger font must repeat its input classes.
 const bigInput =
@@ -126,18 +137,14 @@ function LineEditor({
       quantity: countText(line.quantity),
     },
   });
-  const [name, price, quantity] = useWatch({
+  const [price, quantity] = useWatch({
     control: form.control,
-    name: ['name', 'price', 'quantity'],
+    name: ['price', 'quantity'],
   });
   const startedUsual = line.kind === 'stock' && !!line.makeUsual;
   const [makeUsual, setMakeUsual] = useState(startedUsual);
   const { stock, lookup } = useStock(line);
-  // Typed rupees show Indian grouping as they are typed; the number readers ignore the commas.
-  useEffect(() => {
-    const grouped = groupIndian(price);
-    if (grouped !== price) form.setValue('price', grouped, { shouldDirty: true });
-  }, [form, price]);
+  useGroupedRupees(form, ['price']);
   const hasChanges = form.formState.isDirty || makeUsual !== startedUsual;
 
   const pricePaise = readPrice(price, { aboveZero: false }).value ?? null;
@@ -171,11 +178,8 @@ function LineEditor({
     void form.handleSubmit(submitValues)();
   }
 
-  const title = custom
-    ? isNew
-      ? custom.title
-      : name || custom.title
-    : line.name;
+  // The sheet title stays one short line; a long item name reads in full in the body.
+  const title = custom ? custom.title : 'Change this line';
   return (
     <Sheet
       open
@@ -189,7 +193,12 @@ function LineEditor({
       }
     >
       {line.kind === 'stock' && (
-        <Text variant='hint' className='-mt-3'>
+        <Text variant='label' textBreakStrategy='balanced'>
+          {line.name}
+        </Text>
+      )}
+      {line.kind === 'stock' && (
+        <Text variant='hint' className='-mt-2'>
           {stock
             ? `${stockCountText(stock.quantity, stock.units)} · usual price ${money(
                 stock.sellingPrice
@@ -213,6 +222,9 @@ function LineEditor({
           name='name'
           label={custom.nameLabel}
           placeholder={custom.placeholder}
+          returnKeyType='next'
+          submitBehavior='submit'
+          onSubmitEditing={() => form.setFocus('price')}
         />
       )}
       <FormField
@@ -224,6 +236,13 @@ function LineEditor({
         keyboardType='decimal-pad'
         selectTextOnFocus
         className={bigInput}
+        {...(service
+          ? { returnKeyType: 'done', onSubmitEditing: save }
+          : {
+              returnKeyType: 'next',
+              submitBehavior: 'submit',
+              onSubmitEditing: () => form.setFocus('quantity'),
+            })}
       />
       {usual !== null && pricePaise !== usual && (
         <Button
@@ -248,13 +267,14 @@ function LineEditor({
           label={isKg(line.units) ? 'How many KG' : 'How many'}
           keyboardType={pieces ? 'number-pad' : 'decimal-pad'}
           selectTextOnFocus
+          returnKeyType='done'
+          onSubmitEditing={save}
         />
       )}
       {line.kind === 'stock' &&
         usual !== null &&
         pricePaise !== null &&
         pricePaise !== usual && (
-          <SheetFieldBox>
           <Pressable
             accessibilityRole='switch'
             accessibilityState={{ checked: makeUsual }}
@@ -273,7 +293,7 @@ function LineEditor({
             />
             <View className='flex-1 gap-1'>
               <Text variant='label'>
-                Make {money(pricePaise / 100)} the usual price
+                {'Make ' + money(pricePaise / 100) + ' the usual\u00a0price'}
               </Text>
               <Text variant='hint'>
                 Stock price changes from {money(usual / 100)} to{' '}
@@ -282,14 +302,15 @@ function LineEditor({
               </Text>
             </View>
           </Pressable>
-          </SheetFieldBox>
         )}
-      <View className='flex-row flex-wrap items-center justify-between gap-x-2'>
-        <Text>Line total</Text>
-        <Text variant='amount' className='text-[21px] leading-[31px]'>
-          {preview === null ? '—' : money(preview / 100)}
-        </Text>
-      </View>
+      {!service && (
+        <View className='flex-row flex-wrap items-center justify-between gap-x-2'>
+          <Text>Line total</Text>
+          <Text variant='amount' className='text-[21px] leading-[31px]'>
+            {preview === null ? '—' : money(preview / 100)}
+          </Text>
+        </View>
+      )}
       {!isNew && (
         <Pressable
           accessibilityRole='button'
@@ -350,12 +371,7 @@ function TextEditor({
     resolver: zodResolver(schema),
     defaultValues: { value: isRupees ? groupIndian(initial) : initial },
   });
-  const value = useWatch({ control: form.control, name: 'value' });
-  useEffect(() => {
-    if (!isRupees) return;
-    const grouped = groupIndian(value);
-    if (grouped !== value) form.setValue('value', grouped, { shouldDirty: true });
-  }, [form, isRupees, value]);
+  useGroupedRupees(form, isRupees ? ['value'] : []);
   function save() {
     void form.handleSubmit(({ value }) => {
       Keyboard.dismiss();
@@ -386,6 +402,7 @@ function TextEditor({
         prefix={isRupees ? '₹' : undefined}
         autoCapitalize={multiline ? 'sentences' : 'characters'}
         multiline={multiline}
+        {...(!multiline && { returnKeyType: 'done', onSubmitEditing: save })}
         selectTextOnFocus
         {...(multiline && {
           className:
@@ -397,9 +414,6 @@ function TextEditor({
 }
 
 const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-function sameDay(a: Date, b: Date) {
-  return a.toDateString() === b.toDateString();
-}
 
 type DateSheetProps = {
   open: boolean;
@@ -413,26 +427,27 @@ export function DateSheet({ open, ...props }: DateSheetProps) {
 }
 
 function DatePicker({ value, onClose, onSave }: Omit<DateSheetProps, 'open'>) {
-  const selected = new Date(value);
-  const [month, setMonth] = useState(
-    () => new Date(selected.getFullYear(), selected.getMonth(), 1)
-  );
-  const first = month.getDay();
-  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const selected = shopDay(new Date(value));
+  const today = shopDay(new Date());
+  const [month, setMonth] = useState({
+    year: selected.year,
+    month: selected.month,
+  });
+  const first = weekdayOf({ ...month, day: 1 });
+  const days = daysInMonth(month.year, month.month);
   const cells = Array.from({ length: first + days }, (_, index) =>
-    index < first
-      ? null
-      : new Date(month.getFullYear(), month.getMonth(), index - first + 1)
+    index < first ? null : { ...month, day: index - first + 1 }
   );
-  const today = new Date();
-  function pick(day: Date) {
-    const next = new Date(selected);
-    next.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
-    onSave(next.toISOString());
+  const isThisMonth =
+    month.year === today.year && month.month === today.month;
+  function pick(day: ShopDay) {
+    onSave(moveToShopDay(value, day));
     onClose();
   }
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
+  function showMonth(change: number) {
+    const next = new Date(Date.UTC(month.year, month.month + change, 1));
+    setMonth({ year: next.getUTCFullYear(), month: next.getUTCMonth() });
+  }
   return (
     <Sheet open title='Invoice date' onClose={onClose}>
       <View className='flex-row items-center gap-2'>
@@ -448,7 +463,7 @@ function DatePicker({ value, onClose, onSave }: Omit<DateSheetProps, 'open'>) {
           variant='secondary'
           size='sm'
           className='min-h-12 flex-1'
-          onPress={() => pick(yesterday)}
+          onPress={() => pick(addShopDays(today, -1))}
         >
           <Text>Yesterday</Text>
         </Button>
@@ -459,26 +474,21 @@ function DatePicker({ value, onClose, onSave }: Omit<DateSheetProps, 'open'>) {
           variant='outline'
           className='size-12'
           accessibilityLabel='Previous month'
-          onPress={() =>
-            setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
-          }
+          onPress={() => showMonth(-1)}
         >
           <Icon as={ChevronLeft} size={22} />
         </Button>
         <Text variant='label'>
-          {month.toLocaleDateString('en-IN', {
-            month: 'long',
-            year: 'numeric',
-          })}
+          {monthsLong[month.month] + ' ' + month.year}
         </Text>
+        {/* An invoice cannot be dated after today, so there is no later month to show. */}
         <Button
           size='icon'
           variant='outline'
-          className='size-12'
+          className={cn('size-12', isThisMonth && 'opacity-0')}
+          disabled={isThisMonth}
           accessibilityLabel='Next month'
-          onPress={() =>
-            setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
-          }
+          onPress={() => showMonth(1)}
         >
           <Icon as={ChevronRight} size={22} />
         </Button>
@@ -491,14 +501,16 @@ function DatePicker({ value, onClose, onSave }: Omit<DateSheetProps, 'open'>) {
           </Text>
         ))}
         {cells.map((day, index) => {
-          const chosen = !!day && sameDay(day, selected);
+          const chosen = !!day && sameShopDay(day, selected);
+          const future = !!day && compareShopDays(day, today) > 0;
           return (
             <View key={index} className='aspect-square w-[14.28%]'>
               {day && (
                 <Pressable
                   accessibilityRole='button'
-                  accessibilityLabel={day.toDateString()}
-                  accessibilityState={{ selected: chosen }}
+                  accessibilityLabel={`${day.day} ${monthsLong[day.month]} ${day.year}`}
+                  accessibilityState={{ selected: chosen, disabled: future }}
+                  disabled={future}
                   onPress={() => pick(day)}
                   className='flex-1 p-0.5'
                 >
@@ -506,14 +518,17 @@ function DatePicker({ value, onClose, onSave }: Omit<DateSheetProps, 'open'>) {
                     className={cn(
                       'flex-1 items-center justify-center rounded-full',
                       chosen && 'bg-primary',
-                      sameDay(day, today) && !chosen && 'border-input border'
+                      sameShopDay(day, today) && !chosen && 'border-input border'
                     )}
                   >
                     <Text
                       variant='label'
-                      className={chosen ? 'text-primary-foreground' : undefined}
+                      className={cn(
+                        chosen && 'text-primary-foreground',
+                        future && 'text-muted-foreground opacity-50'
+                      )}
                     >
-                      {day.getDate()}
+                      {day.day}
                     </Text>
                   </View>
                 </Pressable>
