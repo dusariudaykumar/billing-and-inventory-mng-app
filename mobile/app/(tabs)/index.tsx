@@ -21,16 +21,11 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-import {
-  formatDate,
-  money,
-  indiaDay,
-  pricePer,
-  quantity,
-} from '@/format';
+import { formatDate, money, indiaDay, pricePer } from '@/format';
 import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
+import { LowBadge } from '@/stock/low-badge';
 import { PaymentStatus } from '@/ui/payment-status';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
 
@@ -185,7 +180,7 @@ export default function Home() {
             <SectionTitle
               title='Running low'
               link='All stock'
-              onPress={() => router.navigate('/stock')}
+              onPress={() => router.navigate('/stock?filter=low')}
             />
             <Card>
               {!data.lowStockItems.length && (
@@ -197,17 +192,21 @@ export default function Home() {
                   <ListRow
                     title={item.name}
                     subtitle={pricePer(item.sellingPrice, item.units)}
+                    onPress={() =>
+                      router.push('/stock/' + item._id + '/adjust')
+                    }
                     leading={
                       <Tile>
                         <Icon as={Box} size={21} className='text-body' />
                       </Tile>
                     }
                     trailing={
-                      <Badge
-                        variant={item.quantity > 0 ? 'warning' : 'destructive'}
-                      >
-                        <Text>{quantity(item.quantity)} left</Text>
-                      </Badge>
+                      <View className='items-end gap-1'>
+                        <LowBadge value={item.quantity} units={item.units} />
+                        <Text variant='link' className='text-blue'>
+                          Add stock
+                        </Text>
+                      </View>
                     }
                   />
                 </Fragment>

@@ -12,7 +12,8 @@ export function ErrorCard({
   retry,
 }: {
   error: { message?: string };
-  retry: () => void;
+  // Leave out for a refusal that the same request would only get again.
+  retry?: () => void;
 }) {
   useEffect(() => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -22,7 +23,7 @@ export function ErrorCard({
       <Text accessibilityLiveRegion='polite' className='text-destructive flex-1'>
         {error.message || 'The request failed. Please try again.'}
       </Text>
-      {error.message !== conflict && (
+      {retry && error.message !== conflict && (
         <Button variant='secondary' size='sm' onPress={retry}>
           <Text>Retry</Text>
         </Button>
