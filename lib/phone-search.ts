@@ -10,6 +10,9 @@ const toPhoneCondition = (digits: string) => ({
   },
 });
 
+export const isPhoneText = (search: string | undefined) =>
+  PHONE_TEXT.test(stripQuotes(search?.trim()));
+
 /** A search that is one whole phone number matches it as one number; otherwise each number in the text is matched. */
 export const toPhoneConditions = (search: string | undefined) => {
   const wholeText = stripQuotes(search?.trim());

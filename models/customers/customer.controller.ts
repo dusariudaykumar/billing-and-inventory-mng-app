@@ -94,7 +94,8 @@ export const getCustomersHandler = async (
       storeObjectId,
       baseQuery,
       Number(limit),
-      Number(page)
+      Number(page),
+      typeof search === 'string' ? search : undefined
     );
     return res.status(200).json({ success: true, data: customers });
   } catch (error) {

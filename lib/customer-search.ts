@@ -3,7 +3,7 @@ import {
   textToMongoRegExpStatements,
   tokenizeString,
 } from '@/lib/mongo-funs';
-import { toPhoneConditions } from '@/lib/phone-search';
+import { isPhoneText, toPhoneConditions } from '@/lib/phone-search';
 
 const toWordConditions = (word: string) => [
   ...textToMongoRegExpStatements('name', word),
@@ -18,5 +18,6 @@ export const toCustomerSearchFilter = (search: string) => {
   const everyWord = {
     $and: words.map((word) => ({ $or: toWordConditions(word) })),
   };
+  if (!isPhoneText(search)) return everyWord;
   return { $or: [everyWord, ...toPhoneConditions(search)] };
 };

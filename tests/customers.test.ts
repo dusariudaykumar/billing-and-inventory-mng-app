@@ -55,6 +55,8 @@ describe('searching customers', () => {
       ['Mahesh Kumar', 'Kumar Borewells', '9000000101'],
       ['Ramesh 23', 'Ramesh Rigs', '9000000102'],
       ['Suresh', 'Constructions Pvt Ltd', '9876500001'],
+      ['Ravi 238', 'Ravi Drills', '9000010237'],
+      ['Mahesh Constructions Pvt 239', 'Mahesh Constructions', '9000000239'],
     ];
     for (const [name, companyName, phone] of people) {
       const response = await store.call('POST', '/api/customers', {
@@ -75,14 +77,24 @@ describe('searching customers', () => {
     for (const app of [false, true]) {
       expect(names(await search('Mahesh Constructions Pvt 23', app))).toEqual([
         'Mahesh Constructions Pvt 23',
+        'Mahesh Constructions Pvt 239',
       ]);
       expect(names(await search('suresh pvt', app))).toEqual(['Suresh']);
       expect(names(await search('mahesh', app))).toEqual([
         'Mahesh Constructions Pvt 23',
+        'Mahesh Constructions Pvt 239',
         'Mahesh Kumar',
       ]);
       expect(names(await search('98765 00001', app))).toEqual(['Suresh']);
       expect(names(await search('+91 98765 00001', app))).toEqual(['Suresh']);
     }
+
+    const firstOnWebPage = await store.call(
+      'GET',
+      `/api/customers?limit=1&search=${encodeURIComponent(
+        'mahesh constructions pvt 23'
+      )}`
+    );
+    expect(names(firstOnWebPage)).toEqual(['Mahesh Constructions Pvt 23']);
   });
 });
