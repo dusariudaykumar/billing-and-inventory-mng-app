@@ -1,12 +1,17 @@
 import CustomerDeatils from '@/components/customer/customer-details';
 import Layout from '@/components/layout';
+import type { NextPageWithLayout } from '@/types/page-layout';
 import Seo from '@/components/seo';
 
-export default function EditInvoicePage() {
+const EditInvoicePage: NextPageWithLayout = () => {
   return (
-    <Layout>
+    <>
       <Seo templateTitle='Edit Invoice' />
       <CustomerDeatils />
-    </Layout>
+    </>
   );
-}
+};
+
+EditInvoicePage.getLayout = (page) => <Layout>{page}</Layout>;
+
+export default EditInvoicePage;

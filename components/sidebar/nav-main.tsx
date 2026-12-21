@@ -13,8 +13,10 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { type LucideIcon, ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 
 export function NavMain({
   items,
@@ -30,6 +32,8 @@ export function NavMain({
     }[];
   }[];
 }) {
+  const { setOpenMobile } = useSidebar();
+
   return (
     <SidebarGroup className='py-0'>
       <SidebarMenu>
@@ -49,9 +53,12 @@ export function NavMain({
                     {item.items?.map((subItem) => (
                       <SidebarMenuSubItem key={subItem.title}>
                         <SidebarMenuSubButton asChild>
-                          <a href={subItem.url}>
+                          <Link
+                            href={subItem.url}
+                            onClick={() => setOpenMobile(false)}
+                          >
                             <span>{subItem.title}</span>
-                          </a>
+                          </Link>
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>
                     ))}

@@ -17,6 +17,7 @@ export const salesApi = createApi({
   reducerPath: 'sales',
   tagTypes: ['sales', 'invoice'],
   baseQuery: customBaseQuery,
+  refetchOnMountOrArgChange: true,
   endpoints: (builder) => ({
     getAllSales: builder.query<GetAllSalesAPIResponse, BasicQueryParams>({
       query: (params) => ({
