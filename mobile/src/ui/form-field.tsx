@@ -39,12 +39,17 @@ export function FormField<Values extends FieldValues>({
       name={name}
       render={({ field, fieldState: { error } }) => (
         <View className='gap-1.5'>
-          <Label nativeID={name} onPress={() => inputRef.current?.focus()}>
+          <Label
+            nativeID={name}
+            numberOfLines={1}
+            className='text-muted-foreground text-[13px] leading-[18px]'
+            onPress={() => inputRef.current?.focus()}
+          >
             {label}
           </Label>
           <View
             className={cn(
-              'border-input bg-card min-h-[54px] flex-row items-center gap-2 rounded-[14px] border px-3.5',
+              'border-input bg-card min-h-[52px] flex-row items-center gap-2 rounded-[14px] border px-3.5',
               focused && 'border-foreground border-2 px-[13px]',
               error && 'border-destructive border-2 px-[13px]'
             )}
@@ -62,7 +67,7 @@ export function FormField<Values extends FieldValues>({
               testID={'input-' + kebab(label)}
               accessibilityLabel={label}
               aria-labelledby={name}
-              className='min-h-[50px] flex-1 rounded-none border-0 bg-transparent px-0'
+              className='min-h-12 flex-1 rounded-none border-0 bg-transparent px-0'
               value={String(field.value ?? '')}
               onChangeText={field.onChange}
               {...input}

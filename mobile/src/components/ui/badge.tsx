@@ -1,4 +1,4 @@
-import { TextClassContext } from '@/components/ui/text';
+import { TextClassContext, TextLinesContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { Slot } from '@rn-primitives/slot';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -21,7 +21,7 @@ const badgeVariants = cva(
   }
 );
 
-const badgeTextVariants = cva('font-label text-[13px]', {
+const badgeTextVariants = cva('font-label text-[13px] leading-[18px]', {
   variants: {
     variant: {
       default: 'text-primary-foreground',
@@ -44,7 +44,9 @@ function Badge({ className, variant, asChild, ...props }: BadgeProps) {
   const Component = asChild ? Slot : View;
   return (
     <TextClassContext.Provider value={badgeTextVariants({ variant })}>
-      <Component className={cn(badgeVariants({ variant }), className)} {...props} />
+      <TextLinesContext.Provider value={1}>
+        <Component className={cn(badgeVariants({ variant }), className)} {...props} />
+      </TextLinesContext.Provider>
     </TextClassContext.Provider>
   );
 }

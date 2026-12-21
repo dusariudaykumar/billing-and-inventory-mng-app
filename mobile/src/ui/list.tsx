@@ -9,8 +9,10 @@ export function ListRow({
   leading,
   trailing,
   onPress,
+  titleLines = 1,
 }: {
   title: string;
+  titleLines?: 1 | 2;
   subtitle?: ReactNode;
   leading?: ReactNode;
   trailing?: ReactNode;
@@ -26,7 +28,7 @@ export function ListRow({
     >
       {leading}
       <View className='flex-1 gap-0.5'>
-        <Text variant='label' numberOfLines={1}>
+        <Text variant='label' numberOfLines={titleLines}>
           {title}
         </Text>
         {!!subtitle &&
@@ -38,7 +40,7 @@ export function ListRow({
             subtitle
           ))}
       </View>
-      {trailing}
+      {trailing && <View className='shrink-0 items-end gap-1'>{trailing}</View>}
     </Pressable>
   );
 }

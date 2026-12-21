@@ -15,12 +15,17 @@ const textVariants = cva(
     variants: {
       variant: {
         default: '',
-        title: 'font-display text-foreground text-[30px] leading-[44px] tracking-[-0.6px]',
-        heading: 'font-display text-foreground text-[21px] leading-[31px] tracking-[-0.2px]',
-        label: 'font-label text-foreground leading-6',
+        hero: 'font-display text-foreground text-[44px] leading-[52px] tracking-[-0.9px] tabular-nums',
+        title: 'font-display text-foreground text-[30px] leading-[34px] tracking-[-0.6px]',
+        subject: 'font-display text-foreground text-[24px] leading-[30px] tracking-[-0.3px]',
+        heading: 'font-display text-foreground text-[21px] leading-[26px] tracking-[-0.2px]',
+        figure: 'font-display text-foreground text-[28px] leading-[34px] tracking-[-0.5px] tabular-nums',
+        section: 'font-label text-foreground text-[17px] leading-[22px]',
+        label: 'font-label text-foreground leading-[22px]',
         hint: 'text-muted-foreground text-sm leading-5',
-        link: 'font-label text-blue text-[15px]',
-        amount: 'font-display text-foreground text-[17px] leading-[25px] tabular-nums',
+        caption: 'font-label text-muted-foreground text-[13px] leading-[18px]',
+        link: 'font-label text-blue text-[15px] leading-5',
+        amount: 'font-display text-foreground text-[17px] leading-[22px] tabular-nums',
       },
     },
     defaultVariants: {
@@ -43,7 +48,15 @@ const ARIA_LEVEL: Partial<Record<TextVariant, string>> = {
   heading: '2',
 };
 
+// A money figure stays on one line and shrinks instead of wrapping or cutting digits.
+const FIT_ONE_LINE: Partial<Record<TextVariant, { minimumFontScale: number }>> = {
+  hero: { minimumFontScale: 0.6 },
+  figure: { minimumFontScale: 0.7 },
+};
+
 const TextClassContext = React.createContext<string | undefined>(undefined);
+// Buttons and pills set 1 so their labels never wrap.
+const TextLinesContext = React.createContext<number | undefined>(undefined);
 
 function Text({
   className,
@@ -56,15 +69,20 @@ function Text({
     asChild?: boolean;
   }) {
   const textClass = React.useContext(TextClassContext);
+  const lines = React.useContext(TextLinesContext);
   const Component = asChild ? Slot : RNText;
+  const fit = variant ? FIT_ONE_LINE[variant] : undefined;
   return (
     <Component
       className={cn(textVariants({ variant }), textClass, className)}
       role={variant ? ROLE[variant] : undefined}
       aria-level={variant ? ARIA_LEVEL[variant] : undefined}
+      numberOfLines={fit ? 1 : lines}
+      adjustsFontSizeToFit={!!fit}
+      minimumFontScale={fit?.minimumFontScale}
       {...props}
     />
   );
 }
 
-export { Text, TextClassContext };
+export { Text, TextClassContext, TextLinesContext };
