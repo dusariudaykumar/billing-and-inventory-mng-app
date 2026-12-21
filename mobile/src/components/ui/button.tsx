@@ -18,7 +18,8 @@ const buttonVariants = cva(
       size: {
         default: 'min-h-[54px]',
         sm: 'min-h-11',
-        fab: 'min-h-14 shadow-lg',
+        // boxShadow (shadow-*) is drawn with a blur and doubled the first frame's draw time; elevation is Android's native shadow.
+        fab: 'min-h-14 [elevation:6]',
         icon: 'size-[46px] rounded-full border border-border bg-card px-0',
       },
     },
