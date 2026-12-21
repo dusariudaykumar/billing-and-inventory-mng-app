@@ -366,3 +366,47 @@ describe('item names', () => {
     expect(response.body.data.name).toBe('Grease Gun');
   });
 });
+
+describe('editing an item whose name is close to another one', () => {
+  // The add check used to match exact names only, so a live store can already hold such a pair.
+  const addNearDuplicatePair = async () => {
+    const original = await store.addItem({ name: 'Foot valve 4 in' });
+    const Inventory = (await import('@/models/inventory/inventory.model')).default;
+    await Inventory.create({
+      ...original,
+      _id: undefined,
+      name: 'Foot Valve 4 in ',
+    });
+    return original;
+  };
+
+  it('saves a price and stock change when the name is sent unchanged', async () => {
+    const item = await addNearDuplicatePair();
+
+    const response = await store.call('PUT', `/api/inventory?id=${item._id}`, {
+      name: item.name,
+      sellingPrice: 75,
+      purchasePrice: item.purchasePrice,
+      quantity: 4,
+      units: item.units,
+      updatedAt: item.updatedAt,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.sellingPrice).toBe(75);
+    expect(await store.getStock(item._id)).toBe(4);
+  });
+
+  it('still refuses a real rename to the other item\'s name', async () => {
+    const item = await store.addItem({ name: 'Foot valve 3 in' });
+    await addNearDuplicatePair();
+
+    const response = await store.call('PUT', `/api/inventory?id=${item._id}`, {
+      name: 'foot valve 4 in',
+      updatedAt: item.updatedAt,
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('ITEM_NAME_TAKEN');
+  });
+});

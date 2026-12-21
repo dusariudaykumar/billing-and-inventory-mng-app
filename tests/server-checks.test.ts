@@ -264,6 +264,7 @@ describe('the next free bill number', () => {
 describe('amount limits', () => {
   const PRICE_MESSAGE = 'The price can be at most ₹9,99,99,999.99.';
   const QUANTITY_MESSAGE = 'The quantity can be at most 1,00,000.';
+  const STOCK_MESSAGE = 'Stock can be at most 1,00,000.';
   const TOTAL_MESSAGE = 'The bill total can be at most ₹9,99,99,99,999.99.';
 
   const customLine = (sellingPrice: number, quantity: number) => ({
@@ -364,8 +365,8 @@ describe('amount limits', () => {
       ])
     ).toEqual([
       [400, PRICE_MESSAGE],
-      [400, QUANTITY_MESSAGE],
-      [400, QUANTITY_MESSAGE],
+      [400, STOCK_MESSAGE],
+      [400, STOCK_MESSAGE],
       [400, PRICE_MESSAGE],
     ]);
   });

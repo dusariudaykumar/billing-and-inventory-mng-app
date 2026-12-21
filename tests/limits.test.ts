@@ -351,7 +351,7 @@ describe('VX-7 limits on stock', () => {
         price
       )}`
     );
-    expect(quantity.body.message).toBe(QUANTITY_MESSAGE);
+    expect(quantity.body.message).toBe(STOCK_MESSAGE);
     expect(price.body.message).toBe(PRICE_MESSAGE);
   });
 });

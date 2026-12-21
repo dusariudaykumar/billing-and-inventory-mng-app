@@ -74,6 +74,13 @@ const sameItemName = (name: string) =>
     'i'
   );
 
+const nameKey = (name: string) =>
+  name.trim().split(/\s+/).join(' ').toLowerCase();
+
+/** True when two names are the same item name by the rule `sameItemName` uses. */
+export const isSameItemName = (first: string, second: string) =>
+  nameKey(first) === nameKey(second);
+
 /** The store's other item in stock whose name matches `name` apart from case and spaces. */
 export const findItemWithSameName = (
   storeId: mongoose.Types.ObjectId,
@@ -94,6 +101,15 @@ const EDITABLE_ITEM_FIELDS = [
   'quantity',
   'units',
 ] as const;
+
+export const findItemName = async (
+  storeId: mongoose.Types.ObjectId,
+  id: mongoose.Types.ObjectId
+) => {
+  const item = await Inventory.findOne({ _id: id, storeId }).select('name');
+  if (!item) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
+  return item.name;
+};
 
 export const updateInventoryItem = async (
   storeId: mongoose.Types.ObjectId,
