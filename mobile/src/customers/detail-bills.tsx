@@ -27,9 +27,9 @@ function BillRow({
       accessibilityRole='button'
       onPress={() => router.push(`/bills/${id}`)}
       android_ripple={{ color: '#80808033' }}
-      className='min-h-[66px] flex-row items-center gap-3 px-4 py-3'
+      className='min-h-[66px] flex-row flex-wrap items-center gap-3 px-4 py-3'
     >
-      <View className='flex-1 gap-0.5'>
+      <View className='min-w-[50%] flex-1 gap-0.5'>
         <Text variant='label' numberOfLines={1}>
           {title}
         </Text>
@@ -37,7 +37,7 @@ function BillRow({
           {children}
         </Text>
       </View>
-      <View className='shrink-0'>{trailing}</View>
+      <View className='ml-auto shrink-0'>{trailing}</View>
     </Pressable>
   );
 }

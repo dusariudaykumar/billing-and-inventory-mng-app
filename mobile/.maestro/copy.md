@@ -212,7 +212,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 ## Customers tab
 
 - Title `Customers`; filters `Owe money · 8`, `All · 12`; `Total to collect` `₹57,880`.
-- `Total to collect` counts every unpaid bill in the store, also bills of deleted customers, the same as Home's To collect, the web dashboard and the Bills tab. The customer counts (`Owe money · 8`, Home's `8 customers`) count customers who are not deleted. When deleted customers still owe, one line under the total: `₹9,170 of this is from deleted customers.` **(decided by the owner, 21 Dec)**
+- `Total to collect` counts every unpaid bill in the store, also bills of deleted customers, the same as Home's To collect, the web dashboard and the Bills tab. The customer counts (`Owe money · 8`, Home's `8 customers`) count customers who are not deleted. No line under the total says how much of it is from deleted customers. **(decided by the owner, 21 Dec)**
 - Row: business name; `2 bills · last on 13 Nov` (bills with dues on Owe money, all bills on All; last = their latest bill; `last today` / `last yesterday`); right side the due, or `No dues`. A customer without bills: `No bills yet`.
 - Search placeholder `Name or phone number`; no match `No customers match your search.`; empty Owe money `Nobody owes you money right now.`; empty store `No customers yet.` with `New customer`.
 - Button `New customer`.
