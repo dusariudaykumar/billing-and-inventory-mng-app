@@ -42,7 +42,12 @@ const request = fetchBaseQuery({
   timeout: 15000,
 });
 
-type ApiError = { status: FetchBaseQueryError['status']; message: string };
+type ApiError = {
+  status: FetchBaseQueryError['status'];
+  message: string;
+  /** A stable name for the refusal, when the server sends one. */
+  code?: string;
+};
 export const conflict =
   'This was changed on another device. Check the newer details and save again.';
 
@@ -65,7 +70,9 @@ function describeError(error: FetchBaseQueryError): ApiError {
     typeof data.message === 'string' &&
     data.message.trim()
   ) {
-    return { status, message: data.message };
+    const code =
+      'code' in data && typeof data.code === 'string' ? data.code : undefined;
+    return { status, message: data.message, ...(code && { code }) };
   }
   if (status === 409) return { status, message: conflict };
   return { status, message: 'The server could not finish this. Try again.' };

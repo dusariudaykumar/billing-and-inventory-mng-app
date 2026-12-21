@@ -82,6 +82,8 @@ export function SupplierSheet({
       {supplier && (
         <Button
           variant='destructive'
+          // Room below the last action so the fixed Save footer never covers it.
+          className='mt-2 mb-3'
           disabled={isLoading}
           onPress={() => onDelete(supplier)}
         >

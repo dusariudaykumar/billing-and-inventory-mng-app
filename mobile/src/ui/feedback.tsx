@@ -40,17 +40,16 @@ export function ErrorCard({
     if (isNew && isScreenFocused) signalFailure();
   }, [error, message, isScreenFocused]);
   return (
-    <View className='bg-rose flex-row items-center gap-3 rounded-2xl p-3.5'>
-      <Text
-        accessibilityLiveRegion='polite'
-        className='text-destructive flex-1'
-      >
+    // A reason longer than one line takes the full width and Retry moves under it.
+    <View className='bg-rose flex-row flex-wrap items-center gap-3 rounded-2xl p-3.5'>
+      <Text accessibilityLiveRegion='polite' className='text-destructive grow'>
         {message}
       </Text>
       {retry && error.message !== conflict && (
         <Button
           variant='secondary'
           size='sm'
+          className='ml-auto'
           onPress={() => {
             retried.current = true;
             retry();

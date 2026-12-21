@@ -38,7 +38,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Cannot delete customer"
     timeout: 5000
-- assertVisible: "Gopal Drilling still owes ₹9,170 on 3 bills\\. Take the payment first\\."
+- assertVisible: "This customer still owes ₹9,170 on 3 bills\\. Take the payment first\\."
 - assertNotVisible:
     id: "confirm-delete-customer"
 - tapOn: "Cancel"
