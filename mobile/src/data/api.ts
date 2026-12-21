@@ -43,7 +43,8 @@ const request = fetchBaseQuery({
 });
 
 type ApiError = { status: FetchBaseQueryError['status']; message: string };
-export const conflict = 'Changed on another device. Reload.';
+export const conflict =
+  'This was changed on another device. Check the newer details and save again.';
 
 function describeError(error: FetchBaseQueryError): ApiError {
   const status =
@@ -51,7 +52,7 @@ function describeError(error: FetchBaseQueryError): ApiError {
   if (typeof status !== 'number')
     return {
       status,
-      message: 'Could not reach the server. Check your connection.',
+      message: 'Could not reach the server. Check your connection and try again.',
     };
   // The 503 sentence is decided copy; the server's database message is not for the shop.
   if (status === 503)
@@ -67,7 +68,7 @@ function describeError(error: FetchBaseQueryError): ApiError {
     return { status, message: data.message };
   }
   if (status === 409) return { status, message: conflict };
-  return { status, message: `The request failed (HTTP ${status}).` };
+  return { status, message: 'The server could not finish this. Try again.' };
 }
 
 const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
@@ -111,7 +112,7 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
       error: {
         status: 'CUSTOM_ERROR',
         message:
-          response?.message || 'The server returned an incomplete response.',
+          response?.message || 'The server sent an incomplete reply. Try again.',
       },
     };
   }
@@ -211,7 +212,7 @@ export const api = createApi({
           return {
             error: {
               status: 'CUSTOM_ERROR',
-              message: 'The server did not return daily bill totals.',
+              message: 'Could not load the daily bill totals. Try again.',
             },
           };
         }

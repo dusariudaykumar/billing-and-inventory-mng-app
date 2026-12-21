@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Keyboard, Modal, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { PortalHost } from '@rn-primitives/portal';
 import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetFooter,
@@ -21,7 +22,10 @@ import X from 'lucide-react-native/icons/x';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { ConfirmDialog } from './confirm-dialog';
 import { motion } from './motion';
+
+const sheetPortal = 'sheet';
 
 type Measurable = Pick<React.ComponentRef<typeof View>, 'measureInWindow'>;
 
@@ -64,7 +68,7 @@ export function Sheet({
   open: boolean;
   onClose: () => void;
   busy?: boolean;
-  /** Typed changes not saved yet: a swipe down or a tap outside then leaves the sheet open. */
+  /** Typed changes not saved yet: swipe and tap outside do nothing, and Back or Close asks first. */
   hasChanges?: boolean;
   children: ReactNode;
   footer?: ReactNode;
@@ -97,8 +101,12 @@ export function Sheet({
   const keyboardOpen = keyboardHeight > 0;
   const background = useResolveClassNames('bg-card rounded-[28px]');
   const handle = useResolveClassNames('h-[5px] w-10 bg-input');
+  const [askingDiscard, setAskingDiscard] = useState(false);
   function close() {
-    if (!busy) sheet.current?.close();
+    if (busy) return;
+    if (askingDiscard) setAskingDiscard(false);
+    else if (hasChanges) setAskingDiscard(true);
+    else sheet.current?.close();
   }
 
   if (!open) return null;
@@ -188,6 +196,20 @@ export function Sheet({
             </RevealFocusedInput.Provider>
           </BottomSheetScrollView>
         </BottomSheet>
+        <ConfirmDialog
+          open={askingDiscard}
+          title='Discard changes?'
+          action='Discard'
+          destructive
+          testID='confirm-discard'
+          portalHost={sheetPortal}
+          onConfirm={() => {
+            setAskingDiscard(false);
+            sheet.current?.close();
+          }}
+          onCancel={() => setAskingDiscard(false)}
+        />
+        <PortalHost name={sheetPortal} />
       </GestureHandlerRootView>
     </Modal>
   );

@@ -20,9 +20,9 @@ onFlowStart:
 - eraseText: 30
 - inputText: "430"
 - tapOn: "Save item"
-- extendedWaitUntil: { visible: "Changed on another device. Reload.", timeout: 15000 }
+- extendedWaitUntil: { visible: "This was changed on another device. Check the newer details and save again.", timeout: 15000 }
 - assertNotVisible: "Retry"
-- assertNotVisible: { text: "Changed on another device. Reload.", index: 1 }
+- assertNotVisible: { text: "This was changed on another device. Check the newer details and save again.", index: 1 }
 - assertVisible: { id: "input-selling-price", text: "450" }
 - takeScreenshot: U5-stale-edit-server-sentence
 - runScript: { file: ../scripts/act.js, env: { ACTION: assert-price, NAME: "Hammer oil", PRICE: "450" } }

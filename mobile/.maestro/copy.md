@@ -15,15 +15,20 @@ Builders use these words exactly. Where the spec (`spec/html/*.html`) has the co
 - Counts: `1 bill`, `2 bills`; `1 line`, `2 lines`; `1 item`, `3 items`.
 - Customer names on Home, Bills and bill detail: the business name (`Balaji Borewells`), not the contact person (`Balaji Naidu`).
 
+## Dialogs (every screen)
+
+- A confirm dialog has a question title, at most two short body sentences, then `Cancel` and one action verb (`Delete`, `Discard`).
+- A sheet with unsaved changes asks before Back or Close (X) closes it: `Discard changes?` with no body, `Cancel`, `Discard` (`testID confirm-discard`). Swipe down and a tap outside do nothing.
+
 ## Errors (every screen)
 
 | When | Sentence | Action |
 |---|---|---|
-| No network | `Could not reach the server. Check your connection.` | `Retry` |
+| No network | `Could not reach the server. Check your connection and try again.` | `Retry` |
 | Server answers 503 | `The server is unavailable. Please try again.` | `Retry` |
-| Server answers 409 on a save | `Changed on another device. Reload.` (then the screen shows the newer data) | none |
+| Server answers 409 on a save | `This was changed on another device. Check the newer details and save again.` (then the screen shows the newer data) | none |
 | Server answers 401 | Sign-in screen shows `Please sign in again` and `For safety you are signed out every 7 days.` with the email filled in | sign in |
-| Any other server error | the server's `message`, as is | `Retry` where a retry makes sense |
+| Any other server error | the server's `message`, as is; with no message: `The server could not finish this. Try again.` | `Retry` where a retry makes sense |
 
 Loading: skeleton rows with `accessibilityLabel="Loading"`.
 
@@ -59,8 +64,8 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 - `Account`: name `Review Owner`, email `review@example.test`.
 - `Store`: store name, `Tap to switch store`.
 - `Shop details on bills`, `Name, address and phone. Change them on the web app.` (flows match the ending `Change them on the web app.`)
-- `App`: `Version 1.0.0` **(decided: the full version name; the spec's "1.0" was a mock)**, then one of: `Checking for updates…`, `Up to date.`, `Update available`, `Could not check for updates (HTTP <code>).` / `Could not check for updates. Check your connection.` Never `Update available` together with a check error. More checks the update file every time it opens **(decided)**.
-- Update offer: `Download version <name>. Allow installation if Android asks, then tap Install or Update.`, button `Download update`. A failed download: `The update download failed (HTTP <code>).` A missing version file: `The update file was not found (HTTP 404).` is acceptable as the check error. The spec's "Updates install by themselves" is not used (Android always asks).
+- `App`: `Version 1.0.0` **(decided: the full version name; the spec's "1.0" was a mock)**, then one of: `Checking for updates…`, `Up to date.`, `Update available`, `Could not check for updates. Try again later.` / `Could not check for updates. Check your connection and try again.` / `The update check took too long. Check your connection and try again.` / `The update file is damaged. Try again later.` Never `Update available` together with a check error. More checks the update file every time it opens **(decided)**.
+- Update offer: `Download version <name>. Allow installation if Android asks, then tap Install or Update.`, button `Download update`. A failed download: `Could not download the update. Try again later.`; a slow one: `The update download took too long. Check your connection and try again.`; an empty file: `The update file is empty. Try again later.` A missing version file shows `Could not check for updates. Try again later.` The spec's "Updates install by themselves" is not used (Android always asks).
 - `How to make a bill`, `A 1-minute guide`.
 - `Suppliers`, `Who you buy stock from` (U4b).
 - Button `Sign out`, line `You will need your email and password to sign in again.` No confirm sheet **(decided: the spec has none)**.
@@ -87,13 +92,11 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - Rows `Edit bill` / `Change items, prices or customer`; `Delete bill` / `Stock for its items goes back`.
 - Buttons `Send`, `Take payment` (hidden when paid).
 
-## Delete bill sheet (spec States "Delete a bill")
+## Delete bill dialog (spec States "Delete a bill")
 
-- Title `Delete bill #0028?`; `What will change`.
-- `3 items go back to stock` (non-service lines); below it `Air filter element +2, Coupling sleeve T38 +1, and 1 more` (first two lines, then `and <n> more`).
-- When the bill has a due: `Dues go down by ₹6,380` and `Annapurna Rigs will owe ₹0`.
-- `You cannot undo this`, `Copies already sent on WhatsApp stay with them`.
-- Buttons `Keep bill`, `Delete bill` (`testID confirm-delete-bill`).
+- Title `Delete bill #0028?` **(decided by the owner, 21 Dec: one body sentence, no lists)**.
+- Body, by case: stock lines and a due `Its items go back to stock, and the customer's due goes down by ₹6,380. You cannot undo this.`; stock lines, nothing due `Its items go back to stock. You cannot undo this.`; no stock lines, a due `The customer's due goes down by ₹6,380. You cannot undo this.`; neither `You cannot undo this.`
+- Buttons `Cancel`, `Delete` (`testID confirm-delete-bill`). A failed delete shows its error in the dialog with `Retry`.
 - After: toast `Bill deleted. Stock updated.`; when another device deleted it first: `This bill was deleted.`
 
 ## New bill, step 1: items
@@ -175,11 +178,11 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - Buttons `Send on WhatsApp`, `Print`, `Save PDF`, `Other apps`.
 - Totals follow the web template: `SUB TOTAL:` is the bill before discount, `DISCOUNT:` `- ₹400.00`, a paid row `- ₹3,200.00`, and `TOTAL:` is the amount still due (`dueAmount`). For #0011: `₹8,500.00`, `- ₹400.00`, `- ₹3,200.00`, `₹4,900.00`. The bill total after discount (₹8,100) is not printed.
 - `Save PDF` opens the Android folder picker; the user opens a folder (Documents: Android does not let an app use the root of Download), taps `Use this folder` and `Allow`; the app then shows a notice that starts with `Saved` **(decided)**: `Saved SRD_INVOICE_0011.pdf in the folder you chose.`
-- `Send on WhatsApp` attaches the PDF and adds no text. Neither WhatsApp nor WhatsApp Business installed: `WhatsApp is not installed on this phone. Use Other apps to send the PDF.` Both installed: a choice of `WhatsApp` and `WhatsApp Business`.
+- `Send on WhatsApp` attaches the PDF and adds no text. Neither WhatsApp nor WhatsApp Business installed: `WhatsApp is not installed on this phone. Use Other apps to send the PDF.` Both installed: a dialog `Send with` with `WhatsApp`, `WhatsApp Business` and `Cancel`.
 
 ## Edit bill (decided: opens at the check step)
 
-Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`. 409: `Changed on another device. Reload.`, then the newer bill shows.
+Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`. 409: `This was changed on another device. Check the newer details and save again.`, then the newer bill shows.
 
 ## Stock tab
 
@@ -195,7 +198,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - `Add stock`, `Remove`; button `Edit item`.
 - `Selling price` `₹1,450`; `Buying price` `₹1,120`; `Profit per piece` (`Profit per KG`) `₹330 · 23%` (percent of the selling price, rounded); `Stock value at buying price` `₹6,720`.
 - `Delete item`, `Old bills keep their lines`.
-- Delete sheet: `Delete Grinding cup?`, `Old bills keep their lines.`, `Keep item`, `Delete item` (`confirm-delete-item`); toast `Item deleted.`
+- Delete dialog: `Delete item?`, `Old bills keep their lines.`, `Cancel`, `Delete` (`confirm-delete-item`); toast `Item deleted.`
 
 ## Change stock sheet
 
@@ -230,8 +233,8 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - `Business` `₹26,870`, `Paid` `₹17,700`, `Bills` `4`.
 - `Bills with dues` (newest first): `#0020 · 19 Oct`, `not paid · Bill ₹320` or `₹3,950 due · Bill ₹6,650` (the due first, one line), `Take payment` each (under the text when both do not fit).
 - `Paid bills`, `Last 10 shown`: `#0022 · 31 Oct`, `3 items`, `₹11,800`, `Paid`.
-- `Edit customer`; `Delete customer` with sheet `Delete Durga Drilling?`, `Their bills stay in Bills. You cannot undo this.`, `Keep customer`, `Delete customer` (`confirm-delete-customer`); toast `Customer deleted.`
-- A customer who owes cannot be deleted **(decided by the owner, 21 Dec)**: `Delete customer` opens a dialog with no delete button: `Gopal Drilling still owes ₹9,170`, `Clear the dues on their 3 bills before you delete this customer.` (`their 1 bill` for one), `Take payment` (the payment sheet of their newest bill with a due), `Keep customer`. If the server still refuses, its sentence shows: `This customer owes ₹9,170 on 3 bills. Clear the dues before you delete the customer.`
+- `Edit customer`; `Delete customer` with dialog `Delete customer?`, `Their bills stay in Bills. You cannot undo this.`, `Cancel`, `Delete` (`confirm-delete-customer`); toast `Customer deleted.`
+- A customer who owes cannot be deleted **(decided by the owner, 21 Dec)**: `Delete customer` opens a dialog with no delete button: `Cannot delete customer`, `Gopal Drilling still owes ₹9,170 on 3 bills. Take the payment first.` (`1 bill` for one), `Cancel`, `Take payment` (the payment sheet of their newest bill with a due). If the server still refuses, its sentence shows: `This customer owes ₹9,170 on 3 bills. Clear the dues before you delete the customer.`
 
 ## Customer form (create and edit)
 
@@ -243,6 +246,6 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 - Title `Suppliers`; search placeholder `Name or business`; row: business name, `Narsimha Rao · 98480 11111`.
 - Button `Add supplier`; sheet `New supplier` / `Edit supplier` with the customer form's fields; `Save supplier`; toast `Supplier saved.`
-- Tapping a supplier opens `Edit supplier`, which has `Delete supplier`; sheet `Delete Deccan Drill Spares?`, `They leave the Suppliers list. You cannot undo this.`, `Keep supplier`, `Delete supplier` (`confirm-delete-supplier`); toast `Supplier deleted.`
-- A failed delete: one card `Deccan Drill Spares was not deleted. Could not reach the server. Check your connection.` with `Retry`, which sends the delete again.
+- Tapping a supplier opens `Edit supplier`, which has `Delete supplier`; dialog `Delete supplier?`, `Deccan Drill Spares leaves the Suppliers list. You cannot undo this.`, `Cancel`, `Delete` (`confirm-delete-supplier`); toast `Supplier deleted.`
+- A failed delete: one card `Deccan Drill Spares was not deleted. Could not reach the server. Check your connection and try again.` with `Retry`, which sends the delete again.
 - No match `No suppliers match your search.`; empty `No suppliers yet.`

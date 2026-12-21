@@ -33,11 +33,11 @@ export async function checkVersion(url: string, api: BaseQueryApi) {
         message:
           typeof status === 'number'
             ? status === 200
-              ? 'The update file is invalid.'
-              : 'Could not check for updates (HTTP ' + status + ').'
+              ? 'The update file is damaged. Try again later.'
+              : 'Could not check for updates. Try again later.'
             : status === 'TIMEOUT_ERROR'
-            ? 'The update check timed out.'
-            : 'Could not check for updates. Check your connection.',
+            ? 'The update check took too long. Check your connection and try again.'
+            : 'Could not check for updates. Check your connection and try again.',
       },
     };
   }
@@ -57,7 +57,7 @@ export async function checkVersion(url: string, api: BaseQueryApi) {
     return {
       error: {
         status: 'CUSTOM_ERROR' as const,
-        message: 'The update file is invalid.',
+        message: 'The update file is damaged. Try again later.',
       },
     };
   }
@@ -71,15 +71,15 @@ export async function openInstaller(update: UpdateInfo, signal: AbortSignal) {
   });
   if (!response.ok)
     throw new UpdateDownloadError(
-      'The update download failed (HTTP ' + response.status + ').'
+      'Could not download the update. Try again later.'
     );
   if (!response.body)
-    throw new UpdateDownloadError('The server sent an empty update file.');
+    throw new UpdateDownloadError('The update file is empty. Try again later.');
   const apk = new File(Paths.cache, 'srd-update.apk');
   apk.create({ overwrite: true });
   await response.body.pipeTo(apk.writableStream(), { signal });
   if (!apk.size)
-    throw new UpdateDownloadError('The server sent an empty update file.');
+    throw new UpdateDownloadError('The update file is empty. Try again later.');
   if (signal.aborted) return;
   const grantReadPermission = 1;
   await startActivityAsync('android.intent.action.VIEW', {

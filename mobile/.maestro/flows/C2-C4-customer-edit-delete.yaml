@@ -36,16 +36,16 @@ onFlowStart:
     element: "Delete customer"
 - tapOn: "Delete customer"
 - extendedWaitUntil:
-    visible: "Gopal Drilling still owes ₹9,170"
+    visible: "Cannot delete customer"
     timeout: 5000
-- assertVisible: "Clear the dues on their 3 bills before you delete this customer."
+- assertVisible: "Gopal Drilling still owes ₹9,170 on 3 bills\\. Take the payment first\\."
 - assertNotVisible:
     id: "confirm-delete-customer"
-- tapOn: "Keep customer"
+- tapOn: "Cancel"
 - assertVisible: "Delete customer"
 - tapOn: "Delete customer"
 - extendedWaitUntil:
-    visible: "Gopal Drilling still owes ₹9,170"
+    visible: "Cannot delete customer"
     timeout: 5000
 - tapOn: "Take payment"
 - extendedWaitUntil:
@@ -72,10 +72,10 @@ onFlowStart:
     element: "Delete customer"
 - tapOn: "Delete customer"
 - extendedWaitUntil:
-    visible: "Delete Durga Drilling\\?"
+    visible: "Delete customer\\?"
     timeout: 5000
 - assertVisible: ".*Their bills stay in Bills\\..*"
-- tapOn: "Keep customer"
+- tapOn: "Cancel"
 - assertVisible: "Owes nothing"
 - tapOn: "Delete customer"
 - tapOn:
