@@ -12,7 +12,18 @@ import {
   toMilligrams,
   STOCK_DECIMALS_MESSAGE,
 } from '@/lib/stock-quantity';
-import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
+import {
+  INVOICE_NUMBER_LENGTH_MESSAGE,
+  isAboveMaxBillTotal,
+  isAboveMaxQuantity,
+  isAboveMaxUnitPrice,
+  MAX_BILL_TOTAL_MESSAGE,
+  MAX_INVOICE_NUMBER_LENGTH,
+  MAX_QUANTITY_MESSAGE,
+  MAX_UNIT_PRICE_MESSAGE,
+  usedInvoiceNumberMessage,
+} from '@/lib/bill-limits';
+import { cleanParam, textToMongoRegExpStatements } from '@/lib/mongo-funs';
 import { toPhoneConditions } from '@/lib/phone-search';
 import { runInTransaction } from '@/lib/transaction';
 import Customer from '@/models/customers/customer.model';
@@ -405,6 +416,95 @@ const billFingerprintOf = (payload: CreateInvoiceInput) =>
     paymentMethod: payload.paymentMethod,
   });
 
+const toCheckedInvoiceNumber = (invoiceNumber: unknown) => {
+  const trimmed = typeof invoiceNumber === 'string' ? invoiceNumber.trim() : '';
+  if (!trimmed || trimmed.length > MAX_INVOICE_NUMBER_LENGTH) {
+    throw new ApiRequestError(400, INVOICE_NUMBER_LENGTH_MESSAGE);
+  }
+  return trimmed;
+};
+
+const checkLineLimits = (items: Item[]) => {
+  for (const line of items) {
+    if (
+      typeof line.sellingPrice === 'number' &&
+      isAboveMaxUnitPrice(line.sellingPrice)
+    ) {
+      throw new ApiRequestError(400, MAX_UNIT_PRICE_MESSAGE);
+    }
+    if (
+      typeof line.quantity === 'number' &&
+      isAboveMaxQuantity(line.quantity)
+    ) {
+      throw new ApiRequestError(400, MAX_QUANTITY_MESSAGE);
+    }
+  }
+};
+
+const checkBillTotalLimit = (totalAmount: unknown) => {
+  if (typeof totalAmount === 'number' && isAboveMaxBillTotal(totalAmount)) {
+    throw new ApiRequestError(400, MAX_BILL_TOTAL_MESSAGE);
+  }
+};
+
+// Saved numbers may carry spaces, so they are matched trimmed; the storeId index bounds the scan to one store.
+export const usedInvoiceNumberFilter = (
+  storeId: mongoose.Types.ObjectId,
+  invoiceNumber: string,
+  exceptInvoiceId?: mongoose.Types.ObjectId
+) => ({
+  storeId,
+  isActive: true,
+  invoiceNumber: { $regex: `^\\s*${cleanParam(invoiceNumber)}\\s*$` },
+  ...(exceptInvoiceId && { _id: { $ne: exceptInvoiceId } }),
+});
+
+const refuseUsedInvoiceNumber = async (
+  storeId: mongoose.Types.ObjectId,
+  invoiceNumber: string,
+  session: ClientSession,
+  exceptInvoiceId?: mongoose.Types.ObjectId
+) => {
+  const used = await Sales.exists(
+    usedInvoiceNumberFilter(storeId, invoiceNumber, exceptInvoiceId)
+  ).session(session);
+  if (used) {
+    throw new ApiRequestError(409, usedInvoiceNumberMessage(invoiceNumber));
+  }
+};
+
+const isUsedInvoiceNumberError = (error: unknown) =>
+  error instanceof ApiRequestError &&
+  error.status === 409 &&
+  error.message.startsWith('Bill number ');
+
+const PLAIN_DIGITS = /^\s*\d+\s*$/;
+
+/** The highest plain-digit bill number of the store plus one, as wide as that number ("0250" gives "0251"). */
+export const getNextInvoiceNumber = async (
+  storeId: mongoose.Types.ObjectId
+) => {
+  const savedNumbers: string[] = await Sales.distinct('invoiceNumber', {
+    storeId,
+    isActive: true,
+    invoiceNumber: { $regex: PLAIN_DIGITS.source },
+  });
+  let highest: { value: bigint; width: number } | undefined;
+  for (const saved of savedNumbers) {
+    const digits = saved.trim();
+    const value = BigInt(digits);
+    if (
+      !highest ||
+      value > highest.value ||
+      (value === highest.value && digits.length > highest.width)
+    ) {
+      highest = { value, width: digits.length };
+    }
+  }
+  if (!highest) return '1';
+  return (highest.value + BigInt(1)).toString().padStart(highest.width, '0');
+};
+
 const CHANGED_BILL_REQUEST_MESSAGE =
   'This bill was already saved before your change. Open it from Bills to change it.';
 
@@ -444,17 +544,22 @@ export const createInvoice = async (
     isActive: _isActive,
     ...info
   } = payload;
+  const invoiceNumber = toCheckedInvoiceNumber(payload.invoiceNumber);
+  checkLineLimits(items);
+  checkBillTotalLimit(totalAmount);
   const balance = getInvoiceBalance(totalAmount, customerPaid);
   const formattedItems = formatItems(items);
 
   try {
     const invoice = await runInTransaction(async (session) => {
+      await refuseUsedInvoiceNumber(storeId, invoiceNumber, session);
       await moveStock(storeId, { sold: formattedItems }, session);
       const [created] = await Sales.create(
         [
           {
             ...info,
             ...balance,
+            invoiceNumber,
             customerId: new mongoose.Types.ObjectId(customerId),
             items: formattedItems,
             storeId,
@@ -467,7 +572,11 @@ export const createInvoice = async (
     });
     return { invoice, isRepeat: false };
   } catch (error) {
-    if (clientRequestId && isDuplicateKeyError(error)) {
+    // A retry sent alongside the first copy finds the bill saved: its key or its number is then taken.
+    if (
+      clientRequestId &&
+      (isDuplicateKeyError(error) || isUsedInvoiceNumberError(error))
+    ) {
       const saved = await findSaved();
       if (saved) return { invoice: saved, isRepeat: true };
     }
@@ -494,13 +603,28 @@ export const updateInvoice = async (
       throw new ApiRequestError(409, CHANGED_ON_ANOTHER_DEVICE_MESSAGE);
     }
 
-    const changes: Partial<ISales> = {
-      ...pick(payload, EDITABLE_INVOICE_FIELDS),
-      ...getInvoiceBalance(
+    const changes: Partial<ISales> = pick(payload, EDITABLE_INVOICE_FIELDS);
+    if (
+      payload.invoiceNumber !== undefined &&
+      String(payload.invoiceNumber).trim() !== existing.invoiceNumber.trim()
+    ) {
+      changes.invoiceNumber = toCheckedInvoiceNumber(payload.invoiceNumber);
+      await refuseUsedInvoiceNumber(
+        storeId,
+        changes.invoiceNumber,
+        session,
+        id
+      );
+    }
+    if (payload.items) checkLineLimits(payload.items);
+    checkBillTotalLimit(payload.totalAmount);
+    Object.assign(
+      changes,
+      getInvoiceBalance(
         payload.totalAmount ?? existing.totalAmount,
         payload.customerPaid ?? existing.customerPaid
-      ),
-    };
+      )
+    );
     if (payload.items) {
       changes.items = formatItems(payload.items);
       await moveStock(

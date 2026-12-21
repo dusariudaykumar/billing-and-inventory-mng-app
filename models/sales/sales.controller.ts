@@ -247,3 +247,25 @@ export const handleDeleteInvoiceById = async (
     return sendErrorResponse(res, error, 'Error while deleting invoice');
   }
 };
+
+export const handleGetNextInvoiceNumber = async (
+  req: NextApiRequest,
+  res: NextApiResponse
+) => {
+  try {
+    const storeId = req.query.storeId as string;
+    if (!storeId) {
+      throw new ApiRequestError(400, 'Store ID is required');
+    }
+    const invoiceNumber = await salesService.getNextInvoiceNumber(
+      convertStoreIdToObjectId(storeId)
+    );
+    return res.status(200).json({ success: true, data: { invoiceNumber } });
+  } catch (error) {
+    return sendErrorResponse(
+      res,
+      error,
+      'Error while finding the next bill number'
+    );
+  }
+};
