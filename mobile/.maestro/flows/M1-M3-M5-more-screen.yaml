@@ -18,7 +18,7 @@ onFlowStart:
 - assertVisible: "Pedda Amberpet"
 - assertVisible: "Tap to switch store"
 - assertVisible: "Shop details on bills"
-- assertVisible: ".*Change them on the web app\\."
+- assertNotVisible: ".*Change them on the web app\\."
 - scrollUntilVisible:
     element: "How to make a bill"
 - scrollUntilVisible:

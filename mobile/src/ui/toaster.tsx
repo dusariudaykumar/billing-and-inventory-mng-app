@@ -28,7 +28,8 @@ export function Toaster({ id }: { id?: typeof stackToaster }) {
       // An expanded stack pauses every timer until tapped again, so a toast could stay over the screen for good.
       enableStacking={false}
       pauseWhenPageIsHidden={false}
-      swipeToDismissDirection='left'
+      // sonner-native 0.28 never resumes the timer after a short drag with swipeToDismissDirection; this path does.
+      swipeDirections={['left']}
       toastOptions={{
         style: toastStyle,
         titleStyle: title,

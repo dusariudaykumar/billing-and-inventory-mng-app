@@ -1,7 +1,7 @@
 import { TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { ActivityIndicator, Pressable } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 const buttonVariants = cva(
   'group shrink-0 flex-row items-center justify-center gap-2 rounded-2xl px-4 active:scale-[0.97]',
@@ -70,9 +70,17 @@ function Button({ className, variant, size, busy, children, ...props }: ButtonPr
         className={cn(props.disabled && 'opacity-50', buttonVariants({ variant, size }), className)}
       >
         {busy ? (
-          <ActivityIndicator
-            colorClassName={variant && variant !== 'default' ? 'accent-foreground' : 'accent-primary-foreground'}
-          />
+          // The hidden label keeps the button's width and its spoken name while the spinner shows.
+          <>
+            <View className='flex-row items-center justify-center gap-2 opacity-0'>
+              {typeof children === 'function' ? null : children}
+            </View>
+            <View className='absolute inset-0 items-center justify-center'>
+              <ActivityIndicator
+                colorClassName={variant && variant !== 'default' ? 'accent-foreground' : 'accent-primary-foreground'}
+              />
+            </View>
+          </>
         ) : (
           children
         )}

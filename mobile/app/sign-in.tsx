@@ -195,7 +195,11 @@ export default function SignIn() {
             <Button disabled={disabled} busy={isLoading} onPress={submit}>
               <Text>Sign in</Text>
             </Button>
-            <Text variant='hint' className='text-center'>
+            <Text
+              variant='hint'
+              textBreakStrategy='balanced'
+              className='text-center'
+            >
               Forgot password? Ask the owner to reset it.
             </Text>
           </View>

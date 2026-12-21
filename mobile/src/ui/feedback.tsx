@@ -8,6 +8,12 @@ import { Text } from '@/components/ui/text';
 import { conflict } from '@/data/api';
 import { claimErrorSignal, isNewFailure } from './error-signal';
 
+/** The one error vibration of a failure; error cards shown for the same failure within a second stay silent. */
+export function signalFailure() {
+  if (claimErrorSignal(Date.now()))
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+}
+
 export function ErrorCard({
   error,
   retry,
@@ -28,8 +34,7 @@ export function ErrorCard({
     });
     signalledMessage.current = message;
     retried.current = false;
-    if (isNew && claimErrorSignal(Date.now()))
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    if (isNew) signalFailure();
   }, [error, message]);
   return (
     <View className='bg-rose flex-row items-center gap-3 rounded-2xl p-3.5'>

@@ -55,6 +55,8 @@ export function MonthlySales({
   const previous = months[current - 1];
   const chart = months.slice(Math.max(current - 5, 0), current + 1);
   const peak = Math.max(...chart.map((item) => item.revenue), 1);
+  // Kept short so the Running low heading and its link clear the floating New bill button on first view.
+  const chartHeight = 52;
   const difference = previous
     ? toPaise(month.revenue) - toPaise(previous.revenue)
     : null;
@@ -89,7 +91,7 @@ export function MonthlySales({
           </Text>
         </View>
       )}
-      <View className='mt-2 flex-row items-end gap-2'>
+      <View className='mt-1 flex-row items-end gap-2'>
         {chart.map((point) => (
           <View
             key={point.month}
@@ -102,7 +104,7 @@ export function MonthlySales({
                 'rounded-md',
                 point === month ? 'bg-foreground' : 'bg-input',
               )}
-              style={{ height: Math.max(2, (76 * point.revenue) / peak) }}
+              style={{ height: Math.max(2, (chartHeight * point.revenue) / peak) }}
             />
             <Text variant='hint' className='text-center'>
               {point.month}

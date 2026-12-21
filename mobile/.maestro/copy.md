@@ -38,23 +38,24 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 - Fields `Email`, `Password` with `Show` / `Hide`; button `Sign in`.
 - An email with no `@` or no domain: `Enter a valid email address.` under `Email`, before sending.
 - `Forgot password? Ask the owner to reset it.`, `You stay signed in on this phone for 7 days.`
-- Link `Create account` switches to sign-up: fields `Full name`, `Email`, `Password`; button `Create account`; hint `Use an approved email address.`; link `Back to sign in`.
-- Server sentences shown as is: `Account not found`, `Incorrect password`, `Signup not allowed for this email`, `Signup successful! You can now log in.` After a successful sign-up the screen returns to sign-in with the email kept.
+- No sign-up on this screen **(decided: a signed-in user adds accounts from More, `Add a user`)**. Email has the keyboard's Next key, Password has Done.
+- Server sentences shown as is (the server answers one sentence for an unknown email and a wrong password).
 
 ## Store picker
 
 - `Which store are you in?`
 - `Bills, stock and customers are kept separate for each store. You can switch any time from Home.`
-- Row: store name; one line below that ends in `code <code>` (`… · code SRD-01`) **(decided: there is no city field, so the line is the address cut to one line, then the code)**. The current store shows `Last used`.
+- Card: store icon with `Last used` (current store) or a chevron on the top line; the full store name below it; then `Code <code>` (`Code SRD-01`); then the full address. Nothing is cut **(decided, AU009 and AU010)**.
 
 ## Home
 
 - Header: store name (a button that opens the picker), account button `More`; date line `Sunday, 20 December`.
-- To collect card: `To collect`, `₹57,880`, `8 customers`, `See who owes` **(decided: no Take payment button on the card; payments start from a bill or a customer)**.
+- To collect card: `To collect`, `₹57,880` (paise smaller and grey; dropped if the rupees fill the line), `8 customers`, `See who owes` **(decided: no Take payment button on the card; payments start from a bill or a customer)**.
 - Today card **(decided, from U2 fix 1)**: `Today`, `1 bill`, `₹5,740` (bills by invoice date, today in India).
-- `Sales in December`, `4 bills`, `₹19,490`, `₹7,340 more than November` (or `less than`, or `Same as November`); chart month labels `Jul` … `Dec`. **(decided: the full month name, as in the title `Sales in December`; the dashboard API gives `Nov`, so the app maps it)**
-- `Running low`, `All stock`; rows lowest first: `Coupling sleeve R32`, `₹780 each`, `0 left`; each row has `Add stock`. Empty: `No items are running low.`
-- `Collect from`, `All dues`; rows: business name, `3 bills` (bills with dues), due `₹9,170`.
+- `Sales in December`, `4 bills`, `₹19,490`, `₹7,340 more than November` in whole rupees with an up or down arrow (or `less than`, or `Same as November`; the words after the amount never break, so flows match them with `.`); chart month labels `Jul` … `Dec`. **(decided: the full month name, as in the title `Sales in December`; the dashboard API gives `Nov`, so the app maps it)**
+- `Running low`, `All stock` (opens the complete Stock list); rows lowest first: `Coupling sleeve R32`, `₹780 each`, `0 left`; each row has `Add stock`. Empty: `No items are running low.`
+- `Collect from`, `All dues`; rows: business name, `3 bills` (bills with dues), due `₹9,170 due`.
+- A refresh that fails while figures are shown: `Showing figures from 4:33 pm. Could not reach the server.` with `Retry` (the date is added when the figures are from an earlier day).
 - `Recent bills`, `All bills`; rows: business name, `#0030 · <date or time>`, total, status word.
 - `All time` **(decided, H7)**: `Revenue` `₹1,59,480`, `Customers` `12`, `Items` `25`, then `Paid` `₹84,200`, `Partly paid` `₹43,750`, `Not paid` `₹31,530`.
 - Button `New bill`.
@@ -63,12 +64,13 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 
 - `Account`: name `Review Owner`, email `review@example.test`.
 - `Store`: store name, `Tap to switch store`.
-- `Shop details on bills`, `Name, address and phone. Change them on the web app.` (flows match the ending `Change them on the web app.`)
+- `Account` also has `Add a user`, `Make a sign-in for a worker`: a sheet `Add a user` with `Name`, `Email`, `Password` (`Show` / `Hide`), buttons `Cancel` and `Add user`. Empty name: `Enter a name.`; bad email: `Enter a valid email address.`; empty password: `Enter a password.`; server refusals shown as is. Success: toast `User added. They can sign in now.`
+- `Shop details on bills`, then the store's address, phone and email, each on its own line; with none saved: `No address or phone saved for this store.`
 - `App`: `Version 1.0.0` **(decided: the full version name; the spec's "1.0" was a mock)**, then one of: `Checking for updates…`, `Up to date.`, `Update available`, `Could not check for updates. Try again later.` / `Could not check for updates. Check your connection and try again.` / `The update check took too long. Check your connection and try again.` / `The update file is damaged. Try again later.` Never `Update available` together with a check error. More checks the update file every time it opens **(decided)**.
 - Update offer: `Download version <name>. Allow installation if Android asks, then tap Install or Update.`, button `Download update`. A failed download: `Could not download the update. Try again later.`; a slow one: `The update download took too long. Check your connection and try again.`; an empty file: `The update file is empty. Try again later.` A missing version file shows `Could not check for updates. Try again later.` The spec's "Updates install by themselves" is not used (Android always asks).
 - `How to make a bill`, `A 1-minute guide`.
 - `Suppliers`, `Who you buy stock from` (U4b).
-- Button `Sign out`, line `You will need your email and password to sign in again.` No confirm sheet **(decided: the spec has none)**.
+- Button `Sign out`, line `You will need your email and password to sign in again.` (the last three words never break, so flows match them with `.`) No confirm sheet **(decided: the spec has none)**.
 
 ## How to make a bill (guide)
 
