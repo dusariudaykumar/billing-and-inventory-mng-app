@@ -11,7 +11,7 @@ export function ListRow({
   onPress,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   leading?: ReactNode;
   trailing?: ReactNode;
   onPress?: () => void;
@@ -29,11 +29,14 @@ export function ListRow({
         <Text variant='label' numberOfLines={1}>
           {title}
         </Text>
-        {subtitle && (
-          <Text variant='hint' numberOfLines={1}>
-            {subtitle}
-          </Text>
-        )}
+        {!!subtitle &&
+          (typeof subtitle === 'string' ? (
+            <Text variant='hint' numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : (
+            subtitle
+          ))}
       </View>
       {trailing}
     </Pressable>

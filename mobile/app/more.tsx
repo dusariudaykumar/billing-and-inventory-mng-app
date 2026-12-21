@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { signOut, useSession } from '@/data/session';
+import { initials } from '@/format';
 import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { Version } from '@/ui/version';
@@ -43,14 +44,7 @@ export default function More() {
             subtitle={user.email}
             leading={
               <Tile className='bg-yellow rounded-full'>
-                <Text variant='label'>
-                  {user.name
-                    .split(' ')
-                    .map((word) => word[0])
-                    .join('')
-                    .slice(0, 2)
-                    .toUpperCase()}
-                </Text>
+                <Text variant='label'>{initials(user.name)}</Text>
               </Tile>
             }
           />

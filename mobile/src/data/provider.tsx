@@ -10,7 +10,7 @@ const cachedQueries = new Set([
   'stores',
   'dashboard',
   'today',
-  'sales',
+  'billPages',
   'inventory',
   'customers',
   'owingCustomers',

@@ -31,6 +31,15 @@ export function indiaDay() {
   return new Date(Date.now() + indiaOffset).toISOString().slice(0, 10);
 }
 
+export function initials(name: string) {
+  return name
+    .split(' ')
+    .map((word) => word[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+}
+
 export const statusLabel: Record<InvoiceStatus, string> = {
   Paid: 'Paid',
   'Partially Paid': 'Partly paid',

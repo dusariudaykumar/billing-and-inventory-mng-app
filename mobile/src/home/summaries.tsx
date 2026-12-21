@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import type { Dashboard } from '@/data/types';
-import { money, toPaise, statusLabel } from '@/format';
+import { initials, money, toPaise, statusLabel } from '@/format';
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
@@ -106,12 +106,7 @@ export function CollectFrom({
               leading={
                 <Tile className='rounded-full'>
                   <Text variant='label'>
-                    {(customer.companyName || customer.name)
-                      .split(' ')
-                      .map((word) => word[0])
-                      .join('')
-                      .slice(0, 2)
-                      .toUpperCase()}
+                    {initials(customer.companyName || customer.name)}
                   </Text>
                 </Tile>
               }

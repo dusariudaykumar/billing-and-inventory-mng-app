@@ -25,13 +25,3 @@ export function lastBillText(value: string) {
 export function billCount(count: number) {
   return count + (count === 1 ? ' bill' : ' bills');
 }
-
-export function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => word[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-}
