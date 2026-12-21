@@ -27,7 +27,7 @@ import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { Sheet } from '@/ui/sheet';
 import { SafeAreaView } from '@/ui/tab-screen';
-import { useToastAfterSheet } from '@/ui/toaster';
+import { overHeader, useToastAfterSheet } from '@/ui/toaster';
 
 function reminderText(due: number, bills: number, storeName: string) {
   return `Namaste. ${money(due)} is pending on ${billCount(
@@ -185,7 +185,7 @@ export default function CustomerDetail() {
       refresh();
       return;
     }
-    toast('Customer deleted.');
+    toast('Customer deleted.', overHeader);
     goBackToCustomers();
   }
 

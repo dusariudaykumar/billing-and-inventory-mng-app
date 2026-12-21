@@ -22,7 +22,7 @@ import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow } from '@/ui/list';
 import { SearchBox, useSearch } from '@/ui/search';
 import { SafeAreaView } from '@/ui/tab-screen';
-import { useToastAfterSheet } from '@/ui/toaster';
+import { overHeader, useToastAfterSheet } from '@/ui/toaster';
 
 const List = withUniwind(FlashList) as typeof FlashList;
 
@@ -59,7 +59,7 @@ export default function Suppliers() {
     setFailedDelete(null);
     const result = await remove(supplier._id);
     if (result.error) setFailedDelete(supplier);
-    else toast('Supplier deleted.');
+    else toast('Supplier deleted.', overHeader);
   }
 
   return (
@@ -163,7 +163,7 @@ export default function Suppliers() {
         <SupplierSheet
           key={editing.supplier?._id ?? 'new'}
           supplier={editing.supplier}
-          onSaved={() => toastAfterSheet('Supplier saved.')}
+          onSaved={() => toastAfterSheet('Supplier saved.', overHeader)}
           onDelete={(supplier) => {
             setEditing(null);
             setDeleting(supplier);
