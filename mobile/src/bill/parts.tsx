@@ -178,12 +178,13 @@ function HoldButton({
       accessibilityRole='button'
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
+      // Not `disabled`: a disabled button passes the tap on to the row, which opens the line sheet.
       hitSlop={6}
       onPress={() => {
         if (onStep()) void Haptics.selectionAsync();
       }}
       onLongPress={() => {
+        if (disabled) return;
         timer.current = setInterval(() => latest.current(), 90);
       }}
       onPressOut={() => clearInterval(timer.current)}
@@ -410,10 +411,7 @@ export function rateText(line: Line) {
   return `${money(line.price / 100)} × ${quantity}`;
 }
 
-/**
- * Two facts on one line, "first · second", while they fit; otherwise the second moves to its own line,
- * so neither is ever cut.
- */
+/** "first · second" while both fit on one line; otherwise the second moves to its own line, uncut. */
 export function WrapPair({
   first,
   second,

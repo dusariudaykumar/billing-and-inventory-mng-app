@@ -65,7 +65,6 @@ function stockLabel(item: Item) {
     : stockCountText(item.quantity, item.units);
 }
 
-// Add sits beside the name; price and stock get the full row width below, so neither is cut.
 function StockRow({ item, onAdd }: { item: Item; onAdd: () => void }) {
   return (
     <Pressable
@@ -280,7 +279,6 @@ export function ItemsStep({
 }) {
   const searchBox = useRef<React.ComponentRef<typeof View>>(null);
   const firstMatch = useRef<React.ComponentRef<typeof View>>(null);
-  // The line added since the last render, so its row can scroll into view.
   const lineKeys = draft.lines.map((line) => line.key).join('|');
   const [seenLines, setSeenLines] = useState<{
     keys: string;

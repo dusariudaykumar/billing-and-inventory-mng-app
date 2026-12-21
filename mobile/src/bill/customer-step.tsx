@@ -84,7 +84,6 @@ export function CustomerStep({
           onPress={onShowItems}
           className='border-border bg-muted flex-row items-center gap-2 rounded-[18px] border p-4'
         >
-          {/* The amount moves under the words when both do not fit; neither is cut or shrunk. */}
           <View className='flex-1 flex-row flex-wrap items-center justify-between gap-x-2'>
             <Text>
               {count} {count === 1 ? 'line' : 'lines'} on this bill

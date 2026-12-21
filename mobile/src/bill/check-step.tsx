@@ -181,7 +181,6 @@ export function CheckStep({
         {customer ? (
           <>
             <Initials name={customerTitle(customer)} />
-            {/* Change sits on the name row only; phone and dues use the full width below. */}
             <View className='min-w-0 flex-1 gap-0.5'>
               <View className='flex-row items-center gap-3'>
                 <Text variant='label' numberOfLines={1} className='flex-1'>

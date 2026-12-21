@@ -165,7 +165,6 @@ export function BillFlow({
     return () => clearTimeout(timer);
   }, [removed]);
 
-  // A step opens at its top going forward, and where it was left going back.
   const showStep = useCallback(
     (next: Step) => {
       stepScrollY.current[step] = scrollY.current;

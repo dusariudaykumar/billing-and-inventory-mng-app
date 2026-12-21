@@ -107,13 +107,15 @@ export default function BillSaved() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
-      {/* Done and Start next bill stay put while the invoice loads and while the page scrolls. */}
       <View className='items-end px-5 pt-2'>
         <Button
           variant='secondary'
           size='sm'
           className='min-h-12'
-          onPress={() => router.back()}
+          // Opened from a link, the screen has nothing under it to go back to.
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace('/')
+          }
         >
           <Text>Done</Text>
         </Button>
