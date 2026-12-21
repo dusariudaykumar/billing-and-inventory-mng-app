@@ -1,18 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 import { api } from '@/data/api';
-import type { CreatedInvoice, InvoiceLine, Item } from '@/data/types';
+import type { CreatedInvoice, Item } from '@/data/types';
 import { money, toPaise } from '@/format';
 import type { Line } from './draft';
 import { usualPriceChange } from './draft';
 
 type Dispatch = ThunkDispatch<any, any, UnknownAction>;
-type StockChange = {
-  itemId: string;
-  name: string;
-  sold: number;
-  after?: number;
-};
 export type PriceChange = {
   itemId: string;
   name: string;
@@ -20,22 +14,17 @@ export type PriceChange = {
   to: number;
   state: 'saving' | 'saved' | { error: string };
 };
-export type AfterSave = {
-  stock: StockChange[];
-  stockError?: string;
-  prices: PriceChange[];
-};
 
-// What a saved bill changed in stock, kept outside the screen so the work finishes if the user leaves it.
-const results = new Map<string, AfterSave>();
+// The usual prices a saved bill changes, kept outside the screen so the work finishes if the user leaves it.
+const results = new Map<string, PriceChange[]>();
 const listeners = new Set<() => void>();
 
-function publish(invoiceId: string, result: AfterSave) {
+function publish(invoiceId: string, result: PriceChange[]) {
   results.set(invoiceId, result);
   listeners.forEach((listener) => listener());
 }
 
-export function useAfterSave(invoiceId: string) {
+export function useSavedPriceChanges(invoiceId: string) {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
@@ -58,21 +47,6 @@ function findItem(stock: Item[], itemId: string, name: string) {
   const item = stock.find((candidate) => candidate._id === itemId);
   if (!item) throw new Error(`${name} is no longer in stock.`);
   return item;
-}
-
-function soldByItem(items: InvoiceLine[]) {
-  const sold = new Map<string, StockChange>();
-  for (const line of items) {
-    if (line.isCustomService) continue;
-    const itemId = String(line.itemId);
-    const entry = sold.get(itemId);
-    sold.set(itemId, {
-      itemId,
-      name: line.name,
-      sold: (entry?.sold ?? 0) + line.quantity,
-    });
-  }
-  return Array.from(sold.values());
 }
 
 export function priceChanges(lines: Line[]) {
@@ -113,36 +87,22 @@ export async function applyPrice(
   }
 }
 
-export async function runAfterSave(
+export async function saveUsualPrices(
   dispatch: Dispatch,
   invoice: CreatedInvoice,
-  changes: Omit<PriceChange, 'state'>[]
+  changes: PriceChangeInput[]
 ) {
-  const sold = soldByItem(invoice.items);
-  let result: AfterSave = {
-    stock: sold,
-    prices: changes.map((change) => ({ ...change, state: 'saving' })),
-  };
-  try {
-    result.stock = sold.map((change) => ({
-      ...change,
-      after: findItem(invoice.stockAfterSave, change.itemId, change.name)
-        .quantity,
-    }));
-  } catch (error) {
-    result.stockError = `Could not show the new stock counts: ${
-      (error as Error).message
-    }`;
-  }
-  publish(invoice._id, result);
+  publish(
+    invoice._id,
+    changes.map((change) => ({ ...change, state: 'saving' }))
+  );
   const prices = await Promise.all(
     changes.map(async (change) => ({
       ...change,
       state: await applyPrice(dispatch, change, invoice.stockAfterSave),
     }))
   );
-  result = { ...result, prices };
-  publish(invoice._id, result);
+  publish(invoice._id, prices);
 }
 
 export async function retryPrice(
@@ -150,18 +110,17 @@ export async function retryPrice(
   invoiceId: string,
   itemId: string
 ) {
-  const current = results.get(invoiceId);
-  const change = current?.prices.find((price) => price.itemId === itemId);
-  if (!current || !change) return;
-  const update = (state: PriceChange['state']) => {
-    const latest = results.get(invoiceId)!;
-    publish(invoiceId, {
-      ...latest,
-      prices: latest.prices.map((price) =>
-        price.itemId === itemId ? { ...price, state } : price
-      ),
-    });
-  };
+  const change = results
+    .get(invoiceId)
+    ?.find((price) => price.itemId === itemId);
+  if (!change) return;
+  const update = (state: PriceChange['state']) =>
+    publish(
+      invoiceId,
+      results
+        .get(invoiceId)!
+        .map((price) => (price.itemId === itemId ? { ...price, state } : price))
+    );
   update('saving');
   try {
     update(await applyPrice(dispatch, change, await loadStock(dispatch)));

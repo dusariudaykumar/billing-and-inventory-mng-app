@@ -4,7 +4,7 @@ import { useDispatch } from 'react-redux';
 import { api } from '@/data/api';
 import { useSession } from '@/data/session';
 import { toast } from 'sonner-native';
-import { runAfterSave } from '@/bill/after-save';
+import { saveUsualPrices } from '@/bill/after-save';
 import {
   clearNewBill,
   customerFromDetails,
@@ -69,7 +69,7 @@ export default function NewBill() {
         const savedItems = new Set(
           invoice.items.map((item) => String(item.itemId))
         );
-        void runAfterSave(
+        void saveUsualPrices(
           dispatch,
           invoice,
           changes.filter((change) => savedItems.has(change.itemId))

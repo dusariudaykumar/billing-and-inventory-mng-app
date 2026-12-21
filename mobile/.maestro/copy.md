@@ -154,7 +154,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - `Done`; `Invoice #0031 is ready`; `Ravi Teja Borewells · ₹14,000`; `Not paid yet` (or the status word after a payment).
 - `Getting paid now?`, `Optional. Take it before you send, so the invoice shows the payment.`, `Take payment`.
 - `Send on WhatsApp`, `Sends the invoice PDF to 98765 43210`; `Print`; `Other apps`.
-- `Stock updated`: item name and `34 → 30`; price change: `Drill rod 6 ft price`, `₹3,200 → ₹3,300`.
+- No stock or price box. Only when a new usual price fails to save: an error card `The usual price of Drill rod 6 ft did not change. <reason>` with `Retry`.
 - `Start next bill`.
 
 ## Payment sheet

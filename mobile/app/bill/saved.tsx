@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,7 +8,6 @@ import Banknote from 'lucide-react-native/icons/banknote';
 import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Printer from 'lucide-react-native/icons/printer';
 import Share2 from 'lucide-react-native/icons/share-2';
-import Box from 'lucide-react-native/icons/box';
 import Plus from 'lucide-react-native/icons/plus';
 import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
@@ -21,77 +20,41 @@ import { Text } from '@/components/ui/text';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { SafeAreaView } from '@/ui/tab-screen';
-import { retryPrice, useAfterSave } from '@/bill/after-save';
+import { retryPrice, useSavedPriceChanges, type PriceChange } from '@/bill/after-save';
 import { customerTitle } from '@/bill/draft';
-import { countText, formatPhone, StatusChip } from '@/bill/parts';
+import { formatPhone, StatusChip } from '@/bill/parts';
 import { useSendInvoice } from '@/bill/send';
 import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
 
-function StockCard({ invoiceId }: { invoiceId: string }) {
-  const after = useAfterSave(invoiceId);
+function PriceError({
+  invoiceId,
+  change,
+}: {
+  invoiceId: string;
+  change: PriceChange & { state: { error: string } };
+}) {
   const dispatch = useDispatch();
-  if (!after || (after.stock.length === 0 && after.prices.length === 0))
-    return null;
+  const message = `The usual price of ${change.name} did not change. ${change.state.error}`;
+  const error = useMemo(() => ({ message }), [message]);
   return (
-    <Card className='bg-muted gap-2 p-4'>
-      <View className='flex-row items-center gap-2'>
-        <Icon as={Box} size={18} />
-        <Text variant='label'>Stock updated</Text>
-      </View>
-      {after.stock.map((change) => (
-        <View
+    <ErrorCard
+      error={error}
+      retry={() => void retryPrice(dispatch, invoiceId, change.itemId)}
+    />
+  );
+}
+
+function PriceErrors({ invoiceId }: { invoiceId: string }) {
+  const prices = useSavedPriceChanges(invoiceId) ?? [];
+  return prices.map(
+    (change) =>
+      typeof change.state === 'object' && (
+        <PriceError
           key={change.itemId}
-          className='flex-row items-center justify-between gap-2'
-        >
-          <Text className='flex-1' numberOfLines={2}>
-            {change.name}
-          </Text>
-          <Text className='shrink-0 tabular-nums'>
-            {change.after === undefined
-              ? countText(-change.sold)
-              : `${countText(change.after + change.sold)} → ${countText(
-                  change.after
-                )}`}
-          </Text>
-        </View>
-      ))}
-      {after.stockError && (
-        <Text variant='hint' className='text-red'>
-          {after.stockError}
-        </Text>
-      )}
-      {after.prices.map((change) => (
-        <Fragment key={'price' + change.itemId}>
-          <View className='flex-row items-center justify-between gap-2'>
-            <Text className='flex-1' numberOfLines={2}>
-              {change.name} price
-            </Text>
-            <Text className='shrink-0'>
-              {change.state === 'saving'
-                ? 'Saving…'
-                : `${money(change.from / 100)} → ${money(change.to / 100)}`}
-            </Text>
-          </View>
-          {typeof change.state === 'object' && (
-            <View className='flex-row items-start gap-3'>
-              <Text variant='hint' className='text-red flex-1'>
-                The usual price did not change. {change.state.error}
-              </Text>
-              <Text
-                accessibilityRole='button'
-                variant='link'
-                className='py-1'
-                onPress={() =>
-                  void retryPrice(dispatch, invoiceId, change.itemId)
-                }
-              >
-                Try again
-              </Text>
-            </View>
-          )}
-        </Fragment>
-      ))}
-    </Card>
+          invoiceId={invoiceId}
+          change={{ ...change, state: change.state }}
+        />
+      )
   );
 }
 
@@ -218,7 +181,7 @@ export default function BillSaved() {
             )}
           </View>
         )}
-        <StockCard invoiceId={id} />
+        <PriceErrors invoiceId={id} />
         <Button
           variant='secondary'
           className='mt-auto'
