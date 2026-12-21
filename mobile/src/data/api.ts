@@ -192,6 +192,10 @@ export const api = createApi({
       },
       providesTags: queryTags('Sales'),
     }),
+    sales: build.query<Sales, Page & { sort?: 'invoiceDate' | 'createdAt' }>({
+      query: (params) => ({ url: 'sales', params }),
+      providesTags: queryTags('Sales'),
+    }),
     billPages: build.infiniteQuery<BillPage, { search: string }, number>({
       infiniteQueryOptions: {
         initialPageParam: 1,

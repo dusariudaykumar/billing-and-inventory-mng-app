@@ -18,7 +18,7 @@ import * as Haptics from 'expo-haptics';
 import Minus from 'lucide-react-native/icons/minus';
 import Plus from 'lucide-react-native/icons/plus';
 import type { InvoiceStatus } from '@/data/types';
-import { money } from '@/format';
+import { initials, money } from '@/format';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/ui/icon';
@@ -50,10 +50,7 @@ function StepSegment({
       <Text
         numberOfLines={1}
         variant='hint'
-        className={cn(
-          'text-[13px]',
-          current && 'font-label text-foreground'
-        )}
+        className={cn('text-[13px]', current && 'font-label text-foreground')}
       >
         {label}
       </Text>
@@ -259,15 +256,7 @@ export function Chip({ label }: { label: string }) {
 export function Initials({ name }: { name: string }) {
   return (
     <Tile className='rounded-full'>
-      <Text variant='label'>
-        {name
-          .split(/\s+/)
-          .filter(Boolean)
-          .map((word) => word[0])
-          .join('')
-          .slice(0, 2)
-          .toUpperCase()}
-      </Text>
+      <Text variant='label'>{initials(name)}</Text>
     </Tile>
   );
 }
