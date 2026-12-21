@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '@/lib/utils';
 import { retryPrice, useSavedPriceChanges, type PriceChange } from '@/bill/after-save';
 import { customerTitle } from '@/bill/draft';
-import { formatPhone, StatusChip, WrapPair } from '@/bill/parts';
+import { formatPhone, StatusChip } from '@/bill/parts';
 import { useSendInvoice } from '@/bill/send';
 import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
 
@@ -99,7 +99,7 @@ export default function BillSaved() {
         </Button>
       </View>
       <ScrollView
-        contentContainerClassName='grow gap-4 p-5 pt-0'
+        contentContainerClassName='grow gap-3 p-5 pt-0'
         scrollEventThrottle={32}
         onScroll={(event) =>
           setScrolled(event.nativeEvent.contentOffset.y > 0)
@@ -108,11 +108,11 @@ export default function BillSaved() {
         <View className='items-center gap-2'>
           <Animated.View
             entering={ZoomIn.duration(motion.check)}
-            className='bg-mint size-14 items-center justify-center rounded-full'
+            className='bg-mint size-12 items-center justify-center rounded-full'
           >
             <Icon
               as={Check}
-              size={30}
+              size={26}
               strokeWidth={2.5}
               className='text-green'
             />
@@ -122,22 +122,20 @@ export default function BillSaved() {
               <Text variant='title' className='text-center'>
                 Invoice #{data.invoiceNumber} is ready
               </Text>
-              <WrapPair
-                centered
-                first={
-                  <Text className='text-center' textBreakStrategy='balanced'>
-                    {customer ? customerTitle(customer) : 'Customer'}
-                  </Text>
-                }
-                second={<Text>{money(data.totalAmount)}</Text>}
-              />
-              {data.status === 'Unpaid' ? (
-                <Badge variant='destructive' className='self-center'>
-                  <Text>Not paid yet</Text>
-                </Badge>
-              ) : (
-                <StatusChip status={data.status} className='self-center' />
-              )}
+              <Text className='text-center' textBreakStrategy='balanced'>
+                {customer ? customerTitle(customer) : 'Customer'}
+              </Text>
+              {/* Amount and status share a row, so Send on WhatsApp shows without scrolling. */}
+              <View className='flex-row flex-wrap items-center justify-center gap-x-2.5 gap-y-1'>
+                <Text variant='label'>{money(data.totalAmount)}</Text>
+                {data.status === 'Unpaid' ? (
+                  <Badge variant='destructive'>
+                    <Text>Not paid yet</Text>
+                  </Badge>
+                ) : (
+                  <StatusChip status={data.status} />
+                )}
+              </View>
             </>
           ) : (
             <Text variant='title' className='text-center'>
@@ -150,11 +148,11 @@ export default function BillSaved() {
         )}
         {!data && !invoice.error && <SkeletonRows count={2} />}
         {data && data.status !== 'Paid' && (
-          <Card className='border-foreground gap-3.5 border-2 p-4'>
-            <View className='gap-1'>
+          <Card className='border-foreground gap-2.5 border-2 p-3.5'>
+            <View className='gap-0.5'>
               <Text variant='label'>Getting paid now?</Text>
               <Text variant='hint' textBreakStrategy='balanced'>
-                {'Optional. Take it before you send, so the invoice shows\u00a0the\u00a0payment.'}
+                {'Take it before you send, so the invoice shows\u00a0it.'}
               </Text>
             </View>
             <Button onPress={() => router.push(`/bills/${id}/pay`)}>

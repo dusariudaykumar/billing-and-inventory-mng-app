@@ -39,19 +39,17 @@ export type Measurable = Pick<
 function StepSegment({
   filled,
   label,
-  number,
   current,
+  onWrap,
 }: {
   filled: boolean;
   label: string;
-  number: number;
   current: boolean;
+  onWrap: () => void;
 }) {
   const fill = useAnimatedStyle(() => ({
     width: withTiming(filled ? '100%' : '0%', { duration: motion.progress }),
   }));
-  // The numbered label drops its number when it does not fit; the bare word may wrap but is never cut.
-  const [numbered, setNumbered] = useState(true);
   return (
     <View className='flex-1 gap-1.5'>
       <View className='bg-border h-1 overflow-hidden rounded-sm'>
@@ -61,23 +59,25 @@ function StepSegment({
         variant='hint'
         className={cn('text-[13px]', current && 'font-label text-foreground')}
         onTextLayout={(event) => {
-          if (numbered && event.nativeEvent.lines.length > 1) setNumbered(false);
+          if (event.nativeEvent.lines.length > 1) onWrap();
         }}
       >
-        {numbered ? `${number}.\u00a0${label}` : label}
+        {label}
       </Text>
     </View>
   );
 }
 
 export function StepBar({ step }: { step: number }) {
+  // All labels drop their numbers when one does not fit; a bare word may wrap but is never cut.
+  const [numbered, setNumbered] = useState(true);
   return (
     <View className='flex-row items-start gap-1.5'>
       {steps.map((label, index) => (
         <StepSegment
           key={label}
-          label={label}
-          number={index + 1}
+          label={numbered ? `${index + 1}.\u00a0${label}` : label}
+          onWrap={() => setNumbered(false)}
           filled={index <= step}
           current={index === step}
         />

@@ -35,7 +35,7 @@ onFlowStart:
     id: "input-how-many"
 - eraseText: 30
 - inputText: "2"
-- tapOn: "Make ₹3,300 the usual price"
+- tapOn: "Make ₹3,300 the usual.price"
 - scrollUntilVisible:
     element: "Update line"
 - tapOn: "Update line"
@@ -48,7 +48,8 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Invoice #${S1_NEXT_INVOICE} is ready"
     timeout: 15000
-- assertVisible: "Ravi Teja Borewells · ₹14,000"
+- assertVisible: "Ravi Teja Borewells"
+- assertVisible: "₹14,000"
 - assertVisible: "Not paid yet"
 - scrollUntilVisible:
     element: "Getting paid now\\?"

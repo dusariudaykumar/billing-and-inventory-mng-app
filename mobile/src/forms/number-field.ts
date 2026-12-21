@@ -27,14 +27,19 @@ export function useGroupedRupees<Values extends FieldValues>(
   const watched = names.join('|');
   useEffect(() => {
     const fields: string[] = watched.split('|');
-    const subscription = form.watch((_values, { name, type }) => {
-      if (type !== 'change' || !name || !fields.includes(name)) return;
+    // Setting the grouped text reports again with the same text, which then needs no change.
+    const subscription = form.watch((_values, { name }) => {
+
+      if (!name || !fields.includes(name)) return;
       const typed = String(form.getValues(name) ?? '');
       const grouped = groupIndian(typed);
+      // After this change has reached every field, or a field told later would show the ungrouped text.
       if (grouped !== typed) {
-        form.setValue(name, grouped as PathValue<Values, Path<Values>>, {
-          shouldDirty: true,
-        });
+        queueMicrotask(() =>
+          form.setValue(name, grouped as PathValue<Values, Path<Values>>, {
+            shouldDirty: true,
+          })
+        );
       }
     });
     return () => subscription.unsubscribe();
