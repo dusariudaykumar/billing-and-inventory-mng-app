@@ -10,7 +10,7 @@ export function billNumberError(text: string) {
 }
 
 export type NextNumberQuery = {
-  currentData?: string;
+  currentData?: string | null;
   isFetching: boolean;
   error?: { message: string };
 };

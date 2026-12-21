@@ -175,8 +175,16 @@ export const createStoreClient = (app: TestApp, token: string) => {
   };
   const withStore = (path: string) =>
     `${path}${path.includes('?') ? '&' : '?'}storeId=${storeId}`;
-  const call = (method: string, path: string, body?: unknown) =>
-    app.request(method, withStore(path), { body, bearerToken: token });
+  // A bill save writes to its store's record, so the store must exist.
+  let storeSaved: Promise<unknown> | undefined;
+  const saveStore = async () => {
+    const Store = (await import('@/models/stores/store.model')).default;
+    return Store.create({ _id: storeId, name: 'Test store', code: storeId });
+  };
+  const call = async (method: string, path: string, body?: unknown) => {
+    await (storeSaved ??= saveStore());
+    return app.request(method, withStore(path), { body, bearerToken: token });
+  };
 
   const addItem = async (overrides: Record<string, unknown> = {}) => {
     const response = await call('POST', '/api/inventory', {

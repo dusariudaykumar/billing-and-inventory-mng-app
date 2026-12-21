@@ -114,4 +114,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 }
 
 // A migration walks whole collections, so it gets no 9 s database deadline.
-export default withAuth(handler, { hasDatabaseDeadline: false });
+export default withAuth(handler, {
+  hasDatabaseDeadline: false,
+  requiresExistingUser: true,
+});
