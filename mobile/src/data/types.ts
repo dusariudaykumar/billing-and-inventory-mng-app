@@ -49,7 +49,6 @@ export type CustomerPage = Totals & {
     owing: number;
     all: number;
     totalDue: number;
-    deletedCustomersDue: number;
   };
 };
 export type SupplierInput = Omit<CustomerInput, 'customerID'>;
