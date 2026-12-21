@@ -16,7 +16,8 @@ import {
 import logger from '@/lib/logger';
 import { useLogoutMutation } from '@/store/services/auth';
 
-import { ChevronsUpDown, LogOut } from 'lucide-react';
+import { ChevronsUpDown, LogOut, UserPlus } from 'lucide-react';
+import Link from 'next/link';
 
 export function NavUser({
   user,
@@ -83,6 +84,12 @@ export function NavUser({
               </div>
             </DropdownMenuLabel> */}
             {/* <DropdownMenuSeparator /> */}
+            <DropdownMenuItem asChild>
+              <Link href='/add-user'>
+                <UserPlus />
+                Add a user
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={logoutHandler}>
               <LogOut />
               Log out

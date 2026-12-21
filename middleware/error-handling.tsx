@@ -13,7 +13,8 @@ export const errorHandlingMiddleware: Middleware =
     if (isRejectedWithValue(action)) {
       const data = action?.payload?.data;
       if (data?.message) {
-        toast.error(data?.message);
+        // Forms toast the same message with it as the id, so it shows once.
+        toast.error(data?.message, { id: data?.message });
       }
       if (data?.redirectToLogin) {
         window.location.href = `/login`;

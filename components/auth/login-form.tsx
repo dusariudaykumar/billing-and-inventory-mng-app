@@ -8,7 +8,6 @@ import { useLoading } from '@/context/loader-provider';
 import logger from '@/lib/logger';
 import { cn } from '@/lib/utils';
 import { useLoginMutation } from '@/store/services/auth';
-import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { FormEvent, useState } from 'react';
 
@@ -72,12 +71,6 @@ export function LoginForm({
               <Button type='submit' className='w-full'>
                 Login
               </Button>
-            </div>
-            <div className='mt-4 text-center text-sm'>
-              Don&apos;t have an account?{' '}
-              <Link href='/signup' className='underline underline-offset-4'>
-                Sign up
-              </Link>
             </div>
           </form>
         </CardContent>

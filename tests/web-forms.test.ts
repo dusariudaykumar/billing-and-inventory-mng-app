@@ -311,6 +311,7 @@ describe('the web create screen', { timeout: 60_000 }, () => {
 
     await saveAndWait();
     await saveAndWait();
+    await typeInto('#invoiceNumber', '502');
     await saveAndWait();
 
     expect(savedKeys).toHaveLength(3);
