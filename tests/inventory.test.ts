@@ -322,6 +322,7 @@ describe('editing an item', () => {
 
     expect(webSave.status).toBe(409);
     expect(webSave.body.message).toBe('Changed on another device. Reload.');
+    expect(webSave.body.code).toBe('CHANGED_ON_ANOTHER_DEVICE');
     expect(await store.getStock(item._id)).toBe(13);
   });
 

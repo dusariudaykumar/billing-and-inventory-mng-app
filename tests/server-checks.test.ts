@@ -116,6 +116,7 @@ describe('bill numbers', () => {
     expect(repeat.body.message).toBe(
       'Invoice number 0114 is already used in this store.'
     );
+    expect(repeat.body.code).toBe('INVOICE_NUMBER_USED');
   });
 
   it('lets another store use the same number', async () => {
@@ -149,6 +150,7 @@ describe('bill numbers', () => {
     expect(response.body.message).toBe(
       'Invoice number 0114 is already used in this store.'
     );
+    expect(response.body.code).toBe('INVOICE_NUMBER_USED');
   });
 
   it('saves an edit that keeps the number, even when an old bill shares it', async () => {
@@ -181,6 +183,10 @@ describe('bill numbers', () => {
       'Invoice number 0114 was used by a deleted bill in this store. Use another number.';
     expect([created.status, created.body.message]).toEqual([409, message]);
     expect([edited.status, edited.body.message]).toEqual([409, message]);
+    expect([created.body.code, edited.body.code]).toEqual([
+      'INVOICE_NUMBER_USED',
+      'INVOICE_NUMBER_USED',
+    ]);
   });
 
   it('says a number is in use when an active bill and a deleted bill both hold it', async () => {
@@ -200,6 +206,7 @@ describe('bill numbers', () => {
     expect(response.body.message).toBe(
       'Invoice number 0116 is already used in this store.'
     );
+    expect(response.body.code).toBe('INVOICE_NUMBER_USED');
   });
 
   it('refuses an empty number and one longer than 20 characters', async () => {

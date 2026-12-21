@@ -69,3 +69,37 @@ describe('VF-002 a bill and its customer’s delete sent at the same moment', ()
     expect(await countDuesUnderDeletedCustomers()).toBe(0);
   }, 120_000);
 });
+
+describe('VF-002 an edit that raises a paid bill and the customer’s delete sent at the same moment', () => {
+  it(`never both succeed in ${TRIES} tries`, async () => {
+    const item = await store.addItem({ quantity: 1000 });
+    const outcomes: string[] = [];
+    for (let attempt = 0; attempt < TRIES; attempt++) {
+      const customer = await store.addCustomer();
+      const paidBill = (
+        await store.call(
+          'POST',
+          '/api/sales',
+          store.invoiceBody(customer, [{ item, quantity: 1 }], {
+            customerPaid: 50,
+          })
+        )
+      ).body.data;
+      const raised = store.invoiceBody(customer, [{ item, quantity: 2 }]);
+      const [edit, removal] = await Promise.all([
+        store.call('PUT', `/api/sales?id=${paidBill._id}`, {
+          updatedAt: paidBill.updatedAt,
+          items: raised.items,
+          totalAmount: raised.totalAmount,
+          discount: 0,
+        }),
+        store.call('DELETE', `/api/customers?id=${customer._id}`),
+      ]);
+      outcomes.push(`${edit.status} | ${removal.status}`);
+    }
+    console.log(`[VF-002 edit]\n${outcomes.join('\n')}`);
+
+    expect(outcomes.filter((outcome) => outcome === '200 | 200')).toEqual([]);
+    expect(await countDuesUnderDeletedCustomers()).toBe(0);
+  }, 120_000);
+});

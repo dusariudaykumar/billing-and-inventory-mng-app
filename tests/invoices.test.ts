@@ -174,6 +174,7 @@ describe('editing an invoice', () => {
 
     expect(webSave.status).toBe(409);
     expect(webSave.body.message).toBe('Changed on another device. Reload.');
+    expect(webSave.body.code).toBe('CHANGED_ON_ANOTHER_DEVICE');
     const stored = await store.getInvoice(invoiceId);
     expect(stored?.customerPaid).toBe(60);
     expect(stored?.notes).toBe('');
@@ -364,6 +365,7 @@ describe('lines that cannot move stock', () => {
     expect(response.body.message).toBe(
       `${otherItem.name} was removed from stock. Reload.`
     );
+    expect(response.body.code).toBe('ITEM_REMOVED_FROM_STOCK');
     expect(await store.getStock(item._id)).toBe(10);
     expect(await otherStore.getStock(otherItem._id)).toBe(10);
     expect(await billCount()).toBe(0);
@@ -387,6 +389,7 @@ describe('lines that cannot move stock', () => {
     expect(response.body.message).toBe(
       `${removed.name} was removed from stock. Reload.`
     );
+    expect(response.body.code).toBe('ITEM_REMOVED_FROM_STOCK');
     expect(await store.getStock(removed._id)).toBe(10);
     expect(await billCount()).toBe(0);
   });
@@ -500,6 +503,7 @@ describe('old bills with an item that was later removed from stock', () => {
     expect(saved.body.message).toBe(
       `${item.name} was removed from stock. Reload.`
     );
+    expect(saved.body.code).toBe('ITEM_REMOVED_FROM_STOCK');
     expect(await store.getStock(item._id)).toBe(8);
     expect((await store.getInvoice(invoice._id))?.totalAmount).toBe(250);
   });
@@ -547,6 +551,7 @@ describe('old bills with an item that was later removed from stock', () => {
     expect(saved.body.message).toBe(
       `${item.name} was removed from stock. Reload.`
     );
+    expect(saved.body.code).toBe('ITEM_REMOVED_FROM_STOCK');
     expect(await store.getStock(item._id)).toBe(8);
     expect(await store.getStock(other._id)).toBe(6);
   });

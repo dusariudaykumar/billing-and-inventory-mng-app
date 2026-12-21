@@ -1,7 +1,9 @@
 import {
   ApiRequestError,
-  CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
+  changedOnAnotherDeviceError,
+  INVOICE_NUMBER_USED_CODE,
   isDatabaseUnavailable,
+  ITEM_REMOVED_FROM_STOCK_CODE,
 } from '@/lib/api-error';
 import { fingerprintOf, matchKeptRequest } from '@/lib/client-request-id';
 import logger from '@/lib/logger';
@@ -360,7 +362,11 @@ const moveStock = async (
   if (unmovedChange && unmovedChange.soldQuantity < 0) {
     throw new ApiRequestError(409, `${name} is not an item of this store.`);
   }
-  throw new ApiRequestError(409, `${name} was removed from stock. Reload.`);
+  throw new ApiRequestError(
+    409,
+    `${name} was removed from stock. Reload.`,
+    ITEM_REMOVED_FROM_STOCK_CODE
+  );
 };
 
 const isDuplicateKeyError = (error: unknown) =>
@@ -543,6 +549,25 @@ const lockStoreCustomer = async (
   }
 };
 
+const DELETED_CUSTOMER_DUE_MESSAGE =
+  "The customer of this bill was deleted. Choose an active customer to raise this bill's total.";
+
+/** Refuses a higher due for a deleted customer, which To collect leaves out; writing the customer makes this conflict with a delete at the same moment. */
+const refuseDueRaiseForDeletedCustomer = async (
+  storeId: mongoose.Types.ObjectId,
+  customerId: mongoose.Types.ObjectId,
+  session: ClientSession
+) => {
+  const customer = await Customer.findOneAndUpdate(
+    { _id: customerId, storeId },
+    { $inc: { billLock: 1 } },
+    { session, timestamps: false, projection: { isActive: 1 } }
+  ).lean();
+  if (!customer?.isActive) {
+    throw new ApiRequestError(400, DELETED_CUSTOMER_DUE_MESSAGE);
+  }
+};
+
 const refuseUsedInvoiceNumber = async (
   storeId: mongoose.Types.ObjectId,
   invoiceNumber: string,
@@ -561,7 +586,8 @@ const refuseUsedInvoiceNumber = async (
     409,
     used.isActive
       ? usedInvoiceNumberMessage(invoiceNumber)
-      : deletedBillInvoiceNumberMessage(invoiceNumber)
+      : deletedBillInvoiceNumberMessage(invoiceNumber),
+    INVOICE_NUMBER_USED_CODE
   );
 };
 
@@ -711,7 +737,7 @@ export const updateInvoice = async (
       throw new ApiRequestError(404, INVOICE_NOT_FOUND_MESSAGE);
     }
     if (existing.updatedAt.getTime() !== payload.updatedAt.getTime()) {
-      throw new ApiRequestError(409, CHANGED_ON_ANOTHER_DEVICE_MESSAGE);
+      throw changedOnAnotherDeviceError();
     }
 
     const changes: Partial<ISales> = pick(payload, EDITABLE_INVOICE_FIELDS);
@@ -732,10 +758,10 @@ export const updateInvoice = async (
       );
     }
     // A bill keeps its customer after that customer is deleted; only a new customer must be one of the store's.
-    if (
+    const isNewCustomer =
       payload.customerId !== undefined &&
-      String(payload.customerId) !== existing.customerId.toString()
-    ) {
+      String(payload.customerId) !== existing.customerId.toString();
+    if (isNewCustomer) {
       await lockStoreCustomer(storeId, payload.customerId, session);
     }
     Object.assign(
@@ -745,6 +771,15 @@ export const updateInvoice = async (
         payload.customerPaid ?? existing.customerPaid
       )
     );
+    const isDueRaised =
+      toPaise(changes.dueAmount ?? 0) > toPaise(existing.dueAmount);
+    if (isDueRaised && !isNewCustomer) {
+      await refuseDueRaiseForDeletedCustomer(
+        storeId,
+        existing.customerId,
+        session
+      );
+    }
     if (payload.items) changes.items = formatItems(payload.items);
     // Without a new total, the controller has let through no new lines or discount, so the saved total stays.
     if (payload.totalAmount !== undefined) {
