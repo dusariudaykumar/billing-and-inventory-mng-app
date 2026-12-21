@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { Linking } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as Haptics from 'expo-haptics';
 import { Directory, File, Paths } from 'expo-file-system';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
-import { api } from '@/data/api';
 import type { Invoice } from '@/data/types';
-import { money } from '@/format';
+import { sendPdfsOnWhatsApp, useWhatsAppPicker } from '@/whatsapp/send-pdfs';
 import { invoiceFileName, invoiceHtml } from './invoice-html';
 
 export type SendAction = 'whatsapp' | 'print' | 'share' | 'save';
@@ -52,43 +50,35 @@ async function makePdf(invoice: Invoice) {
   return { uri: named.uri, base64: base64! };
 }
 
-export function whatsAppMessage(invoice: Invoice, link: string) {
-  const name = invoice.customerId?.name || 'Customer';
-  return `Hello ${name},\n\nPlease find your invoice #${
-    invoice.invoiceNumber || 'N/A'
-  } below:\n\nTotal Amount: ${money(
-    invoice.dueAmount || invoice.totalAmount || 0
-  )}\n\nView Invoice: ${link}\n\nThank you for your business!`;
+/** Makes one PDF per bill, in order; one failure stops all, so no bill set goes out half made. */
+export async function makeBillPdfs(invoices: Invoice[]) {
+  const uris: string[] = [];
+  for (const invoice of invoices) {
+    try {
+      uris.push((await makePdf(invoice)).uri);
+    } catch (failure) {
+      throw new Error(
+        `Could not make the PDF of bill #${invoice.invoiceNumber}, so nothing was sent. ${messageOf(failure)}`
+      );
+    }
+  }
+  return uris;
 }
 
 export function useSendInvoice(invoice: Invoice | undefined) {
   const [busy, setBusy] = useState<SendAction>();
   const [error, setError] = useState<{ action: SendAction; message: string }>();
   const [notice, setNotice] = useState<string>();
-  const [shareLink] = api.useShareLinkMutation();
+  const { pickWhatsApp, choice: whatsAppChoice } = useWhatsAppPicker();
 
   const steps: Record<SendAction, (invoice: Invoice) => Promise<void>> = {
     async whatsapp(invoice) {
-      const pdf = await makePdf(invoice);
-      const result = await shareLink({
-        invoiceId: invoice._id,
-        invoiceNumber: invoice.invoiceNumber,
-        fileBase64: pdf.base64,
-        fileType: 'pdf',
-      });
-      if (result.error) {
-        throw new Error(
-          'The invoice could not be uploaded for WhatsApp. It is still saved. Try again or use Other apps.'
-        );
-      }
-      const phone = invoice.customerId?.contactDetails?.phone?.replace(
-        /\D/g,
-        ''
-      );
-      await Linking.openURL(
-        `https://wa.me/${phone ? '91' + phone : ''}?text=${encodeURIComponent(
-          whatsAppMessage(invoice, result.data.shareableLink)
-        )}`
+      const app = await pickWhatsApp();
+      if (!app) return;
+      await sendPdfsOnWhatsApp(
+        app,
+        await makeBillPdfs([invoice]),
+        invoice.customerId?.contactDetails?.phone
       );
     },
     async print(invoice) {
@@ -137,5 +127,5 @@ export function useSendInvoice(invoice: Invoice | undefined) {
     }
   }
 
-  return { run, busy, error, notice };
+  return { run, busy, error, notice, whatsAppChoice };
 }
