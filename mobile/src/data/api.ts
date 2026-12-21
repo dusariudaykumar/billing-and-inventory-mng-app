@@ -54,6 +54,9 @@ function describeError(error: FetchBaseQueryError): ApiError {
       status,
       message: 'Could not reach the server. Check your connection.',
     };
+  // The 503 sentence is decided copy; the server's database message is not for the shop.
+  if (status === 503)
+    return { status, message: 'The server is unavailable. Please try again.' };
   const data = error.data;
   if (
     data &&
@@ -65,8 +68,6 @@ function describeError(error: FetchBaseQueryError): ApiError {
     return { status, message: data.message };
   }
   if (status === 409) return { status, message: conflict };
-  if (status === 503)
-    return { status, message: 'The server is unavailable. Please try again.' };
   return { status, message: `The request failed (HTTP ${status}).` };
 }
 

@@ -462,7 +462,7 @@ export function BillFlow({
             <Button
               className='flex-[1.3]'
               disabled={count === 0}
-              onPress={() => go(editing ? 2 : 1)}
+              onPress={() => go(editing || draft.customer ? 2 : 1)}
             >
               <Text numberOfLines={1} adjustsFontSizeToFit>
                 {editing ? 'Done' : 'Next: customer'}
