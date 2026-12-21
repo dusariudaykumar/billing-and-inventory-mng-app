@@ -43,3 +43,46 @@ describe('creating a customer', () => {
     expect(response.body.data.customerID).toBe('WEB123');
   });
 });
+
+describe('searching customers', () => {
+  const names = (response: { body: any }) =>
+    response.body.data.customers.map((customer: any) => customer.name).sort();
+
+  it('matches only customers that have every typed word, on the web list and the app list', async () => {
+    const store = createStoreClient(setup.app, setup.token);
+    const people = [
+      ['Mahesh Constructions Pvt 23', 'Mahesh Constructions', '9000000023'],
+      ['Mahesh Kumar', 'Kumar Borewells', '9000000101'],
+      ['Ramesh 23', 'Ramesh Rigs', '9000000102'],
+      ['Suresh', 'Constructions Pvt Ltd', '9876500001'],
+    ];
+    for (const [name, companyName, phone] of people) {
+      const response = await store.call('POST', '/api/customers', {
+        name,
+        companyName,
+        contactDetails: { phone },
+      });
+      expect(response.status).toBe(201);
+    }
+    const search = (text: string, app = false) =>
+      store.call(
+        'GET',
+        `/api/customers?search=${encodeURIComponent(text)}${
+          app ? '&withDues=true&filter=all' : ''
+        }`
+      );
+
+    for (const app of [false, true]) {
+      expect(names(await search('Mahesh Constructions Pvt 23', app))).toEqual([
+        'Mahesh Constructions Pvt 23',
+      ]);
+      expect(names(await search('suresh pvt', app))).toEqual(['Suresh']);
+      expect(names(await search('mahesh', app))).toEqual([
+        'Mahesh Constructions Pvt 23',
+        'Mahesh Kumar',
+      ]);
+      expect(names(await search('98765 00001', app))).toEqual(['Suresh']);
+      expect(names(await search('+91 98765 00001', app))).toEqual(['Suresh']);
+    }
+  });
+});
