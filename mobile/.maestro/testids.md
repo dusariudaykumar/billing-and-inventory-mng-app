@@ -15,7 +15,8 @@ Why: the label and its input carry the same text, and tapping the label does not
 | Item form | Pieces in stock now / KG in stock now | `input-pieces-in-stock-now`, `input-kg-in-stock-now` |
 | Customer and supplier forms | Business name / Contact person / Phone / Email (optional) | `input-business-name`, `input-contact-person`, `input-phone`, `input-email-optional` |
 | Line price sheet | Price on this bill / How many / How many KG | `input-price-on-this-bill`, `input-how-many`, `input-how-many-kg` |
-| Service sheet | Service name / Price / How many | `input-service-name`, `input-price`, `input-how-many` |
+| Custom item sheet | Name / Price / How many | `input-name`, `input-price`, `input-how-many` |
+| Service sheet | Service name / Price | `input-service-name`, `input-price` |
 | Check step sheets | Discount on this bill / Vehicle number / Note / Invoice number | `input-discount-on-this-bill`, `input-vehicle-number`, `input-note`, `input-invoice-number` |
 | Payment sheet | Received now | `input-received-now` |
 | Change stock sheet | Quantity | `input-quantity` |

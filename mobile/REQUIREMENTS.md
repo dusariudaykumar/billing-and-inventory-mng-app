@@ -34,7 +34,7 @@ Each row: ID, requirement with its source and owner unit, and status. Status nam
 | B2 | Search bills by invoice number, customer name or phone (server search). Web `pages/sales`. U3b | Built (#4, #10) |
 | B3 | New bill step 1, items: search stock, add lines, quantity, quiet low-stock note that never blocks. Spec BillItems, brief. U3a | Built (#7) |
 | B4 | Line price sheet: one-time price, back to usual, "Make it the usual price" (applies when the invoice is made, only to new bills), remove line. Spec LinePrice. U3a | Built (#7) |
-| B5 | Custom service line (name, price, quantity; no stock). Web `custom-service-modal`, spec BillDetail ("Bit grinding, Service"). U3a | Built (#7) |
+| B5 | Custom item (name, price, quantity, units Piece) and Service (name, price, quantity 0, amount = price) lines; no stock. Web `custom-service-modal` and create-invoice; spec BillDetail ("Bit grinding, Service"). U3a, UI4 D3 | Built (#7, UI4) |
 | B6 | New item mid-bill (shared item form), returns with it added. Spec NewItem. U3a (form from U2) | Built (#7) |
 | B7 | Step 2, customer: search existing, recent, or new customer mid-bill (shared customer form). Spec BillCustomer, NewCustomer. U3a (form from U2) | Built (#7) |
 | B8 | Step 3, check: customer and what they already owe, lines, subtotal, discount, total, vehicle number, invoice date, note, invoice number (last + 1, editable), Generate. Spec BillReview, web `create-invoice`. U3a | Built (#7) |

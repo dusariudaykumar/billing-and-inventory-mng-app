@@ -363,5 +363,5 @@ export function countText(count: number) {
 }
 
 export function rateText(line: Line) {
-  return `${money(line.price / 100)}\u00a0×\u00a0${countText(line.quantity)}`;
+  return `${money(line.price / 100)} × ${countText(line.quantity)}`;
 }

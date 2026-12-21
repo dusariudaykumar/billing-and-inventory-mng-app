@@ -121,7 +121,7 @@ function LineRow({
             <LineName line={line} />
             {/* The pencil sits inside the text so it stays beside the amount when the line wraps. */}
             <Text variant='hint'>
-              {line.kind !== 'service' && rateText(line) + '\u00a0= '}
+              {line.kind !== 'service' && rateText(line) + ' = '}
               <Text variant='hint' className='font-label text-foreground'>
                 {money(lineAmount(line) / 100) + '\u00a0'}
               </Text>
