@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { StatCard } from '@/components/dashboard/stat-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { currencyFormat } from '@/helpers/currency-format';
 import { useGetDashboardDataQuery } from '@/store/services/dashboard';
@@ -123,77 +124,34 @@ const Dashboard = () => {
 
       {/* Stats Overview */}
       <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-        <Card>
-          <CardContent className='p-4 md:p-6'>
-            <div className='flex items-center justify-between'>
-              <div className='min-w-0 flex-1'>
-                <p className='text-muted-foreground text-xs font-medium md:text-sm'>
-                  Total Revenue
-                </p>
-                <h3 className='mt-1 text-xl font-bold md:mt-2 md:text-2xl'>
-                  {currencyFormat(stats.totalRevenue)}
-                </h3>
-              </div>
-              <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 md:h-12 md:w-12'>
-                <DollarSign className='h-5 w-5 text-blue-600 md:h-6 md:w-6' />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className='p-4 md:p-6'>
-            <div className='flex items-center justify-between'>
-              <div className='min-w-0 flex-1'>
-                <p className='text-muted-foreground text-xs font-medium md:text-sm'>
-                  Outstanding Dues
-                </p>
-                <h3 className='mt-1 text-xl font-bold md:mt-2 md:text-2xl'>
-                  {currencyFormat(stats.totalDue)}
-                </h3>
-              </div>
-              <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 md:h-12 md:w-12'>
-                <AlertCircle className='h-5 w-5 text-red-600 md:h-6 md:w-6' />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className='p-4 md:p-6'>
-            <div className='flex items-center justify-between'>
-              <div className='min-w-0 flex-1'>
-                <p className='text-muted-foreground text-xs font-medium md:text-sm'>
-                  Total Customers
-                </p>
-                <h3 className='mt-1 text-xl font-bold md:mt-2 md:text-2xl'>
-                  {stats.totalCustomers}
-                </h3>
-              </div>
-              <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-50 md:h-12 md:w-12'>
-                <Users className='h-5 w-5 text-green-600 md:h-6 md:w-6' />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className='p-4 md:p-6'>
-            <div className='flex items-center justify-between'>
-              <div className='min-w-0 flex-1'>
-                <p className='text-muted-foreground text-xs font-medium md:text-sm'>
-                  Inventory Items
-                </p>
-                <h3 className='mt-1 text-xl font-bold md:mt-2 md:text-2xl'>
-                  {stats.totalItems}
-                </h3>
-              </div>
-              <div className='flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-50 md:h-12 md:w-12'>
-                <ShoppingBag className='h-5 w-5 text-purple-600 md:h-6 md:w-6' />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        {[
+          {
+            label: 'Total Revenue',
+            value: currencyFormat(stats.totalRevenue),
+            icon: <DollarSign className='h-5 w-5 text-blue-600' />,
+            iconBackground: 'bg-blue-50',
+          },
+          {
+            label: 'Outstanding Dues',
+            value: currencyFormat(stats.totalDue),
+            icon: <AlertCircle className='h-5 w-5 text-red-600' />,
+            iconBackground: 'bg-red-50',
+          },
+          {
+            label: 'Total Customers',
+            value: stats.totalCustomers,
+            icon: <Users className='h-5 w-5 text-green-600' />,
+            iconBackground: 'bg-green-50',
+          },
+          {
+            label: 'Inventory Items',
+            value: stats.totalItems,
+            icon: <ShoppingBag className='h-5 w-5 text-purple-600' />,
+            iconBackground: 'bg-purple-50',
+          },
+        ].map((stat) => (
+          <StatCard key={stat.label} {...stat} />
+        ))}
       </div>
 
       {/* Customers with Due Amounts Section */}

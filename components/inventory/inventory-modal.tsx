@@ -24,14 +24,18 @@ import {
 } from '@/interfaces/response.interface';
 import { InventoryFormData, inventorySchema } from '@/lib/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 interface Props {
   isOpen: boolean;
   OnClose: () => void;
   item?: Inventory;
-  onSubmit: (item: AddNewItemToInventoryPayload) => void;
+  /** `changed` holds only the fields the user edited, so an edit never sends back a stock it did not touch. */
+  onSubmit: (
+    item: AddNewItemToInventoryPayload,
+    changed: Partial<AddNewItemToInventoryPayload>
+  ) => void;
   formError?: string;
 }
 
@@ -43,6 +47,20 @@ const DEFAULT_VALUES = {
   units: Units.PIECE,
 };
 
+// The phone app saves "pcs" and "kg"; an older unit such as "m" stays as its own choice, as in the app.
+const toUnitOption = (units: string) => {
+  if (/^kg$/i.test(units)) return Units.KG;
+  return /^(piece|pcs)$/i.test(units) ? Units.PIECE : units;
+};
+
+const valuesOf = (item?: Inventory): InventoryFormData => ({
+  name: item?.name ?? DEFAULT_VALUES.name,
+  purchasePrice: item?.purchasePrice ?? DEFAULT_VALUES.purchasePrice,
+  sellingPrice: item?.sellingPrice ?? DEFAULT_VALUES.sellingPrice,
+  quantity: item?.quantity ?? DEFAULT_VALUES.quantity,
+  units: item ? toUnitOption(item.units) : DEFAULT_VALUES.units,
+});
+
 export const ItemModal: React.FC<Props> = ({
   OnClose,
   isOpen,
@@ -52,14 +70,17 @@ export const ItemModal: React.FC<Props> = ({
 }) => {
   const form = useForm<InventoryFormData>({
     resolver: zodResolver(inventorySchema),
-    defaultValues: {
-      name: item?.name ?? DEFAULT_VALUES.name,
-      purchasePrice: item?.purchasePrice ?? DEFAULT_VALUES.purchasePrice,
-      sellingPrice: item?.sellingPrice ?? DEFAULT_VALUES.sellingPrice,
-      quantity: item?.quantity ?? DEFAULT_VALUES.quantity,
-      units: item?.units ?? DEFAULT_VALUES.units,
-    },
+    defaultValues: valuesOf(item),
   });
+
+  // A reloaded item fills the fields the user has not touched; typed fields keep their values.
+  useEffect(() => {
+    if (item) form.reset(valuesOf(item), { keepDirtyValues: true });
+  }, [item, form]);
+
+  const unitOptions = Array.from(
+    new Set<string>([...Object.values(Units), form.getValues('units')])
+  );
 
   const handleSubmit = async (value: InventoryFormData) => {
     const newItem: AddNewItemToInventoryPayload = {
@@ -69,7 +90,13 @@ export const ItemModal: React.FC<Props> = ({
       sellingPrice: value.sellingPrice,
       units: value.units,
     };
-    onSubmit(newItem);
+    const changedFields = Object.keys(form.formState.dirtyFields) as Array<
+      keyof AddNewItemToInventoryPayload
+    >;
+    const changed = Object.fromEntries(
+      changedFields.map((field) => [field, newItem[field]])
+    );
+    onSubmit(newItem, changed);
   };
 
   return (
@@ -194,17 +221,16 @@ export const ItemModal: React.FC<Props> = ({
                   </FormLabel>
                   <FormControl>
                     <Select
-                      {...field}
-                      defaultValue={field.value}
+                      value={field.value}
                       onValueChange={(value) => field.onChange(value)}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder='Select Units (Piece / KG)' />
                       </SelectTrigger>
                       <SelectContent>
-                        {Object.values(Units).map((status) => (
-                          <SelectItem key={status} value={status}>
-                            {status}
+                        {unitOptions.map((unit) => (
+                          <SelectItem key={unit} value={unit}>
+                            {unit}
                           </SelectItem>
                         ))}
                       </SelectContent>

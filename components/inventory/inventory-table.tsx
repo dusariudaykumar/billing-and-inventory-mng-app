@@ -72,15 +72,16 @@ const InventoryTable = () => {
     setSelectedItem(item);
   };
 
-  const updateItem = async (item: AddNewItemToInventoryPayload) => {
+  const updateItem = async (changed: Partial<AddNewItemToInventoryPayload>) => {
     if (!selectedItem) return false;
+    if (Object.keys(changed).length === 0) return true;
 
     try {
       showLoader();
       setSaveError(undefined);
       await updateInventoryItem({
         id: selectedItem._id,
-        payload: { ...item, updatedAt: selectedItem.updatedAt },
+        payload: { ...changed, updatedAt: selectedItem.updatedAt },
       }).unwrap();
       return true;
     } catch (error) {
@@ -173,9 +174,9 @@ const InventoryTable = () => {
           isOpen={openInventoryModel}
           item={selectedItem}
           formError={saveError}
-          onSubmit={async (item) => {
+          onSubmit={async (item, changed) => {
             const saved = selectedItem
-              ? await updateItem(item)
+              ? await updateItem(changed)
               : await addNewItem(item);
             if (!saved) return;
             setOpenInventoryModel(false);
