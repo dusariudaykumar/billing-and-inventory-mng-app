@@ -50,7 +50,7 @@ import {
   type Measurable,
 } from './parts';
 
-type ScrollIntoView = (target: Measurable, keepInView?: Measurable) => void;
+export type ScrollIntoView = (target: Measurable, keepInView?: Measurable) => void;
 
 // The server matches any word, so "45 mm" also finds "Hammer oil"; names with every word come first.
 function matchRank(name: string, query: string) {

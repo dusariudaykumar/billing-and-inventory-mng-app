@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import Search from 'lucide-react-native/icons/search';
@@ -22,7 +22,14 @@ import {
   type BillCustomer,
   type Draft,
 } from './draft';
-import { formatPhone, Initials, useDebounced, WrapPair } from './parts';
+import type { ScrollIntoView } from './items-step';
+import {
+  formatPhone,
+  Initials,
+  useDebounced,
+  useLatest,
+  WrapPair,
+} from './parts';
 
 export function CustomerStep({
   draft,
@@ -30,12 +37,14 @@ export function CustomerStep({
   onNewCustomer,
   onShowItems,
   scrollToTop,
+  scrollIntoView,
 }: {
   draft: Draft;
   onPick: (customer: BillCustomer) => void;
   onNewCustomer: () => void;
   onShowItems: () => void;
   scrollToTop: () => void;
+  scrollIntoView: ScrollIntoView;
 }) {
   // While typing, the bill summary steps aside so the matches sit right under the search box.
   const [searching, setSearching] = useState(false);
@@ -58,6 +67,19 @@ export function CustomerStep({
     ? (found.currentData?.customers ?? []).map(customerFromRecord)
     : lastBilledCustomers(recent.currentData?.sales ?? []);
   const count = draft.lines.length;
+  const searchBox = useRef<React.ComponentRef<typeof View>>(null);
+  const firstMatch = useRef<React.ComponentRef<typeof View>>(null);
+  const firstMatchId = query ? rows[0]?.id : undefined;
+  const latestScroll = useLatest(scrollIntoView);
+  useEffect(() => {
+    if (!firstMatchId) return;
+    const timer = setTimeout(() => {
+      if (firstMatch.current && searchBox.current) {
+        latestScroll.current(firstMatch.current, searchBox.current);
+      }
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [firstMatchId, latestScroll]);
   const newCustomer = (
     <Card key='new'>
       <ListRow
@@ -93,24 +115,29 @@ export function CustomerStep({
           <Icon as={ChevronRight} size={18} className='text-body' />
         </Pressable>
       )}
-      <FormField
-        control={form.control}
-        name='search'
-        label='Find a customer'
-        placeholder='Name or phone number'
-        autoCorrect={false}
-        onFocus={() => {
-          setSearching(true);
-          scrollToTop();
-        }}
-        suffix={
-          <Icon as={Search} size={20} className='text-muted-foreground' />
-        }
-      />
+      <View ref={searchBox} collapsable={false}>
+        <FormField
+          control={form.control}
+          name='search'
+          label='Find a customer'
+          placeholder='Name or phone number'
+          autoCorrect={false}
+          onFocus={() => {
+            setSearching(true);
+            scrollToTop();
+          }}
+          suffix={
+            <Icon as={Search} size={20} className='text-muted-foreground' />
+          }
+        />
+      </View>
       {!query && newCustomer}
-      <Text variant='label'>
-        {query ? 'Customers matching “' + query + '”' : 'Recent customers'}
-      </Text>
+      {/* The search box already shows the words; dropping the heading lifts the first match above the keyboard. */}
+      {!(query && searching) && (
+        <Text variant='label'>
+          {query ? 'Customers matching “' + query + '”' : 'Recent customers'}
+        </Text>
+      )}
       {list.error && <ErrorCard error={list.error} retry={list.refetch} />}
       {list.isFetching && !list.currentData && <SkeletonRows count={4} />}
       {list.currentData && rows.length === 0 && (
@@ -127,7 +154,11 @@ export function CustomerStep({
       {rows.length > 0 && (
         <Card>
           {rows.map((customer, index) => (
-            <View key={customer.id}>
+            <View
+              key={customer.id}
+              ref={index === 0 ? firstMatch : undefined}
+              collapsable={false}
+            >
               {index > 0 && <Separator />}
               <CustomerRow
                 customer={customer}

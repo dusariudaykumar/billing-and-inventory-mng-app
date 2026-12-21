@@ -491,6 +491,7 @@ export function BillFlow({
               onNewCustomer={() => setCustomerSheet(true)}
               onShowItems={() => go(0)}
               scrollToTop={() => scroll.current?.scrollTo({ y: 0 })}
+              scrollIntoView={scrollIntoView}
             />
           )}
           {step === 2 && (
