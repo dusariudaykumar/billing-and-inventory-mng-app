@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Supplier } from '@/data/types';
 import { Avatar } from '@/customers/avatar';
 import { displayPhone } from '@/customers/contact';
@@ -75,6 +76,7 @@ export default function Suppliers() {
   }, [search.search]);
 
   const query = api.useSuppliersInfiniteQuery({ search: search.search });
+  useReloadOnReturn(query.refetch);
   const [remove, removed] = api.useDeleteSupplierMutation();
   const deleteSent = useRef(false);
   const { data, currentData, error, isFetching, isFetchingNextPage } = query;

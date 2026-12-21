@@ -20,6 +20,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { api, invoiceTags } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
@@ -37,6 +38,7 @@ export default function BillDetail() {
     refetch,
     isLoading,
   } = api.useInvoiceQuery(id);
+  useReloadOnReturn(refetch);
   const [confirm, setConfirm] = useState(false);
   const [remove, deletion] = api.useDeleteInvoiceMutation();
   // Two fast taps on Delete bill must send one request.

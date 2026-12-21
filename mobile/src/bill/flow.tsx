@@ -17,7 +17,8 @@ import FileText from 'lucide-react-native/icons/file-text';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api, conflict } from '@/data/api';
-import type { Sale } from '@/data/types';
+import { useReloadOnReturn } from '@/data/reload-on-return';
+import type { CreatedInvoice, Sale } from '@/data/types';
 import { money } from '@/format';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { ItemSheet } from '@/forms/item-sheet';
@@ -108,6 +109,9 @@ function useInvoiceNumber(draft: Draft, mode: BillMode) {
   const next = api.useNextInvoiceNumberQuery(undefined, {
     skip: !usesNextNumber,
   });
+  useReloadOnReturn(() => {
+    if (usesNextNumber) next.refetch();
+  });
   return {
     ...invoiceNumberStatus(draft.invoiceNumber, {
       currentData: next.currentData,
@@ -139,7 +143,7 @@ export function BillFlow({
   initialStep: Step;
   attempt?: CreateAttempt | null;
   setAttempt?: (attempt: CreateAttempt | null) => void;
-  onCreated?: (invoice: Sale, changes: PriceChangeInput[]) => void;
+  onCreated?: (invoice: CreatedInvoice, changes: PriceChangeInput[]) => void;
   onEdited?: (invoice: Sale, changes: PriceChangeInput[]) => void;
   onReload?: (reason: string) => void;
 }) {
@@ -405,7 +409,7 @@ export function BillFlow({
     if (sending.current) return;
     setFailure(undefined);
     if (mode.kind === 'new' && attempt) {
-      void send(attempt.changes, () => create(attempt.payload));
+      void send(attempt.changes, () => create(attempt.payload), onCreated);
       return;
     }
     const issue = check();
@@ -418,20 +422,25 @@ export function BillFlow({
     const changes = priceChanges(draft.lines);
     const number = shownNumber!;
     if (mode.kind === 'edit') {
-      void send(changes, () => save(editPayload(draft, number, mode)));
+      void send(
+        changes,
+        () => save(editPayload(draft, number, mode)),
+        onEdited
+      );
       return;
     }
     const next = { payload: createPayload(draft, number), changes };
     setAttempt!(next);
-    void send(changes, () => create(next.payload));
+    void send(changes, () => create(next.payload), onCreated);
   }
 
-  async function send(
+  async function send<Saved extends Sale>(
     changes: PriceChangeInput[],
     request: () => Promise<
-      | { data: Sale; error?: undefined }
+      | { data: Saved; error?: undefined }
       | { data?: undefined; error: { status?: unknown; message?: string } }
-    >
+    >,
+    onSaved: ((saved: Saved, changes: PriceChangeInput[]) => void) | undefined
   ) {
     sending.current = true;
     const result = await request();
@@ -444,8 +453,7 @@ export function BillFlow({
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    if (mode.kind === 'new') onCreated?.(result.data, changes);
-    else onEdited?.(result.data, changes);
+    onSaved?.(result.data, changes);
   }
 
   const leftIcon =

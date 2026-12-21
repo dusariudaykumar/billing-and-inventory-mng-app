@@ -74,7 +74,10 @@ export const handleGetInvoice = async (
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
     const objId = new mongoose.Types.ObjectId(id);
-    const sales = await salesService.getSalesById(storeObjectId, objId);
+    const sales =
+      req.query.withCustomerDues === 'true'
+        ? await salesService.getInvoiceWithCustomerDues(storeObjectId, objId)
+        : await salesService.getSalesById(storeObjectId, objId);
 
     if (!sales) {
       return res
@@ -124,9 +127,13 @@ export const handleCreateInvoice = async (
       storeObjectId,
       payload
     );
+    const extras = await salesService.getCreatedInvoiceExtras(
+      storeObjectId,
+      invoice
+    );
     return res.status(isRepeat ? 200 : 201).json({
       success: true,
-      data: invoice,
+      data: { ...invoice.toJSON(), ...extras },
       message: isRepeat
         ? 'Invoice already saved.'
         : 'Invoice created successfully.',

@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { selectStore, signOut, useSession } from '@/data/session';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { Tile } from '@/ui/list';
@@ -21,6 +22,7 @@ const List = withUniwind(FlashList) as typeof FlashList;
 export default function Stores() {
   const session = useSession();
   const { data, isLoading, isFetching, error, refetch } = api.useStoresQuery();
+  useReloadOnReturn(refetch);
   const back = session?.store ? () => router.back() : signOut;
   return (
     <SafeAreaView className='bg-background flex-1'>
