@@ -1,0 +1,77 @@
+import { TextClassContext } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { ActivityIndicator, Pressable } from 'react-native';
+
+const buttonVariants = cva(
+  'group shrink-0 flex-row items-center justify-center gap-2 rounded-2xl px-4 active:scale-[0.97]',
+  {
+    variants: {
+      variant: {
+        default: 'bg-primary',
+        destructive: 'border border-[#F1C7C2] bg-card',
+        outline: 'border border-input bg-card',
+        secondary: 'border border-input bg-secondary',
+        ghost: 'active:bg-muted',
+        link: 'px-0',
+      },
+      size: {
+        default: 'min-h-[54px]',
+        sm: 'min-h-11',
+        fab: 'min-h-14 shadow-lg',
+        icon: 'size-[46px] rounded-full border border-border bg-card px-0',
+      },
+    },
+    defaultVariants: {
+      variant: 'default',
+      size: 'default',
+    },
+  }
+);
+
+const buttonTextVariants = cva('font-label shrink text-[17px]', {
+  variants: {
+    variant: {
+      default: 'text-primary-foreground',
+      destructive: 'text-destructive',
+      outline: 'text-foreground',
+      secondary: 'text-secondary-foreground',
+      ghost: 'text-foreground',
+      link: 'text-blue text-[15px]',
+    },
+  },
+  defaultVariants: {
+    variant: 'default',
+  },
+});
+
+type ButtonProps = React.ComponentProps<typeof Pressable> &
+  React.RefAttributes<typeof Pressable> &
+  VariantProps<typeof buttonVariants> & { busy?: boolean };
+
+function Button({ className, variant, size, busy, children, ...props }: ButtonProps) {
+  const disabled = props.disabled || busy;
+  return (
+    <TextClassContext.Provider value={buttonTextVariants({ variant })}>
+      <Pressable
+        role='button'
+        android_ripple={{ color: '#80808044' }}
+        {...props}
+        disabled={disabled}
+        accessibilityState={{ disabled: !!disabled, busy: !!busy }}
+        className={cn(props.disabled && 'opacity-50', buttonVariants({ variant, size }), className)}
+      >
+        {busy ? (
+          <ActivityIndicator
+            colorClassName={variant && variant !== 'default' ? 'accent-foreground' : 'accent-white'}
+          />
+        ) : (
+          children
+        )}
+      </Pressable>
+    </TextClassContext.Provider>
+  );
+}
+
+export { Button, buttonTextVariants, buttonVariants };
+export type { ButtonProps };

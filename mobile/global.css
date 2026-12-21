@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+@theme {
+  --color-background: #f4f4f0;
+  --color-foreground: #101418;
+  --color-card: #ffffff;
+  --color-card-foreground: #101418;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #101418;
+  --color-primary: #101418;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #ffffff;
+  --color-secondary-foreground: #101418;
+  --color-muted: #f0f0ea;
+  --color-muted-foreground: #5e656f;
+  --color-accent: #ffd84a;
+  --color-accent-foreground: #101418;
+  --color-destructive: #b42318;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #e4e4de;
+  --color-input: #d0d0c9;
+  --color-ring: #101418;
+
+  --color-body: #3f4650;
+  --color-yellow: #ffd84a;
+  --color-green: #11703a;
+  --color-mint: #e3f4e8;
+  --color-orange: #a3400d;
+  --color-peach: #ffede1;
+  --color-red: #b42318;
+  --color-rose: #fdecea;
+  --color-amber: #744e00;
+  --color-cream: #fff0c7;
+  --color-blue: #2346d1;
+  --color-sky: #e9eeff;
+  --color-whatsapp: #0e7a43;
+
+  --font-body: 'Archivo_400Regular';
+  --font-label: 'Archivo_600SemiBold';
+  --font-display: 'BricolageGrotesque_700Bold';
+}
