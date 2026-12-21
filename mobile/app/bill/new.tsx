@@ -37,16 +37,18 @@ export default function NewBill() {
     });
   }, [bill, storeId]);
 
-  const sending = bill?.attempt != null;
+  // The customer from the link is set once: after Generate the bill is gone, and after a failed one the choice stays.
+  const presetDone = useRef(false);
+  const canPreset = bill !== null && bill.attempt === null;
   useEffect(() => {
     const details = preset.currentData;
-    if (details && !sending) {
-      updateNewBill(storeId, (draft) => ({
-        ...draft,
-        customer: customerFromDetails(details),
-      }));
-    }
-  }, [preset.currentData, sending, storeId]);
+    if (!details || !canPreset || presetDone.current) return;
+    presetDone.current = true;
+    updateNewBill(storeId, (draft) => ({
+      ...draft,
+      customer: customerFromDetails(details),
+    }));
+  }, [preset.currentData, canPreset, storeId]);
 
   useEffect(() => {
     if (preset.error)
@@ -77,7 +79,7 @@ export default function NewBill() {
         clearNewBill(storeId);
         router.replace({
           pathname: '/bill/saved',
-          params: { id: invoice._id },
+          params: { id: invoice._id, number: invoice.invoiceNumber },
         });
       }}
     />

@@ -18,7 +18,7 @@ import * as Haptics from 'expo-haptics';
 import Minus from 'lucide-react-native/icons/minus';
 import Plus from 'lucide-react-native/icons/plus';
 import type { InvoiceStatus } from '@/data/types';
-import { initials, money } from '@/format';
+import { initials, money, unitLabel } from '@/format';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/ui/icon';
@@ -27,8 +27,14 @@ import { PaymentStatus } from '@/ui/payment-status';
 import { motion } from '@/ui/motion';
 import { Tile } from '@/ui/list';
 import { exactQuantity, type Line } from './draft';
+import { withUnit } from './line-edits';
 
 export const steps = ['1. Items', '2. Customer', '3. Invoice'];
+
+export type Measurable = Pick<
+  React.ComponentRef<typeof View>,
+  'measureInWindow'
+>;
 
 function StepSegment({
   filled,
@@ -78,22 +84,15 @@ export function RollingText({
   value,
   className,
   variant,
-  fit,
 }: {
   value: string;
   className?: string;
   variant?: 'title' | 'label';
-  fit?: boolean;
 }) {
   return (
     <View className='overflow-hidden'>
       <Animated.View key={value} entering={FadeInDown.duration(motion.roll)}>
-        <Text
-          variant={variant}
-          className={className}
-          numberOfLines={fit ? 1 : undefined}
-          adjustsFontSizeToFit={fit}
-        >
+        <Text variant={variant} className={className}>
           {value}
         </Text>
       </Animated.View>
@@ -148,7 +147,7 @@ export function CollapsingRow({
 }
 
 // Hold-to-repeat and animation callbacks fire later, so they read the newest value, not the one from their render.
-function useLatest<T>(value: T) {
+export function useLatest<T>(value: T) {
   const latest = useRef(value);
   useLayoutEffect(() => {
     latest.current = value;
@@ -156,32 +155,43 @@ function useLatest<T>(value: T) {
   return latest;
 }
 
+/** `onStep` returns whether the value changed, so a tap at the limit makes no tick. */
 function HoldButton({
   label,
   icon,
+  disabled,
   onStep,
 }: {
   label: string;
   icon: ReactNode;
-  onStep: () => void;
+  disabled?: boolean;
+  onStep: () => boolean;
 }) {
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
   const latest = useLatest(onStep);
   useEffect(() => () => clearInterval(timer.current), []);
+  useEffect(() => {
+    if (disabled) clearInterval(timer.current);
+  }, [disabled]);
   return (
     <Pressable
       accessibilityRole='button'
       accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      // Not `disabled`: a disabled button passes the tap on to the row, which opens the line sheet.
       hitSlop={6}
       onPress={() => {
-        onStep();
-        void Haptics.selectionAsync();
+        if (onStep()) void Haptics.selectionAsync();
       }}
       onLongPress={() => {
+        if (disabled) return;
         timer.current = setInterval(() => latest.current(), 90);
       }}
       onPressOut={() => clearInterval(timer.current)}
-      className='size-11 items-center justify-center active:scale-90'
+      className={cn(
+        'size-11 items-center justify-center active:scale-90',
+        disabled && 'opacity-40'
+      )}
     >
       {icon}
     </Pressable>
@@ -205,8 +215,11 @@ export function Stepper({
       <HoldButton
         label={'Fewer ' + label}
         icon={<Icon as={Minus} />}
+        disabled={value <= min}
         onStep={() => {
-          if (latest.current > min) onChange(latest.current - 1);
+          if (latest.current <= min) return false;
+          onChange(latest.current - 1);
+          return true;
         }}
       />
       <View className='min-w-[34px] items-center'>
@@ -219,7 +232,10 @@ export function Stepper({
       <HoldButton
         label={'More ' + label}
         icon={<Icon as={Plus} />}
-        onStep={() => onChange(latest.current + 1)}
+        onStep={() => {
+          onChange(latest.current + 1);
+          return true;
+        }}
       />
     </View>
   );
@@ -319,20 +335,40 @@ export function formatPhone(phone: string) {
 export function LabelWithAmount({
   words,
   amount,
+  onAmountHidden,
 }: {
   words: string;
   amount: string;
+  onAmountHidden?: (amount: string) => void;
 }) {
-  return <AmountLabel key={words + amount} words={words} amount={amount} />;
+  return (
+    <AmountLabel
+      key={words + amount}
+      words={words}
+      amount={amount}
+      onAmountHidden={onAmountHidden}
+    />
+  );
 }
 
-function AmountLabel({ words, amount }: { words: string; amount: string }) {
+function AmountLabel({
+  words,
+  amount,
+  onAmountHidden,
+}: {
+  words: string;
+  amount: string;
+  onAmountHidden?: (amount: string) => void;
+}) {
   const [fits, setFits] = useState(true);
   return (
     <Text
       className='shrink'
       onTextLayout={(event) => {
-        if (event.nativeEvent.lines.length > 1) setFits(false);
+        if (fits && event.nativeEvent.lines.length > 1) {
+          setFits(false);
+          onAmountHidden?.(amount);
+        }
       }}
     >
       {fits ? `${words} · ${amount}` : words}
@@ -357,11 +393,60 @@ export function useDebounced(value: string, delay = 250) {
   return debounced;
 }
 
+/** Stock on hand; below zero it says how many are short, as on Home and Stock. */
+export function stockCountText(quantity: number, units: string) {
+  return quantity < 0
+    ? `${countText(-quantity)} ${unitLabel(units)} short`
+    : `${countText(quantity)} in stock`;
+}
+
 export function countText(count: number) {
   const exact = exactQuantity(count);
   return exact < 0 ? '\u2212' + -exact : String(exact);
 }
 
+/** Price times quantity; a measured quantity keeps its unit, joined so it never wraps apart. */
 export function rateText(line: Line) {
-  return `${money(line.price / 100)} × ${countText(line.quantity)}`;
+  const quantity = withUnit(countText(line.quantity), unitLabel(line.units));
+  return `${money(line.price / 100)} × ${quantity}`;
+}
+
+/** "first · second" while both fit on one line; otherwise the second moves to its own line, uncut. */
+export function WrapPair({
+  first,
+  second,
+  className,
+  centered,
+  hint,
+}: {
+  first: ReactNode;
+  second: ReactNode;
+  className?: string;
+  centered?: boolean;
+  hint?: boolean;
+}) {
+  // Once wrapped it stays wrapped: dropping the dot could let it fit again and flicker.
+  const [wrapped, setWrapped] = useState(false);
+  return (
+    <View
+      className={cn(
+        'flex-row flex-wrap items-baseline',
+        centered && 'justify-center',
+        className
+      )}
+    >
+      {first}
+      <View
+        onLayout={(event) => {
+          if (event.nativeEvent.layout.y > 2) setWrapped(true);
+        }}
+        className='flex-row'
+      >
+        {wrapped ? null : (
+          <Text variant={hint ? 'hint' : undefined}>{' · '}</Text>
+        )}
+        {second}
+      </View>
+    </View>
+  );
 }
