@@ -465,7 +465,7 @@ export function BillFlow({
               onPress={() => go(editing || draft.customer ? 2 : 1)}
             >
               <Text numberOfLines={1} adjustsFontSizeToFit>
-                {editing ? 'Done' : 'Next: customer'}
+                {editing ? 'Done' : 'Next'}
               </Text>
             </Button>
           </View>

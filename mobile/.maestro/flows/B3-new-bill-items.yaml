@@ -41,7 +41,7 @@ onFlowStart:
 - assertVisible: "2 lines"
 - assertVisible: "₹14,200"
 - takeScreenshot: B3-items
-- tapOn: "Next: customer"
+- tapOn: "Next"
 - extendedWaitUntil:
     visible: "2 lines on this bill"
     timeout: 10000

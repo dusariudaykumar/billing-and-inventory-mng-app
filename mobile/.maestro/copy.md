@@ -102,7 +102,7 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - Stock rows: name, `₹2,750 · 3 left`, or `₹780 · 0 in stock` at zero. Tapping a row adds one; items already on the bill leave this list.
 - `On this bill`, `Tap a line to change price`. Line: name, `₹2,750 × 4 =`, `₹11,000`.
 - Quiet note under a line above stock: `Stock shows 3. It will show −1.` It never blocks.
-- Footer: `2 lines`, `₹14,200`, `Next: customer`.
+- Footer: `2 lines`, `₹14,200`, `Next` **(decided in UI3: also when a customer is already chosen; editing a bill shows `Done`)**.
 
 ## Line price sheet
 
