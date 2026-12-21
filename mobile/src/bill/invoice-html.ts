@@ -16,9 +16,9 @@ function escape(text: string) {
   return text.replace(
     /[&<>"']/g,
     (character) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
         character
-      ]!)
+      ]!
   );
 }
 
@@ -82,8 +82,9 @@ export function invoiceHtml(invoice: Invoice) {
     invoice.totalAmount && invoice.discount
       ? rupees(invoice.discount + invoice.totalAmount)
       : invoice.totalAmount
-      ? rupees(invoice.totalAmount)
-      : '---';
+        ? rupees(invoice.totalAmount)
+        : '---';
+  // Rate and AMOUNT widths fit ₹9,99,99,99,99,999.99, and its discount row, in Android's 12px sans.
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=640">
 <style>${style}</style></head><body><div class="page">
@@ -123,8 +124,8 @@ export function invoiceHtml(invoice: Invoice) {
     <th class="r c" style="width: 64px">Sl. No</th>
     <th class="r" style="text-align: left">PARTICULARS</th>
     <th class="r c" style="width: 70px">Qty.</th>
-    <th class="r e" style="width: 110px">Rate</th>
-    <th class="e" style="width: 120px">AMOUNT</th>
+    <th class="r e" style="width: 136px">Rate</th>
+    <th class="e" style="width: 144px">AMOUNT</th>
   </tr></thead>
   <tbody>
     ${rows}${blanks}

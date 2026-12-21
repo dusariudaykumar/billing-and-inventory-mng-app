@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "B5 A service line has a name, price and quantity, counts price x quantity once, and moves no stock"
+name: "B5 A Service line counts its price once, a Custom item counts price x quantity, and neither moves stock"
 tags: [u3a, bill-flow]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -18,28 +18,41 @@ onFlowStart:
     id: "input-price"
 - eraseText: 30
 - inputText: "150"
+- tapOn: "Add to bill"
+- extendedWaitUntil:
+    visible: "Bit grinding"
+    timeout: 5000
+- assertVisible: "₹150"
+- tapOn: "Custom item"
+- tapOn:
+    id: "input-name"
+- eraseText: 30
+- inputText: "Drill bit sharpening kit"
+- tapOn:
+    id: "input-price"
+- eraseText: 30
+- inputText: "250"
 - tapOn:
     id: "input-how-many"
 - eraseText: 30
-- inputText: "4"
+- inputText: "3"
 - tapOn: "Add to bill"
 - extendedWaitUntil:
-    visible: "₹150 × 4 ="
+    visible: "Drill bit sharpening kit"
     timeout: 5000
-- assertVisible: "Bit grinding"
-- assertVisible: "₹600"
+- assertVisible: "₹900"
 - runFlow:
     file: ../subflows/add-line.yaml
     env:
       QUERY: "Drill rod 6"
       ITEM: "Drill rod 6 ft"
-- assertVisible: "₹3,800"
+- assertVisible: "₹4,100"
 - runFlow:
     file: ../subflows/choose-customer.yaml
     env:
       QUERY: "Ravi"
       CUSTOMER: "Ravi Teja Borewells"
-- tapOn: "Generate invoice · ₹3,800"
+- tapOn: "Generate invoice · ₹4,100"
 - extendedWaitUntil:
     visible: "Invoice #${S1_NEXT_INVOICE} is ready"
     timeout: 15000

@@ -73,7 +73,7 @@ onFlowStart:
     env:
       QUERY: "Drill rod 6"
       ITEM: "Drill rod 6 ft"
-- tapOn: "Next: customer"
+- tapOn: "Next"
 - extendedWaitUntil:
     visible: "Already owes ₹9,170"
     timeout: 10000

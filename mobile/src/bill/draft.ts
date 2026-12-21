@@ -31,8 +31,12 @@ export type StockLine = LineBase & {
   makeUsual: boolean;
   removedFromStock?: string;
 };
-export type ServiceLine = LineBase & { kind: 'service'; itemId?: string };
-export type Line = StockLine | ServiceLine;
+// Both are saved as the web's custom lines (isCustomService); a Service has quantity 0 and costs its price.
+export type CustomLine = LineBase & {
+  kind: 'custom' | 'service';
+  itemId?: string;
+};
+export type Line = StockLine | CustomLine;
 
 export type BillCustomer = {
   id: string;
@@ -82,6 +86,7 @@ export function emptyDraft(): Draft {
 // Whole paise times whole grams (or thousandths of a piece), so ₹399 × 0.205 is ₹81.80, not ₹81.79.
 export function lineAmount(line: Line) {
   if (line.saved) return toPaise(line.saved.amount);
+  if (line.kind === 'service') return line.price;
   return Math.round((line.price * Math.round(line.quantity * 1000)) / 1000);
 }
 
@@ -147,7 +152,7 @@ export function exactQuantity(quantity: number) {
 export function stockAfter(line: StockLine, mode: BillMode) {
   if (!line.stock) return null;
   const returned =
-    mode.kind === 'edit' ? mode.savedQuantities[line.itemId] ?? 0 : 0;
+    mode.kind === 'edit' ? (mode.savedQuantities[line.itemId] ?? 0) : 0;
   return exactQuantity(line.stock.quantity + returned - line.quantity);
 }
 
@@ -162,7 +167,7 @@ export function toInvoiceLines(lines: Line[]): InvoiceLine[] {
         sellingPrice: line.price / 100,
         amount: lineAmount(line) / 100,
         discount: 0,
-        isCustomService: line.kind === 'service',
+        isCustomService: line.kind !== 'stock',
       }
   );
 }
@@ -258,7 +263,11 @@ export function draftFromInvoice(invoice: Invoice): {
       saved: item,
     };
     return item.isCustomService
-      ? { ...base, kind: 'service', itemId: String(item.itemId) }
+      ? {
+          ...base,
+          kind: item.quantity === 0 ? 'service' : 'custom',
+          itemId: String(item.itemId),
+        }
       : {
           ...base,
           kind: 'stock',
