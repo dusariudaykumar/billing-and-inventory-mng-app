@@ -63,7 +63,7 @@ function NavigationBar({
             accessibilityRole='tab'
             accessibilityState={{ selected: active }}
             className='flex-1 items-center gap-1 py-2.5'
-            android_ripple={{ color: '#10141811' }}
+            android_ripple={{ color: '#80808022' }}
             onPress={() => {
               const event = emitter.emit({
                 type: 'tabPress',
@@ -78,12 +78,15 @@ function NavigationBar({
             }}
           >
             <View className='h-8 justify-center'>
-              <Icon as={TabIcon} size={23} className={ink} />
+              <Icon
+                as={TabIcon}
+                size={23}
+                className={active ? 'text-accent-foreground' : ink}
+              />
             </View>
             <Text
               variant='label'
               numberOfLines={1}
-              adjustsFontSizeToFit
               className={cn('text-xs', ink)}
             >
               {label}

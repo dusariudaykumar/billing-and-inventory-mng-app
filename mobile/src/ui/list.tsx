@@ -25,7 +25,7 @@ export function ListRow({
       className='bg-card min-h-[66px] flex-row items-center gap-3 px-4 py-3'
     >
       {leading}
-      <View className='flex-1 gap-0.5'>
+      <View className='min-w-0 flex-1 gap-0.5'>
         <Text variant='label' numberOfLines={1}>
           {title}
         </Text>
@@ -38,7 +38,7 @@ export function ListRow({
             subtitle
           ))}
       </View>
-      {trailing}
+      {!!trailing && <View className='shrink-0 items-end gap-1'>{trailing}</View>}
     </Pressable>
   );
 }

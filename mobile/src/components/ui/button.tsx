@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-primary',
-        destructive: 'border border-[#F1C7C2] bg-card',
+        destructive: 'border border-destructive/30 bg-card',
         outline: 'border border-input bg-card',
         secondary: 'border border-input bg-secondary',
         ghost: 'active:bg-muted',
@@ -30,8 +30,14 @@ const buttonVariants = cva(
   }
 );
 
-const buttonTextVariants = cva('font-label shrink text-[17px]', {
+const buttonTextVariants = cva('font-label shrink-0', {
   variants: {
+    size: {
+      default: 'text-base',
+      sm: 'text-sm',
+      fab: 'text-base',
+      icon: 'text-base',
+    },
     variant: {
       default: 'text-primary-foreground',
       destructive: 'text-destructive',
@@ -42,6 +48,7 @@ const buttonTextVariants = cva('font-label shrink text-[17px]', {
     },
   },
   defaultVariants: {
+    size: 'default',
     variant: 'default',
   },
 });
@@ -53,7 +60,7 @@ type ButtonProps = React.ComponentProps<typeof Pressable> &
 function Button({ className, variant, size, busy, children, ...props }: ButtonProps) {
   const disabled = props.disabled || busy;
   return (
-    <TextClassContext.Provider value={buttonTextVariants({ variant })}>
+    <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
         role='button'
         android_ripple={{ color: '#80808044' }}
@@ -64,7 +71,7 @@ function Button({ className, variant, size, busy, children, ...props }: ButtonPr
       >
         {busy ? (
           <ActivityIndicator
-            colorClassName={variant && variant !== 'default' ? 'accent-foreground' : 'accent-white'}
+            colorClassName={variant && variant !== 'default' ? 'accent-foreground' : 'accent-primary-foreground'}
           />
         ) : (
           children

@@ -25,7 +25,7 @@ export default function RootLayout() {
   } as const;
   return (
     <GestureHandlerRootView className='flex-1'>
-      <StatusBar style='dark' />
+      <StatusBar style='auto' />
       <DataProvider>
         <Stack
           screenOptions={{
@@ -45,7 +45,6 @@ export default function RootLayout() {
               name='bill/saved'
               options={{ gestureEnabled: false }}
             />
-            <Stack.Screen name='bill/collect' />
             <Stack.Screen name='bills/[id]/edit' />
             <Stack.Screen name='bills/[id]/pay' />
             <Stack.Screen name='bills/[id]/send' />
