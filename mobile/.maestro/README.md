@@ -9,7 +9,7 @@ Redroid phone ──adb reverse──> netctl.mjs proxy (3421) ──> backend n
                                 netctl.mjs control (3521): network modes, Mongo pause, update file, reset
 ```
 
-- `reset.sh --fresh` wipes the database, runs `$SRD_TOOLS/seed.mjs`, saves a snapshot (`mongodump`) and writes `.state/expected.env` (values that depend on today's date: today's bills, this month, day headers, bill dates, next invoice number).
+- `reset.sh --fresh` wipes the database, runs `$SRD_TOOLS/seed.mjs` with the Mongo container (sign-up needs a signed-in user, so the first user goes straight into Mongo), saves a snapshot (`mongodump`) and writes `.state/expected.env` (values that depend on today's date: today's bills, this month, day headers, bill dates, next invoice number).
 - Every flow starts with `scripts/reset.js`, which asks netctl to run `reset.sh`: it restores the snapshot (about 2 s), turns the network back to normal, clears the app's data, sets the phone to India time and keeps the `adb reverse` ports.
 - `scripts/act.js` is what flows call for things a user cannot do from the phone: cut the network (`net-down`), lose a reply after the server saved (`net-dropreply`), make the server answer 401 (`net-badtoken`) or 503 (`mongo-pause`), change data "on another device" (`rename-item`, `reprice-item`, `note-bill`, `delete-bill`, `delete-item`), and check the server after a step (`assert-stock`, `assert-bill-count`, …).
 - `checks/D1-apk-abis.sh <apk>` and `checks/X5-hermes-bundle.sh <apk>` check the APK file itself.
