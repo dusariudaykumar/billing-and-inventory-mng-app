@@ -27,7 +27,7 @@ const schema = z.object({
   email: z.string().trim().min(1),
   password: z.string().min(1),
 });
-type SignInForm = z.infer<typeof schema>;
+type SignInForm = z.output<typeof schema>;
 
 export default function SignIn() {
   const previousEmail = expiredEmail();
@@ -54,29 +54,25 @@ export default function SignIn() {
     if (error) scroll.current?.scrollToEnd();
   }, [error]);
 
-  async function submit() {
-    Keyboard.dismiss();
-    if (submitting.current || disabled) return;
+  async function submitValues(values: SignInForm) {
+    if (submitting.current) return;
     submitting.current = true;
-    const values = form.getValues();
     try {
       if (register) {
-        const result = await signup({
-          name: values.name.trim(),
-          email: values.email.trim(),
-          password: values.password,
-        });
+        const result = await signup(values);
         if (result.data) setRegister(false);
         return;
       }
-      const result = await login({
-        email: values.email.trim(),
-        password: values.password,
-      });
+      const result = await login({ email: values.email, password: values.password });
       if (result.data) signIn(result.data);
     } finally {
       submitting.current = false;
     }
+  }
+  function submit() {
+    Keyboard.dismiss();
+    if (disabled) return;
+    void form.handleSubmit(submitValues)();
   }
   return (
     <ScrollView
@@ -90,13 +86,13 @@ export default function SignIn() {
         className={cn('bg-yellow overflow-hidden p-6', compact ? 'pb-[18px]' : 'pb-11')}
         style={{ paddingTop: insets.top + (compact ? 16 : 36) }}
       >
-        <View className='absolute -right-[60px] top-10 size-60 items-center justify-center rounded-full border-[34px] border-[#10141812]'>
-          <View className='size-[60px] rounded-full bg-[#10141812]' />
+        <View className='absolute -right-[60px] top-10 size-60 items-center justify-center rounded-full border-[34px] border-foreground/7'>
+          <View className='size-[60px] rounded-full bg-foreground/7' />
         </View>
         <Image
           source={require('../assets/mark.png')}
           className={cn(
-            'rounded-[20px] border border-[#10141829]',
+            'rounded-[20px] border border-foreground/16',
             compact ? 'size-[46px]' : 'size-[72px]'
           )}
         />
@@ -108,7 +104,7 @@ export default function SignIn() {
         </Text>
         <Text
           className={cn(
-            'mt-2 text-[#3A3000]',
+            'mt-2 text-yellow-foreground',
             compact ? 'text-sm' : 'max-w-[260px] text-[17px]'
           )}
         >
