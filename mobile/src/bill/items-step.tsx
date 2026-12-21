@@ -120,7 +120,7 @@ function LineRow({
               <Text variant='label' className='shrink'>
                 {line.name}
               </Text>
-              {line.kind === 'service' && <Chip label='Service' />}
+              {line.kind === 'service' && <Chip label='Custom' />}
             </View>
             <View className='flex-row items-center gap-1.5'>
               <Text variant='hint'>{rateText(line)} =</Text>
@@ -371,7 +371,7 @@ export function ItemsStep({
         >
           <Icon as={Wrench} size={22} />
           <Text numberOfLines={1} adjustsFontSizeToFit>
-            Service
+            Custom item
           </Text>
         </Button>
       </View>

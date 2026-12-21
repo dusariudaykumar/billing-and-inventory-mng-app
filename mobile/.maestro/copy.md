@@ -43,7 +43,7 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 ## Home
 
 - Header: store name (a button that opens the picker), account button `More`; date line `Sunday, 20 December`.
-- To collect card: `To collect`, `₹57,880`, `8 customers`, `See who owes`, `Take payment`.
+- To collect card: `To collect`, `₹57,880`, `8 customers`, `See who owes` **(decided: no Take payment button on the card; payments start from a bill or a customer)**.
 - Today card **(decided, from U2 fix 1)**: `Today`, `1 bill`, `₹5,740` (bills by invoice date, today in India).
 - `Sales in December`, `4 bills`, `₹19,490`, `₹7,340 more than November` (or `less than`, or `Same as November`); chart month labels `Jul` … `Dec`. **(decided: the full month name, as in the title `Sales in December`; the dashboard API gives `Nov`, so the app maps it)**
 - `Running low`, `All stock`; rows lowest first: `Coupling sleeve R32`, `₹780 each`, `0 left`; each row has `Add stock`. Empty: `No items are running low.`
@@ -98,7 +98,7 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 
 - Header `New bill`, `#0031` (last invoice number + 1).
 - Search placeholder `Search stock, or type a new item` **(U3a wording)**; it clears after an item is added.
-- Chips `New item to stock`, `Service`.
+- Chips `New item to stock`, `Custom item`.
 - Stock rows: name, `₹2,750 · 3 left`, or `₹780 · 0 in stock` at zero. Tapping a row adds one; items already on the bill leave this list.
 - `On this bill`, `Tap a line to change price`. Line: name, `₹2,750 × 4 =`, `₹11,000`.
 - Quiet note under a line above stock: `Stock shows 3. It will show −1.` It never blocks.
@@ -113,9 +113,9 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - `Line total` `₹3,800`; buttons `Update line`, `Remove from bill`.
 - On step 3, a line with a new usual price shows `new usual price`.
 
-## Service sheet (decided; spec has none)
+## Custom item sheet (decided; spec has none)
 
-Fields `Service name` (placeholder `Bit grinding`), `Price`, `How many`; button `Add to bill`. The line shows `Service`.
+Title `Custom item`; fields `Name` (placeholder `Bit grinding, or an item not in stock`), `Price`, `How many`; button `Add to bill`. The line shows the chip `Custom`. It is the line the web adds with `Add Custom Service`.
 
 ## New item while billing
 
@@ -162,10 +162,6 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - More than due: `That is more than the ₹320 due.` and Save does nothing **(decided)**.
 - `Save payment`; `The invoice updates. Send it again so they get the new copy.`
 - Toast: `Payment saved.`; when the bill becomes paid: `Payment saved. This bill is paid.`
-
-## Home Take payment picker (decided)
-
-Customers with dues first (as in Collect from), search `Name or phone number`; tapping one lists their bills with dues as `#0019 · <date>` rows; tapping a bill opens the payment sheet.
 
 ## Send invoice
 

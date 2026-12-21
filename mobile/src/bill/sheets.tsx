@@ -165,7 +165,11 @@ function LineEditor({
     void form.handleSubmit(submitValues)();
   }
 
-  const title = service ? (isNew ? 'Service' : name || 'Service') : line.name;
+  const title = service
+    ? isNew
+      ? 'Custom item'
+      : name || 'Custom item'
+    : line.name;
   return (
     <Sheet
       open
@@ -214,8 +218,8 @@ function LineEditor({
           sheet
           control={form.control}
           name='name'
-          label='Service name'
-          placeholder='Bit grinding'
+          label='Name'
+          placeholder='Bit grinding, or an item not in stock'
         />
       )}
       <FormField

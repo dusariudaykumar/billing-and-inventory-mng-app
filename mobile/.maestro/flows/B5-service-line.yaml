@@ -9,9 +9,9 @@ onFlowStart:
     env:
       STORE: "Pedda Amberpet"
 - runFlow: ../subflows/new-bill.yaml
-- tapOn: "Service"
+- tapOn: "Custom item"
 - tapOn:
-    id: "input-service-name"
+    id: "input-name"
 - eraseText: 30
 - inputText: "Bit grinding"
 - tapOn:

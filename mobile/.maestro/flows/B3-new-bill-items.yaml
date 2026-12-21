@@ -10,7 +10,7 @@ onFlowStart:
       STORE: "Pedda Amberpet"
 - runFlow: ../subflows/new-bill.yaml
 - assertVisible: "New item to stock"
-- assertVisible: "Service"
+- assertVisible: "Custom item"
 - tapOn: "Search stock, or type a new item"
 - inputText: "R32"
 - extendedWaitUntil:

@@ -19,7 +19,7 @@ Each row: ID, requirement with its source and owner unit, and status. Status nam
 | ID | Requirement | Status |
 | --- | --- | --- |
 | H1 | Store name and today's date. Spec Main. U2 | Built (#3) |
-| H2 | To collect card: total due (U2), customers-with-dues count (U4b adds `customersWithDuesCount` to `GET /api/dashboard`, read-only, and shows it on the card), "See who owes" (opens `/customers?filter=due`, U4b), "Take payment" (picker of bills with dues, then payment sheet, U3a). Spec Main, brief. | Built (#3, #7, #9) |
+| H2 | To collect card: total due (U2), customers-with-dues count (U4b adds `customersWithDuesCount` to `GET /api/dashboard`, read-only, and shows it on the card), "See who owes" (opens `/customers?filter=due`, U4b). No "Take payment" button on the card, as in Spec Main (decided in UI3; payments start from a bill or a customer). Spec Main, brief. | Built (#3, #7, #9) |
 | H3 | Sales this month: bill count, total, difference from last month, monthly chart (dashboard `monthlySalesData`). Spec Main, web `components/dashboard`. U2 | Built (#3, #11) |
 | H4 | Running low rows (items under 10) with Add stock on each row and "All stock". Spec Main, brief. U2 rows; U4a Add stock | Built (#3, #8) |
 | H5 | Collect from: customers with dues (top 5) and "All dues" (links to `/customers?filter=due`); a row opens customer detail. Spec Main. U2 rows and link; U4b makes the Customers tab honour `filter=due` and the detail route | Built (#3, #9) |
