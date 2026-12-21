@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Toaster as SonnerToaster, toast } from 'sonner-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useResolveClassNames } from 'uniwind';
+import { motion } from './motion';
 
 // Screens without the tab bar and FAB send toasts here, so they sit low and leave the screen's buttons free.
 export const stackToaster = 'stack';
@@ -46,12 +47,14 @@ export function useToastAfterSheet(open: boolean, toasterId?: typeof stackToaste
   };
 }
 
-// For a sheet that is its own route: going back removes the sheet's window, so the toast waits for the route to unmount.
+// For a sheet that is its own route. Android gives no Modal dismiss callback, and a toast that animates while
+// the sheet's window is destroyed crashes the app in dispatchDraw, so the toast starts after the window is gone.
 export function useToastOnUnmount(toasterId?: typeof stackToaster) {
   const pending = useRef<string | null>(null);
   useEffect(
     () => () => {
-      if (pending.current) toast(pending.current, { toasterId });
+      const message = pending.current;
+      if (message) setTimeout(() => toast(message, { toasterId }), motion.slide);
     },
     [toasterId]
   );
