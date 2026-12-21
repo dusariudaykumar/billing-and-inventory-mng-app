@@ -92,6 +92,34 @@ export const deleteCustomer = async (
   );
 };
 
+/** What one customer still owes, over their active bills. */
+export const getCustomerDue = async (
+  storeId: mongoose.Types.ObjectId,
+  customerId: string
+) => {
+  const [result] = await Sales.aggregate<{ dueAmount: number; dueBills: number }>([
+    {
+      $match: {
+        storeId,
+        customerId: new mongoose.Types.ObjectId(customerId),
+        isActive: true,
+        dueAmount: { $gt: 0 },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        dueAmount: { $sum: '$dueAmount' },
+        dueBills: { $sum: 1 },
+      },
+    },
+  ]);
+  return {
+    dueAmount: roundToPaise(result?.dueAmount ?? 0),
+    dueBills: result?.dueBills ?? 0,
+  };
+};
+
 export type DueFilter = 'due' | 'all';
 
 interface CustomerBills {

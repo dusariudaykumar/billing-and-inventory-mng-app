@@ -298,6 +298,69 @@ describe('the total to collect', () => {
   });
 });
 
+describe('deleting a customer', () => {
+  const remove = (customer: { _id: string }) =>
+    store.call('DELETE', `/api/customers?id=${customer._id}`);
+  const isActive = async (customer: { _id: string }) =>
+    (await Customer.findById(customer._id).lean())?.isActive;
+  const payAll = async (bill: { _id: string; dueAmount: number }) => {
+    const paid = await store.call('PATCH', `/api/sales?id=${bill._id}`, {
+      amount: bill.dueAmount,
+      paymentMethod: 'UPI',
+      clientRequestId: new Customer()._id.toString(),
+    });
+    expect(paid.status).toBe(200);
+  };
+
+  it('refuses a customer who owes, with the amount and the bills', async () => {
+    const ravi = await addCustomer('Ravi Borewells', '9876543210');
+    await addBill(ravi, 1000, 400, '2026-12-02T10:00:00.000Z');
+    await addBill(ravi, 500, 0, '2026-12-18T10:00:00.000Z');
+    await addBill(ravi, 300, 300, '2026-12-19T10:00:00.000Z');
+
+    const response = await remove(ravi);
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe(
+      'This customer owes ₹1,100 on 2 bills. Clear the dues before you delete the customer.'
+    );
+    expect(await isActive(ravi)).toBe(true);
+  });
+
+  it('says "1 bill" for a customer who owes on one bill', async () => {
+    const sita = await addCustomer('Sita Quarries', '9000000002');
+    await addBill(sita, 850.5, 0, '2026-12-02T10:00:00.000Z');
+
+    const response = await remove(sita);
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe(
+      'This customer owes ₹850.50 on 1 bill. Clear the dues before you delete the customer.'
+    );
+  });
+
+  it('deletes the customer once every due is paid', async () => {
+    const ravi = await addCustomer('Ravi Borewells', '9876543210');
+    const first = await addBill(ravi, 1000, 400, '2026-12-02T10:00:00.000Z');
+    const second = await addBill(ravi, 500, 0, '2026-12-18T10:00:00.000Z');
+    expect((await remove(ravi)).status).toBe(409);
+
+    await payAll(first);
+    await payAll(second);
+
+    expect((await remove(ravi)).status).toBe(200);
+    expect(await isActive(ravi)).toBe(false);
+  });
+
+  it('deletes a customer whose bills are all paid', async () => {
+    const sita = await addCustomer('Sita Quarries', '9000000002');
+    await addBill(sita, 800, 800, '2026-11-21T10:00:00.000Z');
+
+    expect((await remove(sita)).status).toBe(200);
+    expect(await isActive(sita)).toBe(false);
+  });
+});
+
 describe('customer details', () => {
   it('lists the last ten paid bills, newest first, with their item counts', async () => {
     const customer = await addCustomer('Paid Up', '9000000007');
