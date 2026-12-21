@@ -298,11 +298,11 @@ export default function TakePayment() {
                   value={shownMethod}
                   disabled={!!attempt}
                   onValueChange={(value) => {
+                    // Tapping the chosen method again sends no value; the choice stays.
                     const chosen = methods.find(
                       (option) => option.method === value
                     );
-                    if (!chosen) return;
-                    setMethod(chosen.method);
+                    if (chosen) setMethod(chosen.method);
                     showResult();
                     void Haptics.selectionAsync();
                   }}
