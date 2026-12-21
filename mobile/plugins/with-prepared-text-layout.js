@@ -3,14 +3,15 @@ const { withMainApplication } = require('expo/config-plugins');
 const loadCall = '    loadReactNative(this)\n';
 const packageImport = 'import com.facebook.react.ReactPackage\n';
 const flagImports = [
+  'import com.facebook.proguard.annotations.DoNotStrip',
   'import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags',
-  'import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android',
+  'import com.facebook.react.internal.featureflags.ReactNativeNewArchitectureFeatureFlagsDefaults',
 ];
 // ReactTextView ellipsizes with the system font but draws Archivo, which cuts the third dot of "…"
 // (facebook/react-native#58819); the prepared layout draws exactly the line Fabric measured.
 const flagOverride = `    ReactNativeFeatureFlags.dangerouslyForceOverride(
-      object : ReactNativeFeatureFlagsOverrides_RNOSS_Stable_Android() {
-        override fun enablePreparedTextLayout(): Boolean = true
+      object : ReactNativeNewArchitectureFeatureFlagsDefaults() {
+        @DoNotStrip override fun enablePreparedTextLayout(): Boolean = true
       }
     )
 `;
