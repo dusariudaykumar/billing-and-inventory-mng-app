@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, {
   FadeIn,
@@ -26,7 +26,6 @@ import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { FormField } from '@/ui/form-field';
-import { ListRow } from '@/ui/list';
 import { motion } from '@/ui/motion';
 import { AddChipRow } from './add-chip-row';
 import {
@@ -44,9 +43,14 @@ import {
   countText,
   LineName,
   rateText,
+  stockCountText,
   Stepper,
   useDebounced,
+  useLatest,
+  type Measurable,
 } from './parts';
+
+export type ScrollIntoView = (target: Measurable, keepInView?: Measurable) => void;
 
 // The server matches any word, so "45 mm" also finds "Hammer oil"; names with every word come first.
 function matchRank(name: string, query: string) {
@@ -58,7 +62,72 @@ function matchRank(name: string, query: string) {
 function stockLabel(item: Item) {
   return item.quantity > 0 && item.quantity < 10
     ? `${countText(item.quantity)} left`
-    : `${countText(item.quantity)} in stock`;
+    : stockCountText(item.quantity, item.units);
+}
+
+function StockRow({ item, onAdd }: { item: Item; onAdd: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole='button'
+      onPress={onAdd}
+      android_ripple={{ color: '#80808033' }}
+      className='bg-card gap-1 px-4 py-3'
+    >
+      <View className='flex-row items-center gap-3'>
+        <Text variant='label' className='flex-1'>
+          {item.name}
+        </Text>
+        <Button
+          variant='secondary'
+          size='sm'
+          className='min-h-12 px-3.5'
+          accessibilityLabel={'Add ' + item.name}
+          onPress={onAdd}
+        >
+          <Icon as={Plus} size={22} />
+          <Text>Add</Text>
+        </Button>
+      </View>
+      <Text variant='hint'>
+        {money(item.sellingPrice) + ' · '}
+        <Text
+          variant='hint'
+          className={item.quantity < 0 ? 'text-red' : undefined}
+        >
+          {stockLabel(item)}
+        </Text>
+      </Text>
+    </Pressable>
+  );
+}
+
+// Waits for the search to clear and the lines to move back above the stock list before measuring.
+const revealDelay = 400;
+
+function RevealOnMount({
+  reveal,
+  scrollIntoView,
+  children,
+}: {
+  reveal: boolean;
+  scrollIntoView: ScrollIntoView;
+  children: React.ReactNode;
+}) {
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  const [revealAtMount] = useState(reveal);
+  const latestScroll = useLatest(scrollIntoView);
+  useEffect(() => {
+    if (!revealAtMount) return;
+    const timer = setTimeout(() => {
+      if (box.current) latestScroll.current(box.current);
+    }, revealDelay);
+    return () => clearTimeout(timer);
+  }, [revealAtMount, latestScroll]);
+  return (
+    <View ref={box} collapsable={false}>
+      {children}
+    </View>
+  );
 }
 
 function LineRow({
@@ -195,6 +264,7 @@ export function ItemsStep({
   openLine,
   openCustom,
   openNewItem,
+  scrollIntoView,
 }: {
   draft: Draft;
   mode: BillMode;
@@ -205,7 +275,23 @@ export function ItemsStep({
   openLine: (line: Line) => void;
   openCustom: (kind: CustomLine['kind']) => void;
   openNewItem: () => void;
+  scrollIntoView: ScrollIntoView;
 }) {
+  const searchBox = useRef<React.ComponentRef<typeof View>>(null);
+  const firstMatch = useRef<React.ComponentRef<typeof View>>(null);
+  const lineKeys = draft.lines.map((line) => line.key).join('|');
+  const [seenLines, setSeenLines] = useState<{
+    keys: string;
+    added?: string;
+  }>({ keys: lineKeys });
+  if (seenLines.keys !== lineKeys) {
+    const before = new Set(seenLines.keys.split('|'));
+    setSeenLines({
+      keys: lineKeys,
+      added: draft.lines.find((line) => !before.has(line.key))?.key,
+    });
+  }
+  const addedKey = seenLines.added;
   const form = useForm({ defaultValues: { search: '' } });
   const search = useWatch({ control: form.control, name: 'search' });
   const query = useDebounced(search.trim());
@@ -220,6 +306,18 @@ export function ItemsStep({
   const available = stock.currentData?.items
     .filter((item) => !onBill.has(item._id))
     .sort((a, b) => matchRank(a.name, query) - matchRank(b.name, query));
+  const firstMatchId = query ? available?.[0]?._id : undefined;
+  const latestScroll = useLatest(scrollIntoView);
+  // While typing, bring the best match above the keyboard but keep the search box in view.
+  useEffect(() => {
+    if (!firstMatchId) return;
+    const timer = setTimeout(() => {
+      if (firstMatch.current && searchBox.current) {
+        latestScroll.current(firstMatch.current, searchBox.current);
+      }
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [firstMatchId, latestScroll]);
   const short = draft.lines.some((line) => {
     const after =
       line.kind === 'stock' && line.stock ? stockAfter(line, mode) : null;
@@ -245,7 +343,7 @@ export function ItemsStep({
   }
 
   const billLines = (
-    <View key='bill' className='gap-3.5'>
+    <View key='bill' className='gap-3.5 px-5'>
       <View className='flex-row items-center justify-between gap-2'>
         <Text variant='label'>On this bill</Text>
         {draft.lines.length > 0 && (
@@ -266,6 +364,10 @@ export function ItemsStep({
             >
               <Animated.View entering={FadeIn.duration(motion.insert)}>
                 {index > 0 && <Separator />}
+                <RevealOnMount
+                  reveal={line.key === addedKey}
+                  scrollIntoView={scrollIntoView}
+                >
                 <LineRow
                   line={line}
                   mode={mode}
@@ -281,6 +383,7 @@ export function ItemsStep({
                     form.setValue('search', line.name);
                   }}
                 />
+                </RevealOnMount>
               </Animated.View>
             </CollapsingRow>
           ))}
@@ -295,7 +398,7 @@ export function ItemsStep({
     </View>
   );
   const stockRows = (
-    <View key='stock' className='gap-3.5'>
+    <View key='stock' className='gap-3.5 px-5'>
       <Text variant='label' className='mt-1.5'>
         {query ? 'Stock matching “' + query + '”' : 'Add from stock'}
       </Text>
@@ -315,24 +418,13 @@ export function ItemsStep({
       {available && available.length > 0 && (
         <Card>
           {available.map((item, index) => (
-            <View key={item._id}>
+            <View
+              key={item._id}
+              ref={index === 0 ? firstMatch : undefined}
+              collapsable={false}
+            >
               {index > 0 && <Separator />}
-              <ListRow
-                title={item.name}
-                subtitle={`${money(item.sellingPrice)} · ${stockLabel(item)}`}
-                onPress={() => add(item)}
-                trailing={
-                  <Button
-                    variant='secondary'
-                    size='sm'
-                    className='px-3.5'
-                    onPress={() => add(item)}
-                  >
-                    <Icon as={Plus} size={22} />
-                    <Text>Add</Text>
-                  </Button>
-                }
-              />
+              <StockRow item={item} onAdd={() => add(item)} />
             </View>
           ))}
         </Card>
@@ -340,22 +432,34 @@ export function ItemsStep({
     </View>
   );
 
+  const chipRow = (
+    <AddChipRow
+      key='chips'
+      openNewItem={openNewItem}
+      openCustom={openCustom}
+    />
+  );
+
   return (
     <View className='gap-3.5'>
-      <FormField
-        control={form.control}
-        name='search'
-        label='Search stock'
-        placeholder='Search stock, or type a new item'
-        autoCorrect={false}
-        returnKeyType='search'
-        suffix={
-          <Icon as={Search} size={20} className='text-muted-foreground' />
-        }
-      />
-      <AddChipRow openNewItem={openNewItem} openCustom={openCustom} />
-      {/* Keyed blocks move instead of mounting again, so the lines do not replay their added-line flash. */}
-      {query ? [stockRows, billLines] : [billLines, stockRows]}
+      <View ref={searchBox} collapsable={false} className='px-5'>
+        <FormField
+          control={form.control}
+          name='search'
+          label='Search stock'
+          placeholder='Find or add an item'
+          autoCorrect={false}
+          returnKeyType='search'
+          suffix={
+            <Icon as={Search} size={20} className='text-muted-foreground' />
+          }
+        />
+      </View>
+      {/* Keyed blocks move instead of mounting again, so the lines do not replay their added-line flash.
+          While searching, matches come first so the best one shows above the keyboard. */}
+      {query
+        ? [stockRows, chipRow, billLines]
+        : [chipRow, billLines, stockRows]}
     </View>
   );
 }

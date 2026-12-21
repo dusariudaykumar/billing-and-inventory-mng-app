@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -99,6 +100,16 @@ export function Sheet({
   }
   const keyboardHeight = useKeyboardHeight();
   const keyboardOpen = keyboardHeight > 0;
+  const revealLatest = useRef(reveal);
+  useLayoutEffect(() => {
+    revealLatest.current = reveal;
+  });
+  // The footer finishes moving only after the keyboard animation, so measure the focused field again then.
+  useEffect(() => {
+    if (!keyboardOpen) return;
+    const timer = setTimeout(() => revealLatest.current(), 300);
+    return () => clearTimeout(timer);
+  }, [keyboardOpen, keyboardHeight]);
   const background = useResolveClassNames('bg-card rounded-[28px]');
   const handle = useResolveClassNames('h-[5px] w-10 bg-input');
   const [askingDiscard, setAskingDiscard] = useState(false);
@@ -121,8 +132,8 @@ export function Sheet({
         <BottomSheet
           ref={sheet}
           onClose={onClose}
-          snapPoints={['100%']}
-          enableDynamicSizing={false}
+          // The sheet is as tall as its content, up to the full screen, so a short form keeps the bill in view.
+          enableDynamicSizing
           topInset={insets.top}
           enablePanDownToClose={!busy && !hasChanges}
           keyboardBehavior='interactive'
@@ -170,13 +181,15 @@ export function Sheet({
             }}
             enableFooterMarginAdjustment={!!footer}
             keyboardShouldPersistTaps='handled'
-            contentContainerClassName='grow gap-3 px-5'
+            // Title and Close stay in view while a long form scrolls.
+            stickyHeaderIndices={[0]}
+            contentContainerClassName='gap-3 px-5'
             // The sheet runs on under the keyboard; this room lets the last field scroll above it.
             contentContainerStyle={{
               paddingBottom: (footer ? 16 : insets.bottom + 20) + keyboardHeight,
             }}
           >
-            <View className='flex-row items-center justify-between gap-2'>
+            <View className='bg-card flex-row items-center justify-between gap-2 pb-1'>
               <Text variant='heading' className='min-w-0 shrink'>
                 {title}
               </Text>
@@ -215,7 +228,7 @@ export function Sheet({
   );
 }
 
-function useKeyboardHeight() {
+export function useKeyboardHeight() {
   const [height, setHeight] = useState(0);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (event) =>
