@@ -173,8 +173,12 @@ export default function BillSaved() {
               busy={send.busy === 'whatsapp'}
               onPress={() => send.run('whatsapp')}
             >
-              <Icon as={MessageCircle} size={22} />
-              <Text>Send on WhatsApp</Text>
+              <Icon
+                as={MessageCircle}
+                size={22}
+                className='text-whatsapp-foreground'
+              />
+              <Text className='text-whatsapp-foreground'>Send on WhatsApp</Text>
             </Button>
             <Text variant='hint' className='text-center'>
               {phone
