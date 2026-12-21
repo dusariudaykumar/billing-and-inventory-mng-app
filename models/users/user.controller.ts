@@ -36,13 +36,7 @@ export const handleLogin = async (
   res: NextApiResponse
 ) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Please enter email and password' });
-    }
-
+    const { email, password } = req.body ?? {};
     const { user, token } = await authenticateUser(email, password);
 
     res.setHeader(
@@ -69,11 +63,16 @@ export const handleSignup = async (
   req: NextApiRequest,
   res: NextApiResponse
 ) => {
-  const token = getRequestToken(req);
   try {
+    const token = getRequestToken(req);
     if (!token) throw new Error('No token');
-    verifyToken(token);
-  } catch {
+    // A removed user's token is still signed, so the user must still exist.
+    if (!(await getUserFromToken(verifyToken(token).sub))) {
+      throw new Error('User not found');
+    }
+  } catch (error) {
+    if (isDatabaseUnavailable(error))
+      return sendAuthError(res, error as Error, 401);
     return res
       .status(401)
       .json({ success: false, message: 'Sign in to add a user.' });

@@ -3,6 +3,7 @@ import {
   CLIENT_REQUEST_ID_MESSAGE,
   isClientRequestId,
 } from '@/lib/client-request-id';
+import { parseOptionalRequestNumber } from '@/lib/request-numbers';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { PaymentMethods } from '@/models/sales/interface';
 import { isNonNegativeAmount, toPaise } from '@/models/sales/invoice-money';
@@ -123,13 +124,9 @@ export const handleCreateInvoice = async (
     }
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
-    const { invoice, isRepeat } = await salesService.createInvoice(
+    const { invoice, extras, isRepeat } = await salesService.createInvoice(
       storeObjectId,
-      payload
-    );
-    const extras = await salesService.getCreatedInvoiceExtras(
-      storeObjectId,
-      invoice
+      salesService.toCheckedBillNumbers(payload)
     );
     return res.status(isRepeat ? 200 : 201).json({
       success: true,
@@ -184,7 +181,10 @@ export const handleUpdateInvoice = async (
     const updatedInvoice = await salesService.updateInvoice(
       storeObjectId,
       invoiceId,
-      { ...req.body, updatedAt: loadedUpdatedAt }
+      {
+        ...salesService.toCheckedBillNumbers(req.body),
+        updatedAt: loadedUpdatedAt,
+      }
     );
     return res.status(200).json({
       success: true,
@@ -202,7 +202,8 @@ export const handleAddPayment = async (
 ) => {
   try {
     const { storeObjectId, invoiceId } = readInvoiceTarget(req);
-    const { amount, paymentMethod, clientRequestId } = req.body ?? {};
+    const { paymentMethod, clientRequestId } = req.body ?? {};
+    const amount = parseOptionalRequestNumber(req.body?.amount, 'amount');
     if (!isClientRequestId(clientRequestId)) {
       return res
         .status(400)

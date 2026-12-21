@@ -3,16 +3,22 @@ import dbConnect from '@/lib/dbConnect';
 import { withRequestDeadline } from '@/lib/request-deadline';
 import { getRequestToken } from '@/lib/request-token';
 import { verifyToken } from '@/lib/verifyToken';
+import { getUserFromToken } from '@/models/users/user.service';
 import { NextApiRequest, NextApiResponse } from 'next';
 
 interface WithAuthOptions {
   // A route that waits on another service, such as an upload, must not get the database's 503 at 9 s.
   hasDatabaseDeadline?: boolean;
+  // A removed user's token stays signed until it expires; routes that change who or what exists check the user is still there.
+  requiresExistingUser?: boolean;
 }
 
 export function withAuth(
   handler: (req: NextApiRequest, res: NextApiResponse) => Promise<void>,
-  { hasDatabaseDeadline = true }: WithAuthOptions = {}
+  {
+    hasDatabaseDeadline = true,
+    requiresExistingUser = false,
+  }: WithAuthOptions = {}
 ) {
   const authenticated = async (req: NextApiRequest, res: NextApiResponse) => {
     const token = getRequestToken(req);
@@ -30,6 +36,11 @@ export function withAuth(
 
     try {
       await dbConnect();
+      if (requiresExistingUser && !(await getUserFromToken(req.user.sub))) {
+        return res
+          .status(401)
+          .json({ success: false, message: 'Invalid or expired token' });
+      }
       return await handler(req, res);
     } catch (error) {
       return sendErrorResponse(res, error, 'API route error');

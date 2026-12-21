@@ -37,7 +37,7 @@ describe('adding stock', () => {
     const item = await store.addItem({ quantity: 8 });
 
     const results = await Promise.all(
-      [0, '5', undefined].map((addQuantity) =>
+      [0, 'five', undefined].map((addQuantity) =>
         store.changeStock(item._id, addQuantity)
       )
     );

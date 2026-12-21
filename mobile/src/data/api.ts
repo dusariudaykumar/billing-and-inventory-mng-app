@@ -250,9 +250,10 @@ export const api = createApi({
       }),
       providesTags: queryTags(billLists),
     }),
-    nextInvoiceNumber: build.query<string, void>({
+    // null when the next number would be too long to save; the shop then types one.
+    nextInvoiceNumber: build.query<string | null, void>({
       query: () => ({ url: 'sales/next-invoice-number' }),
-      transformResponse: (data: { invoiceNumber: string }) =>
+      transformResponse: (data: { invoiceNumber: string | null }) =>
         data.invoiceNumber,
       providesTags: [billLists],
     }),
