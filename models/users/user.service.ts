@@ -29,7 +29,7 @@ export const registerUser = async (
 ) => {
   const approvedEmails = process.env.APPROVED_EMAILS?.split(',') || [];
   if (!approvedEmails.includes(email))
-    throw new Error('Signup not allowed for this email');
+    throw new Error('This email is not on the list of approved emails.');
 
   const existingUser = await User.findOne({ email }).lean();
   if (existingUser) throw new Error('User already exists');

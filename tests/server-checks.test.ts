@@ -153,14 +153,12 @@ describe('bill numbers', () => {
 
   it('saves an edit that keeps the number, even when an old bill shares it', async () => {
     const first = (await createBill('0114')).body.data;
-    await mongoose.connection.db
-      .collection('sales')
-      .insertOne({
-        ...first,
-        _id: new mongoose.Types.ObjectId(),
-        storeId: new mongoose.Types.ObjectId(store.storeId),
-        customerId: new mongoose.Types.ObjectId(customer._id),
-      });
+    await mongoose.connection.db.collection('sales').insertOne({
+      ...first,
+      _id: new mongoose.Types.ObjectId(),
+      storeId: new mongoose.Types.ObjectId(store.storeId),
+      customerId: new mongoose.Types.ObjectId(customer._id),
+    });
 
     const response = await editBill(first, {
       invoiceNumber: '0114',
@@ -211,12 +209,17 @@ describe('bill numbers', () => {
     const { usedInvoiceNumberFilter } = await import(
       '@/models/sales/sales.service'
     );
-    const plan: any = await Sales.find(
-      usedInvoiceNumberFilter(
-        new mongoose.Types.ObjectId(store.storeId),
-        '0114'
-      )
-    ).explain('queryPlanner');
+    // The explain command itself, because a cursor's explain leaves its session open.
+    const plan: any = await mongoose.connection.db.command({
+      explain: {
+        find: Sales.collection.collectionName,
+        filter: usedInvoiceNumberFilter(
+          new mongoose.Types.ObjectId(store.storeId),
+          '0114'
+        ),
+      },
+      verbosity: 'queryPlanner',
+    });
 
     const planText = JSON.stringify(plan.queryPlanner.winningPlan);
     expect(planText).toContain('IXSCAN');
