@@ -23,16 +23,17 @@ Why: the label and its input carry the same text, and tapping the label does not
 
 Search boxes need no ID: flows tap their placeholder (`copy.md`), and every search box has a "Clear search" button that empties it so the placeholder shows again.
 
-## 2. The confirm button of a delete sheet: `confirm-delete-<thing>`
+## 2. The confirm button of a delete dialog: `confirm-delete-<thing>`
 
-Why: the screen's own "Delete bill" row and the sheet's "Delete bill" button have the same text.
+Why: every confirm dialog's action button says only "Delete".
 
-| Sheet | testID |
+| Dialog | testID |
 |---|---|
 | Delete bill | `confirm-delete-bill` |
 | Delete item | `confirm-delete-item` |
 | Delete customer | `confirm-delete-customer` |
 | Delete supplier | `confirm-delete-supplier` |
+| Discard changes | `confirm-discard` |
 
 ## 3. Accessibility labels the flows rely on
 

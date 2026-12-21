@@ -70,7 +70,7 @@ onFlowStart:
 - inputText: "430"
 - tapOn: "Save item"
 - extendedWaitUntil:
-    visible: "Changed on another device. Reload."
+    visible: "This was changed on another device. Check the newer details and save again."
     timeout: 15000
 - takeScreenshot: S5-conflict
 - extendedWaitUntil:

@@ -102,7 +102,7 @@ function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
   if (error)
     return (
       <Text variant='hint' className='text-red'>
-        Could not load what they owe: {error.message}
+        Could not load what they owe. {error.message}
       </Text>
     );
   const due = details.currentData?.stats.dueAmount;

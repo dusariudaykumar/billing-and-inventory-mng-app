@@ -43,7 +43,7 @@ export function Version() {
       setFailure(
         new Error(
           controller.signal.aborted
-            ? 'The update download timed out.'
+            ? 'The update download took too long. Check your connection and try again.'
             : cause instanceof UpdateDownloadError
             ? message
             : 'Could not install the update. ' + message

@@ -162,7 +162,8 @@ export default function TakePayment() {
     if (outcome.error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const status = 'status' in outcome.error ? outcome.error.status : null;
-      const message = outcome.error.message ?? 'The request failed.';
+      const message =
+        outcome.error.message ?? 'The payment was not saved. Try again.';
       if (isResultUnknown(status)) {
         setProblem(
           `${message} The payment may already be saved. Try again saves it once, never twice.`

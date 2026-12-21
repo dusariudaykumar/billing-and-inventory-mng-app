@@ -67,8 +67,8 @@ export default function EditBill() {
         if (fresh.data) load(fresh.data);
         else
           toast(
-            'Could not load the newer bill: ' +
-              (fresh.error?.message ?? 'no reply.')
+            'Could not load the newer bill. ' +
+              (fresh.error?.message ?? 'Close the bill and open it again.')
           );
       }}
       onEdited={async (_saved, changes) => {
@@ -84,7 +84,7 @@ export default function EditBill() {
           ? await Promise.all(
               changes.map((change) => applyPrice(dispatch, change, stock))
             )
-          : [{ error: 'Could not load the stock: ' + stock.message }];
+          : [{ error: 'Could not load the stock. ' + stock.message }];
         const failed = results.find((result) => typeof result === 'object');
         toast(
           failed && typeof failed === 'object'

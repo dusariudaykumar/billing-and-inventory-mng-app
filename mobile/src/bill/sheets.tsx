@@ -208,7 +208,7 @@ function LineEditor({
       )}
       {lookup && typeof lookup === 'object' && (
         <Text variant='hint' className='text-red'>
-          Could not load this item from stock: {lookup.message}
+          Could not load this item from stock. {lookup.message}
         </Text>
       )}
       {custom && (

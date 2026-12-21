@@ -120,7 +120,7 @@ export function useSendInvoice(invoice: Invoice | undefined) {
             ? messageOf(failure)
             : `Could not ${
                 { print: 'print', share: 'share', save: 'save' }[action]
-              } the invoice: ${messageOf(failure)}`,
+              } the invoice. ${messageOf(failure)}`,
       });
     } finally {
       setBusy(undefined);

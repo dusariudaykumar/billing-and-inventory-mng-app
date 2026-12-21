@@ -29,7 +29,7 @@ onFlowStart:
       ACTION: net-down
 - tapOn: "Retry"
 - extendedWaitUntil:
-    visible: "Could not reach the server. Check your connection."
+    visible: "Could not reach the server. Check your connection and try again."
     timeout: 20000
 - assertVisible: "₹57,880"
 - runScript:

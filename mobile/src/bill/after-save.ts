@@ -126,7 +126,7 @@ export async function retryPrice(
     update(await applyPrice(dispatch, change, await loadStock(dispatch)));
   } catch (error) {
     update({
-      error: `Could not load the stock: ${
+      error: `Could not load the stock. ${
         (error as { message?: string }).message ?? String(error)
       }`,
     });

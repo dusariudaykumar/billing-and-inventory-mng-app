@@ -71,7 +71,7 @@ export function groupBills(pages: BillPage[]) {
           return {
             rows: [],
             error: {
-              message: 'The server did not return the daily bill total.',
+              message: 'Could not load the daily bill total. Try again.',
             },
           };
         }

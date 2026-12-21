@@ -18,7 +18,7 @@ import { Avatar } from '@/customers/avatar';
 import { displayPhone } from '@/customers/contact';
 import { SupplierSheet } from '@/suppliers/supplier-sheet';
 import { CardRow } from '@/ui/card-row';
-import { ConfirmDelete } from '@/ui/confirm-delete';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow } from '@/ui/list';
 import { SearchBox, useSearch } from '@/ui/search';
@@ -179,11 +179,16 @@ export default function Suppliers() {
           onClose={() => setEditing(null)}
         />
       )}
-      <ConfirmDelete
+      <ConfirmDialog
         open={!!deleting}
-        thing='supplier'
-        title={'Delete ' + (deleting?.companyName ?? '') + '?'}
-        description='They leave the Suppliers list. You cannot undo this.'
+        title='Delete supplier?'
+        body={
+          (deleting?.companyName ?? '') +
+          ' leaves the Suppliers list. You cannot undo this.'
+        }
+        action='Delete'
+        destructive
+        testID='confirm-delete-supplier'
         onCancel={() => setDeleting(null)}
         onConfirm={() => deleting && void confirmDelete(deleting)}
       />

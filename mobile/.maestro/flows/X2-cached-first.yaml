@@ -25,7 +25,7 @@ onFlowStart:
     visible: "₹57,880"
     timeout: 5000
 - extendedWaitUntil:
-    visible: "Could not reach the server. Check your connection."
+    visible: "Could not reach the server. Check your connection and try again."
     timeout: 20000
 - assertVisible: "Retry"
 - takeScreenshot: X2-home-cached
@@ -46,6 +46,6 @@ onFlowStart:
     text: "Retry"
     optional: true
 - extendedWaitUntil:
-    notVisible: "Could not reach the server. Check your connection."
+    notVisible: "Could not reach the server. Check your connection and try again."
     timeout: 20000
 - assertVisible: "₹57,880"

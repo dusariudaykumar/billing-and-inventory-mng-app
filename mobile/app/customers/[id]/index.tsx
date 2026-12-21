@@ -10,16 +10,6 @@ import Pencil from 'lucide-react-native/icons/pencil';
 import Phone from 'lucide-react-native/icons/phone';
 import Plus from 'lucide-react-native/icons/plus';
 import Trash2 from 'lucide-react-native/icons/trash-2';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -35,7 +25,7 @@ import { DetailsCard } from '@/customers/details-card';
 import { goBackToCustomers } from '@/customers/navigation';
 import { useSendReminder } from '@/customers/reminder';
 import { billCount, shortDate } from '@/customers/words';
-import { ConfirmDelete } from '@/ui/confirm-delete';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { SafeAreaView } from '@/ui/tab-screen';
@@ -135,37 +125,17 @@ function StillOwesDialog({
 }) {
   const { invoiceCount, totalDueAmount } = dues.stats;
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
+      title='Cannot delete customer'
+      body={`${customer.companyName} still owes ${money(totalDueAmount)} on ${billCount(invoiceCount)}. Take the payment first.`}
+      action='Take payment'
+      onConfirm={() => {
+        onClose();
+        takePayment(dues.invoices[0].id);
       }}
-    >
-      <AlertDialogContent className='bg-card mx-5 rounded-[28px]'>
-        <AlertDialogHeader>
-          <AlertDialogTitle className='font-display text-[21px]'>
-            {`${customer.companyName} still owes ${money(totalDueAmount)}`}
-          </AlertDialogTitle>
-          <AlertDialogDescription className='text-body text-base'>
-            Clear the dues on their {billCount(invoiceCount)} before you delete
-            this customer.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel onPress={onClose}>
-            <Text>Keep customer</Text>
-          </AlertDialogCancel>
-          <AlertDialogAction
-            onPress={() => {
-              onClose();
-              takePayment(dues.invoices[0].id);
-            }}
-          >
-            <Text>Take payment</Text>
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      onCancel={onClose}
+    />
   );
 }
 
@@ -341,11 +311,13 @@ export default function CustomerDetail() {
           onClose={() => setAsking(null)}
         />
       )}
-      <ConfirmDelete
+      <ConfirmDialog
         open={asking === 'delete'}
-        thing='customer'
-        title={'Delete ' + (customer?.companyName ?? '') + '?'}
-        description='Their bills stay in Bills. You cannot undo this.'
+        title='Delete customer?'
+        body='Their bills stay in Bills. You cannot undo this.'
+        action='Delete'
+        destructive
+        testID='confirm-delete-customer'
         onCancel={() => setAsking(null)}
         onConfirm={() => void confirmDelete()}
       />
