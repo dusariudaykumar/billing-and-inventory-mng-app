@@ -242,7 +242,12 @@ export function StatusChip({
   return (
     <Badge
       variant={variant}
-      className={cn(status === 'Partially Paid' && 'bg-peach', className)}
+      className={cn(
+        status === 'Partially Paid' && 'bg-peach',
+        // The design puts the Paid pill on the mint result card, so it needs its own fill.
+        status === 'Paid' && 'bg-card border-green/25 border',
+        className
+      )}
     >
       <PaymentStatus
         status={status}
@@ -358,5 +363,5 @@ export function countText(count: number) {
 }
 
 export function rateText(line: Line) {
-  return `${money(line.price / 100)} ×\u00a0${countText(line.quantity)}`;
+  return `${money(line.price / 100)}\u00a0×\u00a0${countText(line.quantity)}`;
 }

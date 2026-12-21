@@ -119,15 +119,14 @@ function LineRow({
         >
           <View className='flex-1 gap-1'>
             <LineName line={line} />
-            <View className='flex-row items-center gap-1.5'>
-              <Text variant='hint' className='shrink'>
-                {line.kind !== 'service' && rateText(line) + ' = '}
-                <Text variant='hint' className='font-label text-foreground'>
-                  {money(lineAmount(line) / 100)}
-                </Text>
+            {/* The pencil sits inside the text so it stays beside the amount when the line wraps. */}
+            <Text variant='hint'>
+              {line.kind !== 'service' && rateText(line) + '\u00a0= '}
+              <Text variant='hint' className='font-label text-foreground'>
+                {money(lineAmount(line) / 100) + '\u00a0'}
               </Text>
               <Icon as={Pencil} size={15} className='text-blue' />
-            </View>
+            </Text>
             {short && line.kind === 'stock' && (
               <View className='flex-row items-start gap-1.5'>
                 <Icon
