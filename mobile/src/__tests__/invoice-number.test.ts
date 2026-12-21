@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { billNumberError, invoiceNumberStatus } from '../bill/invoice-number.ts';
 
-const lengthError = 'Enter a bill number of at most 20 characters.';
+const lengthError = 'Enter an invoice number of at most 20 characters.';
 
 test('a bill number must not be empty', () => {
   assert.equal(billNumberError('   '), lengthError);

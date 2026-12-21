@@ -476,7 +476,7 @@ const refuseUsedInvoiceNumber = async (
 const isUsedInvoiceNumberError = (error: unknown) =>
   error instanceof ApiRequestError &&
   error.status === 409 &&
-  error.message.startsWith('Bill number ');
+  error.message.startsWith('Invoice number ');
 
 const PLAIN_DIGITS = /^\s*\d+\s*$/;
 

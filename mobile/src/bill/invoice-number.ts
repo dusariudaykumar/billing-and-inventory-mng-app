@@ -6,7 +6,7 @@ export function billNumberError(text: string) {
   const trimmed = text.trim();
   return trimmed && trimmed.length <= mostBillNumberLength
     ? undefined
-    : `Enter a bill number of at most ${mostBillNumberLength} characters.`;
+    : `Enter an invoice number of at most ${mostBillNumberLength} characters.`;
 }
 
 export type NextNumberQuery = {

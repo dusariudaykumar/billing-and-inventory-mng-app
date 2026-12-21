@@ -112,7 +112,7 @@ export function ItemSheet({
     control: form.control,
     name: ['sellingPrice', 'purchasePrice', 'units'],
   });
-  // Typed rupees show Indian grouping as they are typed; readPaise ignores the commas.
+  // Typed rupees show Indian grouping as they are typed; the number readers ignore the commas.
   useEffect(() => {
     for (const [name, text] of [
       ['sellingPrice', sellingPrice],

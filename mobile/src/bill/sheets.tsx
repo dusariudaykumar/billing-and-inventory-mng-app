@@ -140,7 +140,7 @@ function LineEditor({
   const startedUsual = line.kind === 'stock' && !!line.makeUsual;
   const [makeUsual, setMakeUsual] = useState(startedUsual);
   const { stock, lookup } = useStock(line);
-  // Typed rupees show Indian grouping as they are typed; readPaise ignores the commas.
+  // Typed rupees show Indian grouping as they are typed; the number readers ignore the commas.
   useEffect(() => {
     const grouped = groupIndian(price);
     if (grouped !== price) form.setValue('price', grouped, { shouldDirty: true });

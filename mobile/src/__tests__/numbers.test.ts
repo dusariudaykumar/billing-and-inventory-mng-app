@@ -6,6 +6,7 @@ import {
   readPaise,
   readPrice,
   readQuantity,
+  stockAfterAddingError,
 } from '../numbers.ts';
 
 const pieces = { pieces: true, aboveZero: true };
@@ -122,6 +123,14 @@ test('a bill total past the maximum is refused', () => {
   assert.equal(billTotalError(999_99_99_999_99), undefined);
   assert.equal(
     billTotalError(999_99_99_999_99 + 1),
-    'The bill total can be at most ₹999,99,99,999.99.'
+    'The bill total can be at most ₹9,99,99,99,999.99.'
+  );
+});
+
+test('Change stock refuses a stock above 1,00,000 after the change', () => {
+  assert.equal(stockAfterAddingError(1_00_000), undefined);
+  assert.equal(
+    stockAfterAddingError(1_00_000.001),
+    'Stock can be at most 1,00,000.'
   );
 });

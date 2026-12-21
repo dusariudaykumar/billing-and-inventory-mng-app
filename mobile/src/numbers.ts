@@ -2,7 +2,8 @@
 // No imports: the unit tests run this file directly in Node.
 
 export type NumberReading =
-  { value: number; error?: undefined } | { value?: undefined; error: string };
+  | { value: number; error?: undefined }
+  | { value?: undefined; error: string };
 
 type NumberRule = {
   noun: 'amount' | 'quantity';
@@ -99,9 +100,16 @@ export function readQuantity(
     : read;
 }
 
+/** The stock an item would have after Change stock adds to it. */
+export function stockAfterAddingError(stockAfter: number) {
+  return stockAfter > mostQuantity
+    ? 'Stock can be at most 1,00,000.'
+    : undefined;
+}
+
 export function billTotalError(totalPaise: number) {
   return totalPaise > mostBillTotalPaise
-    ? 'The bill total can be at most ₹999,99,99,999.99.'
+    ? 'The bill total can be at most ₹9,99,99,99,999.99.'
     : undefined;
 }
 

@@ -15,6 +15,7 @@ import {
   roundToMilligrams,
   toMilligrams,
 } from '@/lib/stock-quantity';
+import { MAX_QUANTITY, MAX_STOCK_MESSAGE } from '@/lib/bill-limits';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
 import Inventory from '@/models/inventory/inventory.model';
 import pick from 'lodash/pick';
@@ -55,9 +56,7 @@ export const addNewItemToInventory = async (
 /** "Bit", "bit " and "BIT" are one item: case, outer spaces and repeated spaces do not count. */
 const sameItemName = (name: string) =>
   new RegExp(
-    '^\\s*' +
-      name.trim().split(/\s+/).map(escapeRegExp).join('\\s+') +
-      '\\s*$',
+    '^\\s*' + name.trim().split(/\s+/).map(escapeRegExp).join('\\s+') + '\\s*$',
     'i'
   );
 
@@ -113,14 +112,16 @@ export const addStock = async (
   clientRequestId: string
 ) => {
   const removeQuantity = -addQuantity;
-  const enoughToRemove =
-    removeQuantity > 0
-      ? {
-          $expr: {
-            $gte: [milligramsOf('$quantity'), toMilligrams(removeQuantity)],
-          },
-        }
-      : {};
+  const stockAfterChange = {
+    $add: [milligramsOf('$quantity'), toMilligrams(addQuantity)],
+  };
+  // A bill can leave stock below 0, so each side is checked only in its own direction.
+  const stockStaysInLimits = {
+    $expr:
+      addQuantity > 0
+        ? { $lte: [stockAfterChange, toMilligrams(MAX_QUANTITY)] }
+        : { $gte: [stockAfterChange, 0] },
+  };
   const fingerprint = fingerprintOf({ addQuantity });
   const keptRequestIds = {
     $slice: [
@@ -139,7 +140,7 @@ export const addStock = async (
       storeId,
       isActive: true,
       stockRequestIds: { $nin: keptEntriesOf(clientRequestId) },
-      ...enoughToRemove,
+      ...stockStaysInLimits,
     },
     [
       {
@@ -165,6 +166,7 @@ export const addStock = async (
   if (keptMatch === 'different') {
     throw new ApiRequestError(409, CHANGED_STOCK_REQUEST_MESSAGE);
   }
+  if (addQuantity > 0) throw new ApiRequestError(400, MAX_STOCK_MESSAGE);
   throw new ApiRequestError(
     409,
     `Only ${roundToMilligrams(

@@ -7,12 +7,13 @@ export const MAX_INVOICE_NUMBER_LENGTH = 20;
 export const MAX_UNIT_PRICE_MESSAGE =
   'The price can be at most ₹9,99,99,999.99.';
 export const MAX_QUANTITY_MESSAGE = 'The quantity can be at most 1,00,000.';
+export const MAX_STOCK_MESSAGE = 'Stock can be at most 1,00,000.';
 export const MAX_BILL_TOTAL_MESSAGE =
-  'The bill total can be at most ₹999,99,99,999.99.';
-export const INVOICE_NUMBER_LENGTH_MESSAGE = `Enter a bill number of at most ${MAX_INVOICE_NUMBER_LENGTH} characters.`;
+  'The bill total can be at most ₹9,99,99,99,999.99.';
+export const INVOICE_NUMBER_LENGTH_MESSAGE = `Enter an invoice number of at most ${MAX_INVOICE_NUMBER_LENGTH} characters.`;
 
 export const usedInvoiceNumberMessage = (invoiceNumber: string) =>
-  `Bill number ${invoiceNumber} is already used in this store.`;
+  `Invoice number ${invoiceNumber} is already used in this store.`;
 
 export const isAboveMaxUnitPrice = (rupees: number) =>
   Math.round(rupees * 100) > MAX_UNIT_PRICE_PAISE;

@@ -60,7 +60,9 @@ import { blankCustomLine, DateSheet, LineSheet, TextSheet } from './sheets';
 
 type Step = 0 | 1 | 2;
 const undoMilliseconds = 5000;
-type Failure = { title: string; message: string };
+// What the failure sheet offers: only a failure that sending again can cure offers Try again.
+type FailureAction = 'tryAgain' | 'changeNumber' | 'backToBill';
+type Failure = { title: string; message: string; action: FailureAction };
 type ApiError = { status: unknown; message: string };
 
 // The request may have been saved: no reply came, or the server's deadline answered first.
@@ -69,6 +71,21 @@ function isResultUnknown(error: ApiError) {
     error.status === 'FETCH_ERROR' ||
     error.status === 'TIMEOUT_ERROR' ||
     error.status === 503
+  );
+}
+
+function isUsedInvoiceNumber(error: ApiError) {
+  return (
+    error.status === 409 &&
+    error.message.startsWith('Invoice number ') &&
+    error.message.endsWith(' is already used in this store.')
+  );
+}
+
+function canSendAgain(error: ApiError) {
+  return (
+    isResultUnknown(error) ||
+    (typeof error.status === 'number' && error.status >= 500)
   );
 }
 
@@ -83,6 +100,7 @@ const pendingFailure: Failure = {
   title: 'Invoice not made',
   message:
     'The last Generate got no reply, so the invoice may already be made. Try again opens it, or makes it once. Your bill is still here.',
+  action: 'tryAgain',
 };
 
 function useInvoiceNumber(draft: Draft, mode: BillMode) {
@@ -96,7 +114,8 @@ function useInvoiceNumber(draft: Draft, mode: BillMode) {
       isFetching: next.isFetching,
       error: next.error && {
         message:
-          'Could not get the next bill number. ' + (next.error.message ?? ''),
+          'Could not get the next invoice number. ' +
+          (next.error.message ?? ''),
       },
     }),
     refetch: usesNextNumber ? next.refetch : undefined,
@@ -170,7 +189,7 @@ export function BillFlow({
   const showStep = useCallback(
     (next: Step) => {
       stepScrollY.current[step] = scrollY.current;
-      const y = next > step ? 0 : (stepScrollY.current[next] ?? 0);
+      const y = next > step ? 0 : stepScrollY.current[next] ?? 0;
       setDirection(next > step ? 1 : -1);
       setStep(next);
       requestAnimationFrame(() =>
@@ -213,13 +232,18 @@ export function BillFlow({
         const below = targetY + targetHeight - bottom;
         const above = top + 12 - targetY;
         const apply = (limit: number) => {
-          const change = below > 0 ? Math.min(below, limit) : above > 0 ? -above : 0;
+          const change =
+            below > 0 ? Math.min(below, limit) : above > 0 ? -above : 0;
           if (change !== 0) {
-            scroll.current?.scrollTo({ y: Math.max(scrollY.current + change, 0) });
+            scroll.current?.scrollTo({
+              y: Math.max(scrollY.current + change, 0),
+            });
           }
         };
         if (!keepInView) return apply(Infinity);
-        keepInView.measureInWindow((_l, keepY) => apply(Math.max(keepY - top, 0)));
+        keepInView.measureInWindow((_l, keepY) =>
+          apply(Math.max(keepY - top, 0))
+        );
       });
     });
   }
@@ -347,14 +371,18 @@ export function BillFlow({
         onReload?.(error.message);
         return null;
       }
-      // The suggested number was taken meanwhile; fetch the next free one for Try again.
-      invoiceNumber.refetch?.();
+      if (isUsedInvoiceNumber(error)) {
+        // A suggested number taken meanwhile is replaced by the next free one.
+        invoiceNumber.refetch?.();
+        return { title, message: error.message, action: 'changeNumber' };
+      }
     }
     if (error.status === 503) {
       return {
         title,
         message:
           'The server is unavailable. Your bill is still here. Trying again is safe.',
+        action: 'tryAgain',
       };
     }
     if (isResultUnknown(error)) {
@@ -363,9 +391,14 @@ export function BillFlow({
         message: editing
           ? `${error.message} Your changes are still here.`
           : `${error.message} If the invoice was made before the connection dropped, Try again opens it and never makes a second one. Your bill is still here.`,
+        action: 'tryAgain',
       };
     }
-    return { title, message: error.message };
+    return {
+      title,
+      message: error.message,
+      action: canSendAgain(error) ? 'tryAgain' : 'backToBill',
+    };
   }
 
   function submit() {
@@ -451,8 +484,8 @@ export function BillFlow({
                 {shownNumber
                   ? '#' + shownNumber
                   : invoiceNumber.loading
-                    ? '#…'
-                    : 'No.'}
+                  ? '#…'
+                  : 'No.'}
               </Text>
               {step === 2 && <Icon as={Pencil} size={16} />}
             </Pressable>
@@ -461,79 +494,90 @@ export function BillFlow({
         <StepBar step={step} />
       </View>
       <View ref={scrollBox} collapsable={false} className='flex-1'>
-      {/* No side padding here: each step pads itself, so the chip row can run to the screen edges. */}
-      <ScrollView
-        ref={scroll}
-        keyboardShouldPersistTaps='handled'
-        onScroll={(event) => {
-          scrollY.current = event.nativeEvent.contentOffset.y;
-        }}
-        scrollEventThrottle={32}
-        contentContainerClassName='gap-4 pt-5'
-        // Room under the last row so anything can scroll above the open keyboard.
-        contentContainerStyle={{ paddingBottom: 32 + keyboardHeight }}
-      >
-        <Animated.View key={step} entering={Entering.duration(motion.progress)}>
-          {step === 0 && (
-            <ItemsStep
-              draft={draft}
-              mode={mode}
-              update={update}
-              leaving={leaving}
-              removeLine={removeLine}
-              finishRemove={finishRemove}
-              openLine={(target) => setLine({ line: target })}
-              openCustom={(kind) =>
-                setLine({ line: blankCustomLine(kind), isNew: true })
-              }
-              openNewItem={() => setItemSheet(true)}
-              scrollIntoView={scrollIntoView}
+        {/* No side padding here: each step pads itself, so the chip row can run to the screen edges. */}
+        <ScrollView
+          ref={scroll}
+          keyboardShouldPersistTaps='handled'
+          onScroll={(event) => {
+            scrollY.current = event.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={32}
+          contentContainerClassName='gap-4 pt-5'
+          // Room under the last row so anything can scroll above the open keyboard.
+          contentContainerStyle={{ paddingBottom: 32 + keyboardHeight }}
+        >
+          <Animated.View
+            key={step}
+            entering={Entering.duration(motion.progress)}
+          >
+            {step === 0 && (
+              <ItemsStep
+                draft={draft}
+                mode={mode}
+                update={update}
+                leaving={leaving}
+                removeLine={removeLine}
+                finishRemove={finishRemove}
+                openLine={(target) => setLine({ line: target })}
+                openCustom={(kind) =>
+                  setLine({ line: blankCustomLine(kind), isNew: true })
+                }
+                openNewItem={() => setItemSheet(true)}
+                scrollIntoView={scrollIntoView}
+              />
+            )}
+            {step === 1 && (
+              <CustomerStep
+                draft={draft}
+                onPick={pickCustomer}
+                onNewCustomer={() => setCustomerSheet(true)}
+                onShowItems={() => go(0)}
+                scrollToTop={() => scroll.current?.scrollTo({ y: 0 })}
+                scrollIntoView={scrollIntoView}
+              />
+            )}
+            {step === 2 && (
+              <CheckStep
+                draft={draft}
+                mode={mode}
+                onCustomer={() => go(1)}
+                onItems={() => go(0)}
+                onLine={unlessLocked((target: Line) =>
+                  setLine({ line: target })
+                )}
+                leaving={leaving}
+                finishRemove={finishRemove}
+                onDetail={unlessLocked(setDetail)}
+                invoiceNumber={shownNumber}
+              />
+            )}
+          </Animated.View>
+          {step === 2 && invoiceNumber.error && invoiceNumber.refetch && (
+            <ErrorCard
+              error={invoiceNumber.error}
+              retry={invoiceNumber.refetch}
             />
           )}
-          {step === 1 && (
-            <CustomerStep
-              draft={draft}
-              onPick={pickCustomer}
-              onNewCustomer={() => setCustomerSheet(true)}
-              onShowItems={() => go(0)}
-              scrollToTop={() => scroll.current?.scrollTo({ y: 0 })}
-              scrollIntoView={scrollIntoView}
-            />
+          {problem && (
+            <View className='flex-row items-start gap-2 px-5'>
+              <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
+              <Text
+                accessibilityLiveRegion='polite'
+                className='text-red flex-1'
+              >
+                {problem}
+              </Text>
+            </View>
           )}
-          {step === 2 && (
-            <CheckStep
-              draft={draft}
-              mode={mode}
-              onCustomer={() => go(1)}
-              onItems={() => go(0)}
-              onLine={unlessLocked((target: Line) => setLine({ line: target }))}
-              leaving={leaving}
-              finishRemove={finishRemove}
-              onDetail={unlessLocked(setDetail)}
-              invoiceNumber={shownNumber}
-            />
-          )}
-        </Animated.View>
-        {step === 2 && invoiceNumber.error && invoiceNumber.refetch && (
-          <ErrorCard
-            error={invoiceNumber.error}
-            retry={invoiceNumber.refetch}
-          />
-        )}
-        {problem && (
-          <View className='flex-row items-start gap-2 px-5'>
-            <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
-            <Text accessibilityLiveRegion='polite' className='text-red flex-1'>
-              {problem}
-            </Text>
-          </View>
-        )}
-      </ScrollView>
+        </ScrollView>
       </View>
       {removed && (
         <View className='px-4 pb-2'>
           <View className='bg-foreground flex-row items-center gap-3 rounded-[14px] py-1 pl-4 pr-1'>
-            <Text accessibilityLiveRegion='polite' className='text-background flex-1'>
+            <Text
+              accessibilityLiveRegion='polite'
+              className='text-background flex-1'
+            >
               Line removed.
             </Text>
             <Pressable
@@ -696,11 +740,28 @@ export function BillFlow({
         onClose={() => setFailure(undefined)}
         footer={
           <View className='gap-2.5'>
-            <Button busy={busy} onPress={submit}>
-              <Icon as={RotateCw} size={22} />
-              <Text>Try again</Text>
-            </Button>
-            <Button variant='secondary' onPress={() => setFailure(undefined)}>
+            {failure?.action === 'tryAgain' && (
+              <Button busy={busy} onPress={submit}>
+                <Icon as={RotateCw} size={22} />
+                <Text>Try again</Text>
+              </Button>
+            )}
+            {failure?.action === 'changeNumber' && (
+              <Button
+                onPress={() => {
+                  setFailure(undefined);
+                  setDetail('number');
+                }}
+              >
+                <Text>Change invoice number</Text>
+              </Button>
+            )}
+            <Button
+              variant={
+                failure?.action === 'backToBill' ? 'default' : 'secondary'
+              }
+              onPress={() => setFailure(undefined)}
+            >
               <Text>Back to bill</Text>
             </Button>
           </View>

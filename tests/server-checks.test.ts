@@ -114,7 +114,7 @@ describe('bill numbers', () => {
 
     expect(repeat.status).toBe(409);
     expect(repeat.body.message).toBe(
-      'Bill number 0114 is already used in this store.'
+      'Invoice number 0114 is already used in this store.'
     );
   });
 
@@ -147,7 +147,7 @@ describe('bill numbers', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.message).toBe(
-      'Bill number 0114 is already used in this store.'
+      'Invoice number 0114 is already used in this store.'
     );
   });
 
@@ -181,7 +181,7 @@ describe('bill numbers', () => {
       const response = await createBill(invoiceNumber);
       expect(response.status).toBe(400);
       expect(response.body.message).toBe(
-        'Enter a bill number of at most 20 characters.'
+        'Enter an invoice number of at most 20 characters.'
       );
     }
     expect((await createBill('B'.repeat(20))).status).toBe(201);
@@ -264,7 +264,7 @@ describe('the next free bill number', () => {
 describe('amount limits', () => {
   const PRICE_MESSAGE = 'The price can be at most ₹9,99,99,999.99.';
   const QUANTITY_MESSAGE = 'The quantity can be at most 1,00,000.';
-  const TOTAL_MESSAGE = 'The bill total can be at most ₹999,99,99,999.99.';
+  const TOTAL_MESSAGE = 'The bill total can be at most ₹9,99,99,99,999.99.';
 
   const customLine = (sellingPrice: number, quantity: number) => ({
     itemId: 'custom-1',
@@ -375,7 +375,17 @@ describe('amount limits', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.message).toBe(QUANTITY_MESSAGE);
-    expect((await store.changeStock(item._id, 100_000)).status).toBe(200);
+  });
+
+  it('refuses a stock change that would leave more than 1,00,000 in stock', async () => {
+    expect((await store.changeStock(item._id, 99_000)).status).toBe(200);
+
+    const overStock = await store.changeStock(item._id, 0.001);
+
+    expect(overStock.status).toBe(400);
+    expect(overStock.body.message).toBe('Stock can be at most 1,00,000.');
+    expect(await store.getStock(item._id)).toBe(100_000);
+    expect((await store.changeStock(item._id, -100_000)).status).toBe(200);
   });
 });
 
