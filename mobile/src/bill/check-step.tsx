@@ -130,7 +130,7 @@ function ItemLine({ line, onPress }: { line: Line; onPress: () => void }) {
           <Text variant='label' className='shrink'>
             {line.name}
           </Text>
-          {line.kind === 'service' && <Chip label='Custom' />}
+          {line.kind === 'service' && <Chip label='Service' />}
         </View>
         <Text variant='hint'>
           {rateText(line)}
