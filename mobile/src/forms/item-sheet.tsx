@@ -94,10 +94,10 @@ export function ItemSheet({
   const [update, updating] = api.useUpdateItemMutation();
   const { isLoading, error, reset } = item ? updating : creating;
   const [filledFrom, setFilledFrom] = useState(item);
-  // Set when a save was refused because another device changed the item first.
-  const [conflict, setConflict] = useState<{ from: string; message: string }>();
+  // The updatedAt of a save the server refused because another device changed the item first.
+  const [conflictFrom, setConflictFrom] = useState<string>();
   const reloaded =
-    conflict && item && item.updatedAt !== conflict.from ? item : undefined;
+    conflictFrom && item && item.updatedAt !== conflictFrom ? item : undefined;
   // The version the form shows; a save sends its updatedAt.
   const loaded = reloaded ?? filledFrom;
   useEffect(() => {
@@ -121,7 +121,7 @@ export function ItemSheet({
     if (saving.current) return;
     saving.current = true;
     setFilledFrom(loaded);
-    setConflict(undefined);
+    setConflictFrom(undefined);
     const details = {
       name: values.name.trim(),
       sellingPrice: Number(values.sellingPrice),
@@ -143,8 +143,7 @@ export function ItemSheet({
         });
     if (!result.data) {
       if (loaded && 'status' in result.error && result.error.status === 409) {
-        setConflict({ from: loaded.updatedAt, message: result.error.message });
-        reset();
+        setConflictFrom(loaded.updatedAt);
       }
       saving.current = false;
       return;
@@ -179,11 +178,6 @@ export function ItemSheet({
       }}
     >
       {loadError}
-      {conflict && (
-        <Text accessibilityLiveRegion='polite' className='text-destructive'>
-          {conflict.message}
-        </Text>
-      )}
       {error && <ErrorCard error={error} retry={save} />}
       <FormField control={form.control} name='name' label='Item name' sheet />
       <View className='flex-row items-start gap-3'>
