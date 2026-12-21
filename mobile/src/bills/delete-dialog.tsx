@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LucideIcon } from 'lucide-react-native';
 import Box from 'lucide-react-native/icons/box';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
@@ -116,6 +117,8 @@ export function DeleteBillDialog({
 }) {
   const stock = stockChange(bill);
   const customer = bill.customerId;
+  // The dialog draws over the whole window, under the status and navigation bars.
+  const insets = useSafeAreaInsets();
   return (
     <AlertDialog
       open={open}
@@ -123,7 +126,10 @@ export function DeleteBillDialog({
         if (!next && !busy) onClose();
       }}
     >
-      <AlertDialogContent className='bg-card max-h-full w-full max-w-[480px] gap-0 rounded-[28px] p-5'>
+      <AlertDialogContent
+        style={{ marginTop: insets.top, marginBottom: insets.bottom }}
+        className='bg-card max-h-full w-full max-w-[480px] gap-0 rounded-[28px] p-5'
+      >
         <View className='flex-row items-center gap-3.5'>
           <Tile className='bg-rose size-[52px] rounded-2xl'>
             <Icon as={Trash2} size={24} className='text-red' />
