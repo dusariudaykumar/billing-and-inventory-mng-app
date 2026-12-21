@@ -1,0 +1,36 @@
+appId: ${APP_ID}
+name: "U4a fix 2: a stale edit gets the server's sentence and the new values; saving again works"
+tags: [u4a, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "Hammer"
+- extendedWaitUntil: { visible: "Hammer oil", timeout: 15000 }
+- tapOn: "Hammer oil"
+- extendedWaitUntil: { visible: "In stock", timeout: 15000 }
+- tapOn: "Edit item"
+- runScript: { file: ../scripts/act.js, env: { ACTION: reprice-item, NAME: "Hammer oil", PRICE: "450" } }
+- tapOn: { id: "input-selling-price" }
+- eraseText: 30
+- inputText: "430"
+- tapOn: "Save item"
+- extendedWaitUntil: { visible: "Changed on another device. Reload.", timeout: 15000 }
+- assertNotVisible: "Retry"
+- assertNotVisible: { text: "Changed on another device. Reload.", index: 1 }
+- assertVisible: { id: "input-selling-price", text: "450" }
+- takeScreenshot: U5-stale-edit-server-sentence
+- runScript: { file: ../scripts/act.js, env: { ACTION: assert-price, NAME: "Hammer oil", PRICE: "450" } }
+- tapOn: { id: "input-selling-price" }
+- eraseText: 30
+- inputText: "430"
+- tapOn: "Save item"
+- extendedWaitUntil: { visible: "Item saved.", timeout: 15000 }
+- extendedWaitUntil: { visible: "₹430", timeout: 15000 }
+- takeScreenshot: U5-saved-again
+- runScript: { file: ../scripts/act.js, env: { ACTION: assert-price, NAME: "Hammer oil", PRICE: "430" } }

@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+name: "H8 B1 The New bill button on Home and on Bills opens a new bill with the next invoice number"
+tags: [u3a, home, bills]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "New bill"
+- extendedWaitUntil:
+    visible: "#${S1_NEXT_INVOICE}"
+    timeout: 15000
+- assertVisible: "Search stock, or type a new item"
+- back
+- tapOn: "Bills"
+- extendedWaitUntil:
+    visible: "Bill number, name or phone"
+    timeout: 15000
+- tapOn: "New bill"
+- extendedWaitUntil:
+    visible: "#${S1_NEXT_INVOICE}"
+    timeout: 15000

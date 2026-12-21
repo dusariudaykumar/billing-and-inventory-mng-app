@@ -1,0 +1,63 @@
+appId: ${APP_ID}
+name: "X1 X6 First load shows skeleton rows, then the 503 sentence with Retry; Retry loads the data; the user stays signed in"
+tags: [u2, states]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "SRD Billing"
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: "input-email"
+    commands:
+      - tapOn:
+          id: "input-email"
+      - inputText: "review@example.test"
+      - tapOn:
+          id: "input-password"
+      - inputText: "Review@12345"
+- runFlow:
+    when:
+      notVisible:
+        id: "input-password"
+    commands:
+      - tapOn:
+          text: "Email"
+          index: 1
+      - inputText: "review@example.test"
+      - tapOn:
+          text: "Password"
+          index: 1
+      - inputText: "Review@12345"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Which store are you in\\?"
+    timeout: 20000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: mongo-pause
+- tapOn: "Pedda Amberpet"
+- extendedWaitUntil:
+    visible: "Loading"
+    timeout: 5000
+- takeScreenshot: X1-skeleton
+- extendedWaitUntil:
+    visible: "The server is unavailable. Please try again."
+    timeout: 20000
+- assertVisible: "Retry"
+- assertNotVisible: "SRD Billing"
+- takeScreenshot: X1-error-card
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: mongo-unpause
+- tapOn: "Retry"
+- extendedWaitUntil:
+    visible: "₹57,880"
+    timeout: 20000
+- assertNotVisible: "The server is unavailable. Please try again."

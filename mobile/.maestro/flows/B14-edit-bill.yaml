@@ -1,0 +1,93 @@
+appId: ${APP_ID}
+name: "B14 Edit bill opens at the check step, saves items and discount with stock moving; a stale save gets the reload note"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Bills"
+- scrollUntilVisible:
+    element: "#0028 · 3 items"
+    timeout: 60000
+- tapOn: "#0028 · 3 items"
+- extendedWaitUntil:
+    visible: "Bill #0028"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Edit bill"
+- tapOn: "Edit bill"
+- extendedWaitUntil:
+    visible: "Edit bill #0028"
+    timeout: 15000
+- assertVisible: "Annapurna Rigs"
+- assertVisible: "Save changes · ₹6,380"
+- tapOn: "Coupling sleeve T38"
+- scrollUntilVisible:
+    element: "Remove from bill"
+- tapOn: "Remove from bill"
+- extendedWaitUntil:
+    visible: "Save changes · ₹5,400"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Discount"
+- tapOn: "Discount"
+- tapOn:
+    id: "input-discount-on-this-bill"
+- eraseText: 10
+- inputText: "100"
+- scrollUntilVisible:
+    element: "Done"
+- tapOn: "Done"
+- tapOn: "Save changes · ₹5,300"
+- extendedWaitUntil:
+    visible: "Bill #0028"
+    timeout: 15000
+- assertVisible: "₹5,300"
+- assertNotVisible: "Coupling sleeve T38"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Coupling sleeve T38"
+      QUANTITY: "13"
+- back
+- tapOn: "Bills"
+- scrollUntilVisible:
+    element: "#0024 · 2 items"
+    timeout: 60000
+- tapOn: "#0024 · 2 items"
+- extendedWaitUntil:
+    visible: "Bill #0024"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Edit bill"
+- tapOn: "Edit bill"
+- extendedWaitUntil:
+    visible: "Edit bill #0024"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: note-bill
+      INVOICE: "0024"
+      NOTE: "Changed at the counter"
+- scrollUntilVisible:
+    element: "Note"
+- tapOn: "Note"
+- tapOn:
+    id: "input-note"
+- inputText: "From the phone"
+- scrollUntilVisible:
+    element: "Done"
+- tapOn: "Done"
+- tapOn: "Save changes · ₹1,290"
+- extendedWaitUntil:
+    visible: "Changed on another device. Reload."
+    timeout: 15000
+- takeScreenshot: B14-conflict
+- scrollUntilVisible:
+    element: "Changed at the counter"
+    timeout: 15000

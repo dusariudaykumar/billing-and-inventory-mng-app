@@ -1,0 +1,50 @@
+appId: ${APP_ID}
+name: "C1 Customers tab: Owe money and All with counts, total to collect, rows with due, bills and last bill, search"
+tags: [u4b, customers]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Customers"
+- extendedWaitUntil:
+    visible: "Owe money · 8"
+    timeout: 15000
+- assertVisible: "All · 12"
+- assertVisible: "Total to collect"
+- assertVisible: "₹57,880"
+- assertVisible: "Venkata Ramana Rigs"
+- assertVisible: "2 bills · last on ${S1_DATE_0024}"
+- assertVisible: "₹14,890"
+- scrollUntilVisible:
+    element: "Srinivas Rao"
+- assertVisible: "3 bills · last on ${S1_DATE_0027}"
+- assertVisible: "₹5,330"
+- assertNotVisible: "Ravi Teja Borewells"
+- takeScreenshot: C1-owe-money
+- tapOn: "All · 12"
+- tapOn: "Name or phone number"
+- inputText: "Ravi"
+- extendedWaitUntil:
+    visible: "Ravi Teja Borewells"
+    timeout: 15000
+- assertVisible: "No dues"
+- tapOn:
+    text: "Clear search"
+    index: 0
+- tapOn: "Name or phone number"
+- inputText: "9876530303"
+- extendedWaitUntil:
+    visible: "Durga Drilling"
+    timeout: 15000
+- assertVisible: "No bills yet"
+- tapOn:
+    text: "Clear search"
+    index: 0
+- tapOn: "Name or phone number"
+- inputText: "zzzz"
+- extendedWaitUntil:
+    visible: "No customers match your search."
+    timeout: 15000

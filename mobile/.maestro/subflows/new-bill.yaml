@@ -1,0 +1,7 @@
+# From Home: opens a new bill and waits for the next invoice number.
+appId: ${APP_ID}
+---
+- tapOn: "New bill"
+- extendedWaitUntil:
+    visible: "#${S1_NEXT_INVOICE}"
+    timeout: 15000

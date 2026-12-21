@@ -1,0 +1,74 @@
+appId: ${APP_ID}
+name: "B15 Delete a bill: the confirm says what changes, Keep bill cancels, Delete returns stock and lowers dues"
+tags: [u3b, bills]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Bills"
+- scrollUntilVisible:
+    element: "#0028 · 3 items"
+- tapOn: "#0028 · 3 items"
+- extendedWaitUntil:
+    visible: "Bill #0028"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Delete bill"
+- tapOn: "Delete bill"
+- extendedWaitUntil:
+    visible: "Delete bill #0028\\?"
+    timeout: 5000
+- assertVisible: "3 items go back to stock"
+- assertVisible: ".*Air filter element \\+2.*"
+- assertVisible: "Dues go down by ₹6,380"
+- assertVisible: "Annapurna Rigs will owe ₹0"
+- assertVisible: "You cannot undo this"
+- takeScreenshot: B15-confirm
+- tapOn: "Keep bill"
+- extendedWaitUntil:
+    notVisible: "Delete bill #0028\\?"
+    timeout: 5000
+- assertVisible: "Bill #0028"
+- tapOn: "Delete bill"
+- tapOn:
+    id: "confirm-delete-bill"
+    repeat: 2
+    delay: 50
+- extendedWaitUntil:
+    visible: "Bill deleted. Stock updated."
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "#0028 · 3 items"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Air filter element"
+      QUANTITY: "10"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Coupling sleeve T38"
+      QUANTITY: "13"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Button bit 51 mm"
+      QUANTITY: "27"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-count
+      COUNT: "29"
+- tapOn:
+    text: "Home"
+    index: 0
+- extendedWaitUntil:
+    visible: "₹51,500"
+    timeout: 15000

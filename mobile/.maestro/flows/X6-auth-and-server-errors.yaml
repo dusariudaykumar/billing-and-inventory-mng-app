@@ -1,0 +1,43 @@
+appId: ${APP_ID}
+name: "X6 503 and network errors keep the user signed in with their sentences; a 401 signs out"
+tags: [u2, states]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: mongo-pause
+- swipe:
+    start: 50%, 30%
+    end: 50%, 80%
+- extendedWaitUntil:
+    visible: "The server is unavailable. Please try again."
+    timeout: 20000
+- assertVisible: "₹57,880"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: mongo-unpause
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-down
+- tapOn: "Retry"
+- extendedWaitUntil:
+    visible: "Could not reach the server. Check your connection."
+    timeout: 20000
+- assertVisible: "₹57,880"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-badtoken
+- tapOn: "Retry"
+- extendedWaitUntil:
+    visible: ".*Please sign in again.*"
+    timeout: 20000
+- assertVisible: "review@example.test"

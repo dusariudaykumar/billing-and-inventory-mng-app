@@ -1,0 +1,106 @@
+appId: ${APP_ID}
+name: "B9 Generate never doubles a bill: lost reply, no network and fast double taps each make exactly one"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Drill rod 6"
+      ITEM: "Drill rod 6 ft"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-dropreply
+- tapOn: "Generate invoice · ₹3,200"
+- extendedWaitUntil:
+    visible: "Invoice not made"
+    timeout: 20000
+- assertVisible: ".*Your bill is still here\\..*"
+- assertVisible: "Back to bill"
+- takeScreenshot: B9-not-made
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-pass
+- tapOn: "Try again"
+- extendedWaitUntil:
+    visible: "Invoice #${S1_NEXT_INVOICE} is ready"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-count
+      COUNT: "31"
+- scrollUntilVisible:
+    element: "Start next bill"
+- tapOn: "Start next bill"
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "45 mm"
+      ITEM: "Button bit 45 mm"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-down
+- tapOn: "Generate invoice · ₹1,850"
+- extendedWaitUntil:
+    visible: "Invoice not made"
+    timeout: 20000
+- tapOn: "Back to bill"
+- assertVisible: "₹1,850 × 1.*"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: net-pass
+- tapOn: "Generate invoice · ₹1,850"
+- extendedWaitUntil:
+    visible: ".*is ready"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-count
+      COUNT: "32"
+- scrollUntilVisible:
+    element: "Start next bill"
+- tapOn: "Start next bill"
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Grinding cup"
+      ITEM: "Grinding cup"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Ravi"
+      CUSTOMER: "Ravi Teja Borewells"
+- tapOn:
+    text: "Generate invoice · ₹650"
+    repeat: 3
+    delay: 50
+- extendedWaitUntil:
+    visible: ".*is ready"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-count
+      COUNT: "33"

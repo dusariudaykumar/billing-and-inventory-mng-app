@@ -1,0 +1,27 @@
+appId: ${APP_ID}
+name: "H7 All time summary: revenue, customers, items and revenue by status"
+tags: [u2, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- scrollUntilVisible:
+    element: "All time"
+    timeout: 45000
+- scrollUntilVisible:
+    element: "₹31,530"
+    timeout: 45000
+- assertVisible: "Not paid"
+- assertVisible: "Revenue"
+- assertVisible: "₹1,59,480"
+- assertVisible: "Customers"
+- assertVisible: "12"
+- assertVisible: "Items"
+- assertVisible: "25"
+- assertVisible: "₹84,200"
+- assertVisible: "₹43,750"
+- assertVisible: "₹31,530"
+- takeScreenshot: H7-all-time

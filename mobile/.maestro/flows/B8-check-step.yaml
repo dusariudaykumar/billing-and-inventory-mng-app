@@ -1,0 +1,100 @@
+appId: ${APP_ID}
+name: "B8 Step 3: customer and dues, lines, subtotal, discount, total, vehicle, date, note, editable invoice number"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Drill rod 6"
+      ITEM: "Drill rod 6 ft"
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "45 mm"
+      ITEM: "Button bit 45 mm"
+- runFlow:
+    file: ../subflows/set-line.yaml
+    env:
+      ITEM: "Button bit 45 mm"
+      QUANTITY: "2"
+- runFlow:
+    file: ../subflows/choose-customer.yaml
+    env:
+      QUERY: "Gopal"
+      CUSTOMER: "Gopal Drilling"
+- assertVisible: "98765 55667"
+- assertVisible: "Already owes ₹9,170"
+- assertVisible: "₹3,200 × 1.*"
+- assertVisible: "₹1,850 × 2.*"
+- scrollUntilVisible:
+    element: "Subtotal"
+- assertVisible: "Subtotal"
+- assertVisible: "₹6,900"
+- scrollUntilVisible:
+    element: "Today, ${TODAY_SHORT}"
+- assertVisible: "Today, ${TODAY_SHORT}"
+- scrollUntilVisible:
+    element: "Optional, kept with the bill"
+- assertVisible: "Optional, kept with the bill"
+- assertVisible: "Stock goes down now. You can take payment next, or later."
+- scrollUntilVisible:
+    element: "Discount"
+    direction: UP
+- tapOn: "Discount"
+- tapOn:
+    id: "input-discount-on-this-bill"
+- eraseText: 30
+- inputText: "400"
+- scrollUntilVisible:
+    element: "Done"
+- tapOn: "Done"
+- assertVisible: "− ₹400"
+- scrollUntilVisible:
+    element: "Vehicle number"
+- tapOn: "Vehicle number"
+- tapOn:
+    id: "input-vehicle-number"
+- eraseText: 30
+- inputText: "TG 08 M 4521"
+- scrollUntilVisible:
+    element: "Done"
+- tapOn: "Done"
+- scrollUntilVisible:
+    element: "Note"
+- tapOn: "Note"
+- tapOn:
+    id: "input-note"
+- eraseText: 30
+- inputText: "Deliver to site 4"
+- scrollUntilVisible:
+    element: "Done"
+- tapOn: "Done"
+- scrollUntilVisible:
+    element: "Invoice number"
+- tapOn: "Invoice number"
+- tapOn:
+    id: "input-invoice-number"
+- eraseText: 30
+- inputText: "0040"
+- scrollUntilVisible:
+    element: "Done"
+- tapOn: "Done"
+- assertVisible: "#0040"
+- takeScreenshot: B8-check
+- tapOn: "Generate invoice · ₹6,500"
+- extendedWaitUntil:
+    visible: "Invoice #0040 is ready"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Start next bill"
+- tapOn: "Start next bill"
+- extendedWaitUntil:
+    visible: "#0041"
+    timeout: 10000

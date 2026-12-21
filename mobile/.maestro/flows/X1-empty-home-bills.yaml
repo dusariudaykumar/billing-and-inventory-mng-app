@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: "X1 An empty store: Home and Bills show their empty states with the main action"
+tags: [u2, u3b, states]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/empty-store.yaml
+- assertVisible: "₹0"
+- scrollUntilVisible:
+    element: "No items are running low."
+- tapOn: "Bills"
+- extendedWaitUntil:
+    visible: "No bills yet."
+    timeout: 15000
+- assertVisible: "New bill"
+- takeScreenshot: X1-bills-empty

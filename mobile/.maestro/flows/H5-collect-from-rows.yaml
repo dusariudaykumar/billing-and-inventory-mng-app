@@ -1,0 +1,32 @@
+appId: ${APP_ID}
+name: "H5 Collect from lists the top 5 customers with dues and their bill counts"
+tags: [u2, home]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- scrollUntilVisible:
+    element: "Collect from"
+    timeout: 45000
+- scrollUntilVisible:
+    element: "All dues"
+- assertVisible: "All dues"
+- scrollUntilVisible:
+    element: "₹6,380"
+    timeout: 45000
+- assertVisible: "Annapurna Rigs"
+- assertVisible: "Venkata Ramana Rigs"
+- assertVisible: "₹14,890"
+- assertVisible: "Sai Krishna Borewells"
+- assertVisible: "₹11,100"
+- assertVisible: "Gopal Drilling"
+- assertVisible: "₹9,170"
+- assertVisible: "3 bills"
+- assertVisible: "Lakshmi Drilling Works"
+- assertVisible: "₹7,080"
+- assertVisible: "₹6,380"
+- assertNotVisible: "Srinivas Rao"
+- takeScreenshot: H5-collect-from

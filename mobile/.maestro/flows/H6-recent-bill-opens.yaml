@@ -1,0 +1,29 @@
+appId: ${APP_ID}
+name: "H6 A recent bill opens its detail; All bills opens the Bills tab"
+tags: [u3b, home, bills]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+# Centered: at the screen edge the New bill button or the tab bar covers the row and takes the tap.
+- scrollUntilVisible:
+    element: "#0030 · .*"
+    timeout: 45000
+    centerElement: true
+- tapOn: "#0030 · .*"
+- extendedWaitUntil:
+    visible: "Bill #0030"
+    timeout: 15000
+- back
+- scrollUntilVisible:
+    element: "All bills"
+    timeout: 45000
+    centerElement: true
+- tapOn: "All bills"
+- extendedWaitUntil:
+    visible: "Bill number, name or phone"
+    timeout: 15000
+- assertVisible: ${S1_DAY1_LABEL}

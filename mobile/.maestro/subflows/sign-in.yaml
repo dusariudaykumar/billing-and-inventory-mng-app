@@ -1,0 +1,40 @@
+# Signs in as the seed user and opens Home for STORE. Inputs use test IDs; builds without them (PR #3, PR #4) use the field order instead.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "SRD Billing"
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: "input-email"
+    commands:
+      - tapOn:
+          id: "input-email"
+      - inputText: "review@example.test"
+      - tapOn:
+          id: "input-password"
+      - inputText: "Review@12345"
+- runFlow:
+    when:
+      notVisible:
+        id: "input-password"
+    commands:
+      - tapOn:
+          text: "Email"
+          index: 1
+      - inputText: "review@example.test"
+      - tapOn:
+          text: "Password"
+          index: 1
+      - inputText: "Review@12345"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Which store are you in\\?"
+    timeout: 20000
+- tapOn: ${STORE}
+- extendedWaitUntil:
+    visible: "To collect"
+    timeout: 20000

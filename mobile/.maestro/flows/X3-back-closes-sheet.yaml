@@ -1,0 +1,30 @@
+appId: ${APP_ID}
+name: "X3 Android Back closes an open sheet first and keeps the screen under it"
+tags: [u2, states]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Stock"
+- tapOn: "Add item"
+- extendedWaitUntil:
+    visible: "New item"
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    notVisible: "New item"
+    timeout: 5000
+- assertVisible: "Add item"
+- tapOn: "Customers"
+- tapOn: "New customer"
+- extendedWaitUntil:
+    visible: "Contact person"
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    notVisible: "Contact person"
+    timeout: 5000
+- assertVisible: "New customer"

@@ -1,0 +1,81 @@
+appId: ${APP_ID}
+name: "S4 Change stock: add with +5/+10, remove, result before saving, removing below zero gets the server sentence"
+tags: [u4a, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "38 mm"
+- extendedWaitUntil:
+    visible: "Button bit 38 mm"
+    timeout: 15000
+- tapOn: "Button bit 38 mm"
+- extendedWaitUntil:
+    visible: "In stock"
+    timeout: 15000
+- tapOn: "Add stock"
+- extendedWaitUntil:
+    visible: "Change stock"
+    timeout: 5000
+- assertVisible: "Button bit 38 mm · 6 pcs now"
+- assertVisible: "Add"
+- assertVisible: "Remove"
+- assertVisible: "\\+20"
+- assertVisible: "\\+50"
+- tapOn: "\\+5"
+- tapOn: "\\+10"
+- assertVisible: "21 pcs"
+- assertVisible: "after saving"
+- takeScreenshot: S4-add
+- tapOn:
+    text: "Save"
+    repeat: 2
+    delay: 50
+- extendedWaitUntil:
+    visible: "21"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Button bit 38 mm"
+      QUANTITY: "21"
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "Change stock"
+    timeout: 5000
+- tapOn:
+    id: "input-quantity"
+- eraseText: 30
+- inputText: "4"
+- assertVisible: "17 pcs"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "17"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Button bit 38 mm"
+      QUANTITY: "17"
+- tapOn: "Remove"
+- tapOn:
+    id: "input-quantity"
+- eraseText: 30
+- inputText: "30"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: ".*Only 17 in stock\\. Cannot remove 30\\..*"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-stock
+      NAME: "Button bit 38 mm"
+      QUANTITY: "17"

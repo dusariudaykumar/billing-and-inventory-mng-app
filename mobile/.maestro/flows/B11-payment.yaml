@@ -1,0 +1,107 @@
+appId: ${APP_ID}
+name: "B11 Payment sheet: part payment then the rest, methods, resulting status, what the customer still owes, more than due refused"
+tags: [u3a, payment]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Bills"
+- scrollUntilVisible:
+    element: "#0011 · 2 items"
+    timeout: 60000
+- tapOn: "#0011 · 2 items"
+- extendedWaitUntil:
+    visible: "Bill #0011"
+    timeout: 15000
+- tapOn: "Take payment"
+- extendedWaitUntil:
+    visible: "Invoice #0011 · Gopal Drilling"
+    timeout: 10000
+- assertVisible: "Still due"
+- assertVisible: "₹4,900"
+- assertVisible: "of ₹8,100"
+- assertVisible: "Full ₹4,900"
+- assertVisible: "How did they pay\\?"
+- assertVisible: "Cash"
+- assertVisible: "UPI"
+- assertVisible: "Card"
+- assertVisible: "Bank"
+- tapOn:
+    id: "input-received-now"
+- eraseText: 30
+- inputText: "1000"
+- tapOn: "UPI"
+- assertVisible: "This invoice will be"
+- assertVisible: "Partly paid"
+- assertVisible: "Gopal Drilling will still owe ₹8,170 on 3 bills."
+- assertVisible: "The invoice updates. Send it again so they get the new copy."
+- takeScreenshot: B11-part-payment
+- tapOn:
+    text: "Save payment"
+    repeat: 2
+    delay: 50
+- extendedWaitUntil:
+    visible: "Payment saved."
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "₹3,900 due"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-due
+      INVOICE: "0011"
+      DUE: "3900"
+      STATUS: "Partially Paid"
+- tapOn: "Take payment"
+- tapOn: "Full ₹3,900"
+- tapOn: "Cash"
+- assertVisible: "Paid"
+- assertVisible: "Gopal Drilling will still owe ₹4,270 on 2 bills."
+- tapOn: "Save payment"
+- extendedWaitUntil:
+    visible: "Payment saved. This bill is paid."
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "Take payment"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-due
+      INVOICE: "0011"
+      DUE: "0"
+      STATUS: "Paid"
+- back
+- tapOn: "Bills"
+- scrollUntilVisible:
+    element: "#0020 · 1 item"
+    direction: UP
+    timeout: 30000
+    optional: true
+- scrollUntilVisible:
+    element: "#0020 · 1 item"
+    timeout: 60000
+- tapOn: "#0020 · 1 item"
+- extendedWaitUntil:
+    visible: "Bill #0020"
+    timeout: 15000
+- tapOn: "Take payment"
+- tapOn:
+    id: "input-received-now"
+- eraseText: 30
+- inputText: "500"
+- extendedWaitUntil:
+    visible: "That is more than the ₹320 due."
+    timeout: 5000
+- tapOn: "Save payment"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-bill-due
+      INVOICE: "0020"
+      DUE: "320"
+      STATUS: "Unpaid"

@@ -1,0 +1,21 @@
+# Creates an empty store through the API and switches the app to it from More.
+appId: ${APP_ID}
+---
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: create-store
+      NAME: "Empty Test Store"
+      CODE: "SRD-09"
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Tap to switch store"
+    timeout: 10000
+- tapOn: "Tap to switch store"
+- extendedWaitUntil:
+    visible: "Empty Test Store"
+    timeout: 15000
+- tapOn: "Empty Test Store"
+- extendedWaitUntil:
+    visible: "To collect"
+    timeout: 20000

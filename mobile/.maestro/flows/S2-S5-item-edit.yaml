@@ -1,0 +1,84 @@
+appId: ${APP_ID}
+name: "S2 S5 Edit an item: rename and reprice; old bills keep the old name and price; a stale save gets the reload note"
+tags: [u4a, stock]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "Drill rod 4"
+- extendedWaitUntil:
+    visible: "Drill rod 4 ft"
+    timeout: 15000
+- tapOn: "Drill rod 4 ft"
+- extendedWaitUntil:
+    visible: "In stock"
+    timeout: 15000
+- tapOn: "Edit item"
+- extendedWaitUntil:
+    visible: "Save item"
+    timeout: 5000
+- tapOn:
+    id: "input-item-name"
+- eraseText: 30
+- inputText: "Drill rod 4 feet"
+- tapOn:
+    id: "input-selling-price"
+- eraseText: 30
+- inputText: "2600"
+- assertVisible: "Profit ₹650 per piece \\(25%\\)"
+- tapOn: "Save item"
+- extendedWaitUntil:
+    visible: "Drill rod 4 feet"
+    timeout: 15000
+- assertVisible: "₹2,600"
+# The item screen is a stack screen with no tab bar.
+- back
+- tapOn: "Bills"
+- tapOn: "#0030 · 2 items"
+- extendedWaitUntil:
+    visible: "Bill #0030"
+    timeout: 15000
+- assertVisible: "Drill rod 4 ft"
+- assertVisible: "₹2,450 × 2.*"
+- assertNotVisible: "Drill rod 4 feet"
+- back
+- tapOn: "Stock"
+- tapOn: "Search stock"
+- inputText: "Hammer"
+- extendedWaitUntil:
+    visible: "Hammer oil"
+    timeout: 15000
+- tapOn: "Hammer oil"
+- extendedWaitUntil:
+    visible: "In stock"
+    timeout: 15000
+- tapOn: "Edit item"
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: reprice-item
+      NAME: "Hammer oil"
+      PRICE: "450"
+- tapOn:
+    id: "input-selling-price"
+- eraseText: 30
+- inputText: "430"
+- tapOn: "Save item"
+- extendedWaitUntil:
+    visible: "Changed on another device. Reload."
+    timeout: 15000
+- takeScreenshot: S5-conflict
+- extendedWaitUntil:
+    visible: "₹450"
+    timeout: 15000
+- runScript:
+    file: ../scripts/act.js
+    env:
+      ACTION: assert-price
+      NAME: "Hammer oil"
+      PRICE: "450"
