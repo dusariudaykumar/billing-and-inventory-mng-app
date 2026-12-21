@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "B13 Bill detail: lines, totals, paid, due, vehicle, customer's dues, actions; service lines; paid bills hide Take payment"
+name: "B13 Bill detail: lines, totals, paid, due, vehicle, customer's dues, actions; custom lines; paid bills hide Take payment"
 tags: [u3b, bills]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -61,9 +61,10 @@ onFlowStart:
     timeout: 15000
 - scrollUntilVisible:
     element: "Bit grinding"
-- scrollUntilVisible:
-    element: ".*Service.*"
-- assertVisible: ".*Service.*"
+# Seeded with quantity 4, so copy.md calls it a Custom item, not a Service.
+- assertVisible:
+    text: "Custom item"
+    below: "Bit grinding"
 - scrollUntilVisible:
     element: ".*₹150.×.4.*"
 - assertVisible: ".*₹150.×.4.*"
