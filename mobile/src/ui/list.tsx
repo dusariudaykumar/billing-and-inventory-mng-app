@@ -4,6 +4,7 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { minTitleWidth, rowLayout } from './row-layout';
 
+/** A list row. When the title would drop under about 12 letters, the leading tile goes, then the trailing part moves under the text. */
 export function ListRow({
   title,
   subtitle,
@@ -17,31 +18,65 @@ export function ListRow({
   trailing?: ReactNode;
   onPress?: () => void;
 }) {
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  const [leadingWidth, setLeadingWidth] = useState(0);
+  const [trailingWidth, setTrailingWidth] = useState(0);
+  const layout = rowLayout({
+    width,
+    leadingWidth: leading ? leadingWidth : 0,
+    asideWidth: trailing ? trailingWidth : 0,
+    minTitle: minTitleWidth(fontScale),
+  });
+  const trailingBox = trailing ? (
+    <View
+      className={cn(
+        'shrink-0 items-end gap-1',
+        layout === 'stacked' && 'self-end',
+      )}
+      onLayout={(event) => setTrailingWidth(event.nativeEvent.layout.width)}
+    >
+      {trailing}
+    </View>
+  ) : null;
   return (
     <Pressable
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       onPress={onPress}
       android_ripple={{ color: '#80808033' }}
-      className='bg-card min-h-[66px] flex-row items-center gap-3 px-4 py-3'
+      className='bg-card min-h-[66px] justify-center px-4 py-3'
     >
-      {leading}
-      <View className='min-w-0 flex-1 gap-0.5'>
-        <Text variant='label' numberOfLines={1}>
-          {title}
-        </Text>
-        {!!subtitle &&
-          (typeof subtitle === 'string' ? (
-            <Text variant='hint' numberOfLines={1}>
-              {subtitle}
-            </Text>
-          ) : (
-            subtitle
-          ))}
+      <View
+        className='flex-row items-center gap-3'
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      >
+        {/* Its width, measured while shown, stays known after it gives way. */}
+        {leading && layout === 'inline' && (
+          <View
+            onLayout={(event) =>
+              setLeadingWidth(event.nativeEvent.layout.width)
+            }
+          >
+            {leading}
+          </View>
+        )}
+        <View className='min-w-0 flex-1 gap-0.5'>
+          <Text variant='label' numberOfLines={2}>
+            {title}
+          </Text>
+          {!!subtitle &&
+            (typeof subtitle === 'string' ? (
+              <Text variant='hint' numberOfLines={1}>
+                {subtitle}
+              </Text>
+            ) : (
+              subtitle
+            ))}
+          {layout === 'stacked' && trailingBox}
+        </View>
+        {layout !== 'stacked' && trailingBox}
       </View>
-      {!!trailing && (
-        <View className='shrink-0 items-end gap-1'>{trailing}</View>
-      )}
     </Pressable>
   );
 }

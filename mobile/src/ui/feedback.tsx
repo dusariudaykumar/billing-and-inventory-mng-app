@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { use, useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+// Public useIsFocused throws outside a screen, and error cards also show in portaled dialogs.
+import { IsFocusedContext } from 'expo-router/build/react-navigation/core/useIsFocused';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,7 +27,8 @@ export function ErrorCard({
   const message = error.message || 'Could not finish this. Try again.';
   const signalledMessage = useRef<string | null>(null);
   const retried = useRef(false);
-  // A refetch gives a new error object with the same message; only a new failure vibrates.
+  const isScreenFocused = use(IsFocusedContext) ?? true;
+  // A refetch gives a new error object with the same message; only a new failure on the screen in view vibrates.
   useEffect(() => {
     const isNew = isNewFailure({
       signalledMessage: signalledMessage.current,
@@ -34,8 +37,8 @@ export function ErrorCard({
     });
     signalledMessage.current = message;
     retried.current = false;
-    if (isNew) signalFailure();
-  }, [error, message]);
+    if (isNew && isScreenFocused) signalFailure();
+  }, [error, message, isScreenFocused]);
   return (
     <View className='bg-rose flex-row items-center gap-3 rounded-2xl p-3.5'>
       <Text
