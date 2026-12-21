@@ -178,7 +178,7 @@ export default function SignIn() {
       </View>
       <View className='flex-row items-center justify-center gap-1.5'>
         <Icon as={LockKeyhole} size={16} className='text-muted-foreground' />
-        <Text variant='hint' className='text-[13px]'>
+        <Text variant='hint' className='shrink text-[13px]'>
           You stay signed in on this phone for 7 days.
         </Text>
       </View>

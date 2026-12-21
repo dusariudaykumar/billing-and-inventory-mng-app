@@ -30,8 +30,14 @@ const buttonVariants = cva(
   }
 );
 
-const buttonTextVariants = cva('font-label shrink text-[17px]', {
+const buttonTextVariants = cva('font-label shrink-0', {
   variants: {
+    size: {
+      default: 'text-base',
+      sm: 'text-sm',
+      fab: 'text-base',
+      icon: 'text-base',
+    },
     variant: {
       default: 'text-primary-foreground',
       destructive: 'text-destructive',
@@ -42,6 +48,7 @@ const buttonTextVariants = cva('font-label shrink text-[17px]', {
     },
   },
   defaultVariants: {
+    size: 'default',
     variant: 'default',
   },
 });
@@ -53,7 +60,7 @@ type ButtonProps = React.ComponentProps<typeof Pressable> &
 function Button({ className, variant, size, busy, children, ...props }: ButtonProps) {
   const disabled = props.disabled || busy;
   return (
-    <TextClassContext.Provider value={buttonTextVariants({ variant })}>
+    <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
         role='button'
         android_ripple={{ color: '#80808044' }}
