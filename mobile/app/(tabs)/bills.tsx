@@ -1,73 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { router } from 'expo-router';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { withUniwind } from 'uniwind';
 import Search from 'lucide-react-native/icons/search';
 import X from 'lucide-react-native/icons/x';
-import { dayLabel, groupBills, type BillRow } from '@/bills/days';
-import { StatusBadge } from '@/bills/status';
+import { BillCard, DayHeader } from '@/bills/bill-row';
+import { groupBills, type BillRow } from '@/bills/days';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
-import { money } from '@/format';
-import { cn } from '@/lib/utils';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { ListRow } from '@/ui/list';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
 
 const List = withUniwind(FlashList) as typeof FlashList;
 
-function Row({ item, searching }: { item: BillRow; searching: boolean }) {
+function Row({ item, search }: { item: BillRow; search: string }) {
   if (item.type === 'day') {
     return (
-      <View className='flex-row items-center justify-between gap-2 pb-2.5 pt-5'>
-        <Text variant='label' numberOfLines={1} className='shrink'>
-          {dayLabel(item.id)}
-        </Text>
-        <Text variant='hint' numberOfLines={1}>
-          {searching ? 'Day total ' : ''}
-          {money(item.day.totalAmount)}
-        </Text>
-      </View>
+      <DayHeader day={item.id} total={item.day.totalAmount} search={search} />
     );
   }
-  const { bill, first, last } = item;
-  const count = bill.items.length;
   return (
-    <Card
-      className={cn(
-        !first && 'rounded-t-none',
-        !last && 'rounded-b-none border-b-0'
-      )}
-    >
-      <ListRow
-        title={
-          bill.customerInfo?.companyName ||
-          bill.customerInfo?.name ||
-          'Customer unavailable'
-        }
-        subtitle={
-          '#' +
-          bill.invoiceNumber +
-          ' · ' +
-          count +
-          (count === 1 ? ' item' : ' items')
-        }
-        onPress={() => router.push(`/bills/${bill._id}`)}
-        trailing={
-          <>
-            <Text variant='amount' numberOfLines={1}>
-              {money(bill.totalAmount)}
-            </Text>
-            <StatusBadge status={bill.status} due={bill.dueAmount} />
-          </>
-        }
-      />
-    </Card>
+    <BillCard
+      bill={item.bill}
+      first={item.first}
+      last={item.last}
+      search={search}
+    />
   );
 }
 
@@ -154,21 +116,25 @@ export default function Bills() {
         onEndReachedThreshold={0.5}
         onRefresh={refetch}
         refreshing={!!currentData && isFetching && !isFetchingNextPage}
-        renderItem={({ item }) => <Row item={item} searching={!!search} />}
+        renderItem={({ item }) => <Row item={item} search={search} />}
         ListEmptyComponent={
           <View className='pt-4'>
             {pending || query.isLoading ? (
               <SkeletonRows />
             ) : (
-              !error && (
+              !error &&
+              (search ? (
                 <EmptyState
-                  message={
-                    search ? 'No bills match your search.' : 'No bills yet.'
-                  }
-                  label={search ? 'Clear search' : 'New bill'}
-                  onPress={search ? clear : newBill}
+                  message='No bills match your search.'
+                  label='Clear search'
+                  onPress={clear}
                 />
-              )
+              ) : (
+                // The floating New bill button is the one way to add.
+                <Card className='p-5'>
+                  <Text>No bills yet.</Text>
+                </Card>
+              ))
             )}
           </View>
         }

@@ -13,6 +13,7 @@ import Trash2 from 'lucide-react-native/icons/trash-2';
 import Truck from 'lucide-react-native/icons/truck';
 import { BillSummary } from '@/bills/summary';
 import { DeleteBillDialog } from '@/bills/delete-dialog';
+import { billDeletedToast, deleteBillHint } from '@/bills/delete-words';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -40,6 +41,8 @@ export default function BillDetail() {
   const [remove, deletion] = api.useDeleteInvoiceMutation();
   // Two fast taps on Delete bill must send one request.
   const deleting = useRef(false);
+  // Read before the delete, since the bill is gone from the cache after it.
+  const deletedToast = useRef('Bill deleted.');
   const dispatch = useDispatch();
   const missing = error && 'status' in error && error.status === 404;
   const alreadyDeleted =
@@ -54,9 +57,7 @@ export default function BillDetail() {
     useCallback(() => {
       if (deleted) {
         toast(
-          deletion.isSuccess
-            ? 'Bill deleted. Stock updated.'
-            : 'This bill was deleted.'
+          deletion.isSuccess ? deletedToast.current : 'This bill was deleted.'
         );
         goBack();
         if (deletion.isUninitialized)
@@ -71,8 +72,9 @@ export default function BillDetail() {
   }
 
   async function deleteBill() {
-    if (deleting.current) return;
+    if (deleting.current || !bill) return;
     deleting.current = true;
+    deletedToast.current = billDeletedToast(bill);
     const result = await remove(id);
     if (result.error) deleting.current = false;
   }
@@ -125,7 +127,9 @@ export default function BillDetail() {
               )}
               <ListRow
                 title='Edit bill'
-                subtitle='Change items, prices or customer'
+                subtitle={
+                  <Text variant='hint'>Change items, prices or customer</Text>
+                }
                 leading={
                   <Tile>
                     <Icon as={Pencil} size={22} className='text-body' />
@@ -139,7 +143,11 @@ export default function BillDetail() {
               <Separator />
               <ListRow
                 title='Delete bill'
-                subtitle='Stock for its items goes back'
+                subtitle={
+                  deleteBillHint(bill) && (
+                    <Text variant='hint'>{deleteBillHint(bill)}</Text>
+                  )
+                }
                 leading={
                   <Tile className='bg-rose'>
                     <Icon as={Trash2} size={22} className='text-red' />

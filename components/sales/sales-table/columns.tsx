@@ -53,7 +53,7 @@ export const getSalesColumns = (
           href={`/view-invoice/${row.original._id}`}
           className='text-sm text-blue-600 underline underline-offset-2'
         >
-          0{row.getValue('invoiceNumber')}
+          {row.getValue('invoiceNumber')}
         </Link>
       ),
       enableSorting: true,

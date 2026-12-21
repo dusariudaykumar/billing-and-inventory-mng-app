@@ -7,7 +7,7 @@ import type { CustomerDetails, UnpaidInvoices } from '@/data/types';
 import {
   sendPdfsOnWhatsApp,
   useWhatsAppPicker,
-  WhatsAppNotInstalledError,
+  WhatsAppMissingError,
 } from '@/whatsapp/send-pdfs';
 
 type Dispatch = ThunkDispatch<any, any, UnknownAction>;
@@ -56,7 +56,7 @@ export function useSendReminder(
       await sendPdfsOnWhatsApp(app, await makeBillPdfs(bills), customer.phone);
     } catch (failure) {
       setError(
-        failure instanceof WhatsAppNotInstalledError
+        failure instanceof WhatsAppMissingError
           ? noWhatsAppForReminder
           : messageOf(failure),
       );

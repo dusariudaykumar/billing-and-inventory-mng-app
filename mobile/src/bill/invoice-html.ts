@@ -54,6 +54,15 @@ const style = `
   footer div { width: 180px; border-top: 1px solid #9ca3af; padding-top: 4px; font-size: 12px; }
 `;
 
+// A page after the first names its bill, so a loose page can be matched (needs WebView 131 or later).
+function continuationPageStyle(invoiceNumber: string) {
+  const bill = JSON.stringify(`Bill ${invoiceNumber || '---'} · Page `);
+  return `
+  @page { margin: 12mm 0 0; @top-center { content: ${bill} counter(page) " of " counter(pages); font: 10px sans-serif; color: #6b7280; } }
+  @page :first { margin-top: 0; @top-center { content: none; } }
+`;
+}
+
 export function invoiceHtml(invoice: Invoice) {
   const customer = invoice.customerId;
   const rows = invoice.items
@@ -87,7 +96,7 @@ export function invoiceHtml(invoice: Invoice) {
   // Rate and AMOUNT widths fit ₹9,99,99,99,99,999.99, and its discount row, in Android's 12px sans.
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=640">
-<style>${style}</style></head><body><div class="page">
+<style>${style}${continuationPageStyle(invoice.invoiceNumber)}</style></head><body><div class="page">
 <header>
   <h6>ESTIMATE</h6>
   <div class="brand">
@@ -98,7 +107,7 @@ export function invoiceHtml(invoice: Invoice) {
 </header>
 <section class="details">
   <div class="line">
-    <div class="pair"><span>No.</span><span class="number">0${escape(
+    <div class="pair"><span>No.</span><span class="number">${escape(
       invoice.invoiceNumber || '---'
     )}</span></div>
     <div class="pair"><span>Date:</span><span class="rule">${
@@ -139,14 +148,16 @@ export function invoiceHtml(invoice: Invoice) {
     }
     ${
       invoice.customerPaid
-        ? `<tr class="sum tight"><td colspan="4" class="r"></td><td>- ${rupees(
+        ? `<tr class="sum tight"><td colspan="4" class="r">PAID:</td><td>- ${rupees(
             invoice.customerPaid
-          )}</td></tr>`
-        : ''
+          )}</td></tr>
+    <tr class="sum tight"><td colspan="4" class="r">BALANCE DUE:</td><td>${rupees(
+      invoice.dueAmount
+    )}</td></tr>`
+        : `<tr class="sum tight"><td colspan="4" class="r">TOTAL:</td><td>${
+            invoice.dueAmount ? rupees(invoice.dueAmount) : '---'
+          }</td></tr>`
     }
-    <tr class="sum tight"><td colspan="4" class="r">TOTAL:</td><td>${
-      invoice.dueAmount ? rupees(invoice.dueAmount) : '---'
-    }</td></tr>
   </tbody>
 </table>
 <footer><div>Customer Signature</div><div>Signature</div></footer>
