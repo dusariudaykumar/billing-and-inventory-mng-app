@@ -83,7 +83,6 @@ function NavigationBar({
             <Text
               variant='label'
               numberOfLines={1}
-              adjustsFontSizeToFit
               className={cn('text-xs', ink)}
             >
               {label}
