@@ -137,12 +137,6 @@ export type CreatedInvoice = Sale & {
   customerDues: UnpaidInvoices;
   stockAfterSave: Item[];
 };
-export type ShareRequest = {
-  invoiceId: string;
-  invoiceNumber: string;
-  fileBase64: string;
-  fileType: 'pdf' | 'jpg';
-};
 export type Dashboard = {
   stats: {
     totalRevenue: number;

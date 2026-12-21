@@ -21,7 +21,6 @@ import type {
   Invoice,
   InvoiceInput,
   PaymentMethod,
-  ShareRequest,
   Inventory,
   Item,
   ItemInput,
@@ -290,12 +289,6 @@ export const api = createApi({
     deleteInvoice: build.mutation<void, string>({
       query: (id) => ({ url: 'sales', method: 'DELETE', params: { id } }),
       invalidatesTags: invoiceTags,
-    }),
-    shareLink: build.mutation<
-      { shareableLink: string; fileName: string },
-      ShareRequest
-    >({
-      query: (body) => ({ url: 'invoice/share-link', method: 'POST', body }),
     }),
     inventory: build.query<Inventory, Page>({
       query: (params) => ({ url: 'inventory', params }),

@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "B12 Send a saved invoice: PDF preview in the web layout, Save PDF, Print, Other apps; a failed WhatsApp upload says so and keeps the bill"
+name: "B12 Send a saved invoice: PDF preview in the web layout, Save PDF, Print, Other apps; with no WhatsApp on the phone, Send on WhatsApp says so and keeps the bill"
 tags: [u3a, send]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -57,9 +57,9 @@ onFlowStart:
 - takeScreenshot: B12-saved-pdf
 - tapOn: "Send on WhatsApp"
 - extendedWaitUntil:
-    visible: "The invoice could not be uploaded for WhatsApp. It is still saved. Try again or use Other apps."
+    visible: "WhatsApp is not installed on this phone. Use Other apps to send the PDF."
     timeout: 30000
-- takeScreenshot: B12-whatsapp-failed
+- takeScreenshot: B12-whatsapp-not-installed
 - runScript:
     file: ../scripts/act.js
     env:
