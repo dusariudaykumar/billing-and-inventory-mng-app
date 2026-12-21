@@ -344,6 +344,16 @@ describe('item names', () => {
     expect(response.body.message).toBe('An item named Shank adaptor already exists.');
   });
 
+  it('accepts the name of a deleted item', async () => {
+    const deleted = await store.addItem({ name: 'Bit' });
+    const deletion = await store.call('DELETE', `/api/inventory?id=${deleted._id}`);
+    expect(deletion.status).toBe(200);
+
+    const item = await store.addItem({ name: 'bit' });
+
+    expect(item.name).toBe('bit');
+  });
+
   it('lets an item keep its own name when only its case changes', async () => {
     const item = await store.addItem({ name: 'Grease gun' });
 

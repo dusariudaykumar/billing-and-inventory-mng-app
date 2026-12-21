@@ -61,7 +61,7 @@ const sameItemName = (name: string) =>
     'i'
   );
 
-/** The store's other item whose name matches `name` apart from case and spaces. */
+/** The store's other item in stock whose name matches `name` apart from case and spaces. */
 export const findItemWithSameName = (
   storeId: mongoose.Types.ObjectId,
   name: string,
@@ -69,6 +69,7 @@ export const findItemWithSameName = (
 ) =>
   Inventory.findOne({
     storeId,
+    isActive: true,
     name: sameItemName(name),
     ...(exceptId && { _id: { $ne: exceptId } }),
   }).select('name');
