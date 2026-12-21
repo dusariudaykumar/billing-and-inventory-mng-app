@@ -15,6 +15,8 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useLoading } from '@/context/loader-provider';
 import { currencyFormat } from '@/helpers/currency-format';
+import { getBillTotals, getLineAmount } from '@/helpers/invoice-amounts';
+import { toastRequestError } from '@/helpers/request-error-toast';
 import { useDebounce } from '@/hooks/use-debounce';
 import {
   BasicQueryParams,
@@ -22,7 +24,10 @@ import {
   UpdateInvoicePayload,
 } from '@/interfaces/payload.interface';
 import { InvoiceStatus, PaymentMethods } from '@/interfaces/response.interface';
-import logger from '@/lib/logger';
+import {
+  INVOICE_NUMBER_LENGTH_MESSAGE,
+  MAX_INVOICE_NUMBER_LENGTH,
+} from '@/lib/bill-limits';
 import { useGetAllCustomersQuery } from '@/store/services/customer';
 import { useGetAllItemsFromInventoryQuery } from '@/store/services/inventory';
 import {
@@ -32,14 +37,6 @@ import {
 import { ArrowLeft, Minus, Plus, Save, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useState } from 'react';
-
-// A service line's saved amount is its total: the create form counts its price once, whatever the quantity.
-const getLineTotal = (line: {
-  isCustomService?: boolean;
-  amount: number;
-  sellingPrice: number;
-  quantity: number;
-}) => (line.isCustomService ? line.amount : line.sellingPrice * line.quantity);
 import { toast } from 'sonner';
 
 const EditInvoice = () => {
@@ -152,18 +149,14 @@ const EditInvoice = () => {
     []
   );
 
-  // Recalculate totals when products or discount changes
+  // Saved lines keep their saved amount, as the phone app does, so an old bill's total does not move.
   useEffect(() => {
-    let beforeDiscountTotalAmount = 0;
-
-    selectedProducts.forEach((product) => {
-      beforeDiscountTotalAmount += getLineTotal(product);
-    });
-
     setCalculations((prev) => ({
       ...prev,
-      beforeDiscountTotalAmount,
-      afterDiscountTotalAmount: beforeDiscountTotalAmount - prev.discount,
+      ...getBillTotals(
+        selectedProducts.map((product) => product.amount),
+        prev.discount
+      ),
     }));
   }, [selectedProducts, calculations.discount]);
 
@@ -179,13 +172,17 @@ const EditInvoice = () => {
   // Handle product quantity change
   const handleProductQuantityChange = useCallback(
     (index: number, quantity: number) => {
-      setSelectedProducts((prev) => {
-        const updatedProducts = [...prev];
-        const product = updatedProducts[index];
-        product.quantity = quantity;
-        product.amount = product.sellingPrice * quantity - product.discount;
-        return updatedProducts;
-      });
+      setSelectedProducts((prev) =>
+        prev.map((product, productIndex) =>
+          productIndex === index
+            ? {
+                ...product,
+                quantity,
+                amount: getLineAmount({ ...product, quantity }),
+              }
+            : product
+        )
+      );
     },
     []
   );
@@ -206,7 +203,10 @@ const EditInvoice = () => {
         name: inventoryItem.name,
         quantity: 1,
         sellingPrice: inventoryItem.sellingPrice,
-        amount: inventoryItem.sellingPrice,
+        amount: getLineAmount({
+          sellingPrice: inventoryItem.sellingPrice,
+          quantity: 1,
+        }),
         discount: 0,
         units: inventoryItem.units,
       },
@@ -229,8 +229,8 @@ const EditInvoice = () => {
         return;
       }
 
-      if (!formData.invoiceNumber) {
-        toast.error('Please enter an invoice number');
+      if (!formData.invoiceNumber.trim()) {
+        toast.error(INVOICE_NUMBER_LENGTH_MESSAGE);
         return;
       }
 
@@ -257,8 +257,10 @@ const EditInvoice = () => {
         toast.success('Invoice updated successfully');
         router.push('/sales');
       } catch (error) {
-        logger(error, 'Failed to update invoice');
-        toast.error('Failed to update invoice');
+        toastRequestError(
+          error,
+          'The bill was not saved. Check the connection and try again.'
+        );
       } finally {
         hideLoader();
       }
@@ -320,6 +322,7 @@ const EditInvoice = () => {
                 handleInputChange('invoiceNumber', e.target.value)
               }
               value={formData.invoiceNumber}
+              maxLength={MAX_INVOICE_NUMBER_LENGTH}
               placeholder=''
               disabled
             />
@@ -517,7 +520,7 @@ const EditInvoice = () => {
                         ₹{product.sellingPrice.toFixed(2)}
                       </td>
                       <td className='px-4 py-3'>
-                        ₹{getLineTotal(product).toFixed(2)}
+                        ₹{product.amount.toFixed(2)}
                       </td>
                       <td className='px-4 py-3'>
                         <Button

@@ -3,15 +3,17 @@ import User from '@/models/users/user.model';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 
+export const WRONG_SIGN_IN_MESSAGE = 'Email or password is wrong.';
+
 /**
  * Authenticate User & Generate Token
  */
 export const authenticateUser = async (email: string, password: string) => {
   const user = await User.findOne({ email }).lean();
-  if (!user) throw new Error('Account not found');
-
-  const isMatch = await bcrypt.compare(password, user.password);
-  if (!isMatch) throw new Error('Incorrect password');
+  // One message for both cases, so the answer does not tell a stranger which emails have an account.
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    throw new Error(WRONG_SIGN_IN_MESSAGE);
+  }
 
   const token = generateJWTToken(user._id as mongoose.Types.ObjectId);
   return { user, token };
@@ -27,7 +29,7 @@ export const registerUser = async (
 ) => {
   const approvedEmails = process.env.APPROVED_EMAILS?.split(',') || [];
   if (!approvedEmails.includes(email))
-    throw new Error('Signup not allowed for this email');
+    throw new Error('This email is not on the list of approved emails.');
 
   const existingUser = await User.findOne({ email }).lean();
   if (existingUser) throw new Error('User already exists');

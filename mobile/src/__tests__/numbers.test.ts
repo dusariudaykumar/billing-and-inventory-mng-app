@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupIndian, readPaise, readQuantity } from '../numbers.ts';
+import {
+  billTotalError,
+  groupIndian,
+  readPaise,
+  readPrice,
+  readQuantity,
+  stockAfterAddingError,
+} from '../numbers.ts';
 
 const pieces = { pieces: true, aboveZero: true };
 const kg = { pieces: false, aboveZero: true };
@@ -87,4 +94,43 @@ test('Indian grouping while typing', () => {
   assert.equal(groupIndian('1250'), '1,250');
   assert.equal(groupIndian('999'), '999');
   assert.equal(groupIndian('abc'), 'abc');
+});
+
+test('a price up to the maximum is read, past it is refused', () => {
+  assert.deepEqual(readPrice('9,99,99,999.99', amount), {
+    value: 9_99_99_999_99,
+  });
+  assert.deepEqual(readPrice('10,00,00,000', amount), {
+    error: 'The price can be at most ₹9,99,99,999.99.',
+  });
+  assert.deepEqual(readPrice('999999999999999', amount), {
+    error: 'The price can be at most ₹9,99,99,999.99.',
+  });
+});
+
+test('a quantity up to 1,00,000 is read, past it is refused', () => {
+  assert.deepEqual(readQuantity('1,00,000', pieces), { value: 100000 });
+  assert.deepEqual(readQuantity('100000.000', kg), { value: 100000 });
+  assert.deepEqual(readQuantity('100001', pieces), {
+    error: 'The quantity can be at most 1,00,000.',
+  });
+  assert.deepEqual(readQuantity('100000.001', kg), {
+    error: 'The quantity can be at most 1,00,000.',
+  });
+});
+
+test('a bill total past the maximum is refused', () => {
+  assert.equal(billTotalError(999_99_99_999_99), undefined);
+  assert.equal(
+    billTotalError(999_99_99_999_99 + 1),
+    'The bill total can be at most ₹9,99,99,99,999.99.'
+  );
+});
+
+test('Change stock refuses a stock above 1,00,000 after the change', () => {
+  assert.equal(stockAfterAddingError(1_00_000), undefined);
+  assert.equal(
+    stockAfterAddingError(1_00_000.001),
+    'Stock can be at most 1,00,000.'
+  );
 });

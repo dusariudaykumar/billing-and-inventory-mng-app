@@ -1,7 +1,7 @@
-import dbConnect from '@/lib/dbConnect';
 import logger from '@/lib/logger';
 import Inventory from '@/models/inventory/inventory.model';
 import Store from '@/models/stores/store.model';
+import { withAuth } from '@/middleware/with-auth-api-middleware';
 import { NextApiRequest, NextApiResponse } from 'next';
 
 const SOURCE_STORE_CODE = 'SRD-01'; // Pedda Amberpet
@@ -11,10 +11,7 @@ const TARGET_STORE_CODE = 'SRD-02'; // Srikakulam
  * Clone inventory endpoint - POST /api/migrate/clone-inventory
  * This will clone all inventory items from SRD-01 to SRD-02
  */
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
+async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({
       success: false,
@@ -23,8 +20,6 @@ export default async function handler(
   }
 
   try {
-    await dbConnect();
-
     // Find source and target stores
     const [sourceStore, targetStore] = await Promise.all([
       Store.findOne({ code: SOURCE_STORE_CODE }),
@@ -117,3 +112,6 @@ export default async function handler(
     });
   }
 }
+
+// A migration walks whole collections, so it gets no 9 s database deadline.
+export default withAuth(handler, { hasDatabaseDeadline: false });

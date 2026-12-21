@@ -17,7 +17,7 @@ import { api } from '@/data/api';
 import { quantity as formatQuantity, unitLabel } from '@/format';
 import { cn } from '@/lib/utils';
 import { ItemRoute, type ItemState } from '@/stock/item-route';
-import { readQuantity } from '@/numbers';
+import { readQuantity, stockAfterAddingError } from '@/numbers';
 import { isPieces, roundQuantity } from '@/stock/quantity';
 import { removeLimitText } from '@/stock/stock-words';
 import { ErrorCard } from '@/ui/feedback';
@@ -60,13 +60,14 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   });
   const value = typed.value ?? 0;
   const current = roundQuantity(item.quantity);
+  const change = action === 'Remove' ? -value : value;
+  const after = roundQuantity(current + change);
   const invalid =
     typed.error ??
     (action === 'Remove' && fresh && value > current
       ? removeLimitText(current, item.units)
-      : undefined);
-  const change = action === 'Remove' ? -value : value;
-  const after = roundQuantity(current + change);
+      : undefined) ??
+    (action === 'Add' && fresh ? stockAfterAddingError(after) : undefined);
 
   function edit(next: string) {
     reset();

@@ -19,6 +19,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { currencyFormat } from '@/helpers/currency-format';
+import { getBillTotals, getLineAmount } from '@/helpers/invoice-amounts';
+import { toastRequestError } from '@/helpers/request-error-toast';
 import { useDebounce } from '@/hooks/use-debounce';
 import {
   BasicQueryParams,
@@ -30,6 +32,10 @@ import {
   InvoiceStatus,
   PaymentMethods,
 } from '@/interfaces/response.interface';
+import {
+  INVOICE_NUMBER_LENGTH_MESSAGE,
+  MAX_INVOICE_NUMBER_LENGTH,
+} from '@/lib/bill-limits';
 import { cn } from '@/lib/utils';
 import { useGetAllCustomersQuery } from '@/store/services/customer';
 import { useGetAllItemsFromInventoryQuery } from '@/store/services/inventory';
@@ -38,7 +44,6 @@ import _ from 'lodash';
 import { Loader2, Minus, Plus, Settings, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
 
 // Form errors type
 interface FormErrors {
@@ -153,8 +158,8 @@ const CreateInvoice = () => {
       newErrors.products = 'At least one product is required';
     }
 
-    if (!formData.invoiceNumber) {
-      newErrors.invoiceNumber = 'Please enter invoice number';
+    if (!formData.invoiceNumber.trim()) {
+      newErrors.invoiceNumber = INVOICE_NUMBER_LENGTH_MESSAGE;
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -204,9 +209,9 @@ const CreateInvoice = () => {
         try {
           await createInvoice(invoiceData).unwrap();
         } catch (error) {
-          toast.error(
-            (error as { data?: { message?: string } })?.data?.message ||
-              'The bill was not saved. Try again.'
+          toastRequestError(
+            error,
+            'The bill was not saved. Check the connection and try again.'
           );
           return;
         }
@@ -229,18 +234,17 @@ const CreateInvoice = () => {
   // Update the invoice quantity while capping it to the available stock.
   const handleProductQuantityChange = useCallback(
     (index: number, quantity: number) => {
-      setSelectedProducts((prev) => {
-        const updatedProducts = [...prev];
-        const product = updatedProducts[index];
-        // Cap the invoice quantity to the available quantity.
-        // const invoiceQuantity =
-        //   quantity > product.availableQuantity
-        //     ? product.availableQuantity
-        //     : quantity;
-        product.invoiceQuantity = quantity;
-        product.amount = product.sellingPrice * quantity - product.discount;
-        return updatedProducts;
-      });
+      setSelectedProducts((prev) =>
+        prev.map((product, productIndex) =>
+          productIndex === index
+            ? {
+                ...product,
+                invoiceQuantity: quantity,
+                amount: getLineAmount({ ...product, quantity }),
+              }
+            : product
+        )
+      );
     },
     []
   );
@@ -254,16 +258,21 @@ const CreateInvoice = () => {
   const handleAddCustomService = useCallback(
     (serviceData: CustomServiceFormData) => {
       const customId = `custom-${Date.now()}`;
+      const quantity = serviceData.quantity || 0;
       setSelectedProducts((prev) => [
         ...prev,
         {
           _id: customId,
           name: serviceData.name,
           sellingPrice: serviceData.sellingPrice,
-          units: (serviceData?.quantity || 0) > 0 ? 'Piece' : '',
-          invoiceQuantity: serviceData?.quantity || 0,
+          units: quantity > 0 ? 'Piece' : '',
+          invoiceQuantity: quantity,
           discount: 0,
-          amount: serviceData.sellingPrice,
+          amount: getLineAmount({
+            sellingPrice: serviceData.sellingPrice,
+            quantity,
+            isCustomService: true,
+          }),
           __v: 0,
           isCustomService: true,
         },
@@ -282,18 +291,12 @@ const CreateInvoice = () => {
   }, [selectedProducts, inventory?.data?.items]);
 
   useEffect(() => {
-    let beforeDiscountTotalAmount = 0;
-
-    selectedProducts.forEach((product) => {
-      beforeDiscountTotalAmount += product.isCustomService
-        ? product.sellingPrice
-        : product.sellingPrice * product.invoiceQuantity;
-    });
-
     setCalculations((prev) => ({
       ...prev,
-      beforeDiscountTotalAmount,
-      afterDiscountTotalAmount: beforeDiscountTotalAmount - prev.discount,
+      ...getBillTotals(
+        selectedProducts.map((product) => product.amount),
+        prev.discount
+      ),
     }));
   }, [calculations.discount, selectedProducts]);
 
@@ -330,6 +333,7 @@ const CreateInvoice = () => {
                 handleInputChange('invoiceNumber', e.target.value)
               }
               value={formData.invoiceNumber}
+              maxLength={MAX_INVOICE_NUMBER_LENGTH}
               placeholder=''
             />
             {errors.invoiceNumber && (
@@ -486,7 +490,7 @@ const CreateInvoice = () => {
                     // availableQuantity: quantity, // available stock from inventory
                     invoiceQuantity: 1, // default invoice quantity
                     discount: 0,
-                    amount: rest.sellingPrice, // initial amount = sellingPrice * 1
+                    amount: getLineAmount({ ...rest, quantity: 1 }),
                     isCustomService: false,
                   },
                 ]);
