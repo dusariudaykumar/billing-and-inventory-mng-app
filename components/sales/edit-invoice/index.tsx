@@ -254,7 +254,6 @@ const EditInvoice = () => {
           payload: invoicePayload,
         }).unwrap();
 
-        toast.success('Invoice updated successfully');
         router.push('/sales');
       } catch (error) {
         toastRequestError(

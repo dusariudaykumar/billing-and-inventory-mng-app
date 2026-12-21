@@ -14,7 +14,7 @@ interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
-  description?: string;
+  description: string;
   children: React.ReactNode;
 }
 
@@ -30,7 +30,9 @@ export const Modal: React.FC<ModalProps> = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
+          <DialogDescription className='sr-only'>
+            {description}
+          </DialogDescription>
         </DialogHeader>
 
         {/* Modal Body */}

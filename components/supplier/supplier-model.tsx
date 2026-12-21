@@ -65,6 +65,7 @@ export const SupplierModel: React.FC<Props> = ({
       isOpen={isOpen}
       onClose={OnClose}
       title={supplier ? 'Edit Supplier' : 'Add Supplier'}
+      description='Enter the supplier details.'
     >
       <Form {...form}>
         <form

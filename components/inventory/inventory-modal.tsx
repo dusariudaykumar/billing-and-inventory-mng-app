@@ -75,6 +75,11 @@ export const ItemModal: React.FC<Props> = ({
       isOpen={isOpen}
       onClose={OnClose}
       title={item ? 'Add Stock in' : 'Add Item'}
+      description={
+        item
+          ? 'Change the item details and save.'
+          : 'Enter the new item details.'
+      }
     >
       <Form {...form}>
         <form
