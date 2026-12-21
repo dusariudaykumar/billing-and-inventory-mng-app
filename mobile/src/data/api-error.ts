@@ -9,11 +9,20 @@ export type ApiError = {
 
 export const conflict =
   'This was changed on another device. Check the newer details and save again.';
-// The server sends this code with a stale save's 409 (lib/api-error.ts); its other 409s name what changed.
+// Codes the server sends with a refusal, so the app acts on it without reading the sentence.
 const changedElsewhereCode = 'CHANGED_ON_ANOTHER_DEVICE';
 
 export function isChangedElsewhere(error: { code?: string }) {
   return error.code === changedElsewhereCode;
+}
+
+export function isUsedInvoiceNumber(error: { code?: string }) {
+  return error.code === 'INVOICE_NUMBER_USED';
+}
+
+/** The reply's sentence starts with the item's name, which tells which bill line it is about. */
+export function isItemRemovedFromStock(error: { code?: string }) {
+  return error.code === 'ITEM_REMOVED_FROM_STOCK';
 }
 
 /** No reply came, or the server's deadline (504) answered first: the write may still have been saved. */

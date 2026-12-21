@@ -1,12 +1,11 @@
 import '../global.css';
-import { useEffect } from 'react';
 import { Stack } from 'expo-router';
-import { Appearance, AppState, LogBox } from 'react-native';
+import { LogBox } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import { PortalHost } from '@rn-primitives/portal';
-import { Uniwind, useResolveClassNames } from 'uniwind';
+import { useResolveClassNames } from 'uniwind';
 import { DataProvider } from '@/data/provider';
 import { useSession } from '@/data/session';
 import { stackToaster, Toaster } from '@/ui/toaster';
@@ -14,21 +13,7 @@ import { stackToaster, Toaster } from '@/ui/toaster';
 // @gorhom/bottom-sheet passes web-only hook dependencies; the debug banner then covers the tab bar and sheet footers.
 LogBox.ignoreLogs(['Dependencies should only be used on the web']);
 
-// A theme switch while the app is closed with Back sends no change event, and React Native keeps the old scheme
-// cached; setting 'auto' reads the phone's scheme again, and Uniwind then takes it.
-function useThemeFollowsPhoneOnReturn() {
-  useEffect(() => {
-    const listener = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
-      Appearance.setColorScheme('auto');
-      Uniwind.setTheme('system');
-    });
-    return () => listener.remove();
-  }, []);
-}
-
 export default function RootLayout() {
-  useThemeFollowsPhoneOnReturn();
   const session = useSession();
   const reduceMotion = useReducedMotion();
   const screen = useResolveClassNames('bg-background');

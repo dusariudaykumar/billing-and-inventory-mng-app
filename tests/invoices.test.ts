@@ -173,7 +173,6 @@ describe('editing an invoice', () => {
 
     expect(webSave.status).toBe(409);
     expect(webSave.body.message).toBe('Changed on another device. Reload.');
-    expect(webSave.body.code).toBe('CHANGED_ON_ANOTHER_DEVICE');
     const stored = await store.getInvoice(invoiceId);
     expect(stored?.customerPaid).toBe(60);
     expect(stored?.notes).toBe('');

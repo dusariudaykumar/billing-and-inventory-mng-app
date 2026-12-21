@@ -14,6 +14,13 @@ const imports = [
 // React Native sets the navigation bar look once per window and uiMode does not recreate the activity, so it went stale.
 // On Android 11+ the compat setter only flips a legacy flag the window ignores after StatusBar used the controller.
 const navigationBarFollowsNightMode = `
+  // A theme switch while the app was closed reaches a new activity, never onConfigurationChanged, and
+  // React Native first read the stale app configuration; the resumed activity's scheme corrects it.
+  override fun onResume() {
+    super.onResume()
+    reactHost?.onConfigurationChanged(this)
+  }
+
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     val isNightMode =

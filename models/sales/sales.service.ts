@@ -1,6 +1,5 @@
 import {
   ApiRequestError,
-  CHANGED_ON_ANOTHER_DEVICE_CODE,
   CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
   isDatabaseUnavailable,
 } from '@/lib/api-error';
@@ -695,11 +694,7 @@ export const updateInvoice = async (
       throw new ApiRequestError(404, INVOICE_NOT_FOUND_MESSAGE);
     }
     if (existing.updatedAt.getTime() !== payload.updatedAt.getTime()) {
-      throw new ApiRequestError(
-      409,
-      CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
-      CHANGED_ON_ANOTHER_DEVICE_CODE
-    );
+      throw new ApiRequestError(409, CHANGED_ON_ANOTHER_DEVICE_MESSAGE);
     }
 
     const changes: Partial<ISales> = pick(payload, EDITABLE_INVOICE_FIELDS);

@@ -4,7 +4,9 @@ import {
   conflict,
   describeError,
   isChangedElsewhere,
+  isItemRemovedFromStock,
   isResultUnknown,
+  isUsedInvoiceNumber,
 } from '../data/api-error.ts';
 
 test('a stale save is known by its code and shows the app sentence', () => {
@@ -64,4 +66,37 @@ test('a refusal keeps its code', () => {
 test('no connection says so', () => {
   const error = describeError({ status: 'FETCH_ERROR', error: 'Network request failed' });
   assert.equal(error.message, 'Could not reach the server. Check your connection and try again.');
+});
+
+test('both used-number refusals lead to Change invoice number', () => {
+  for (const message of [
+    'Invoice number 31 is already used in this store.',
+    'Invoice number 31 was used by a deleted bill in this store. Use another number.',
+  ]) {
+    const error = describeError({
+      status: 409,
+      data: { success: false, message, code: 'INVOICE_NUMBER_USED' },
+    });
+    assert.equal(isUsedInvoiceNumber(error), true);
+    assert.equal(error.message, message);
+  }
+});
+
+test('a removed item is known by its code and keeps the sentence that names it', () => {
+  const message = 'Grinding cup was removed from stock. Reload.';
+  const error = describeError({
+    status: 409,
+    data: { success: false, message, code: 'ITEM_REMOVED_FROM_STOCK' },
+  });
+  assert.equal(isItemRemovedFromStock(error), true);
+  assert.equal(isChangedElsewhere(error), false);
+  assert.equal(error.message, message);
+});
+
+test('the server deadline keeps its sentence and leaves the result unknown', () => {
+  const message =
+    'The server did not finish in time. The change may already be saved. Try again to check it safely.';
+  const error = describeError({ status: 504, data: { success: false, message } });
+  assert.equal(error.message, message);
+  assert.equal(isResultUnknown(error), true);
 });

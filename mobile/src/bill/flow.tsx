@@ -17,7 +17,12 @@ import FileText from 'lucide-react-native/icons/file-text';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
-import { isChangedElsewhere, isResultUnknown } from '@/data/api-error';
+import {
+  isChangedElsewhere,
+  isItemRemovedFromStock,
+  isResultUnknown,
+  isUsedInvoiceNumber,
+} from '@/data/api-error';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { CreatedInvoice, Sale } from '@/data/types';
 import { money } from '@/format';
@@ -69,14 +74,6 @@ const undoMilliseconds = 5000;
 type FailureAction = 'tryAgain' | 'changeNumber' | 'backToBill';
 type Failure = { title: string; message: string; action: FailureAction };
 type ApiError = { status: unknown; message: string; code?: string };
-
-function isUsedInvoiceNumber(error: ApiError) {
-  return (
-    error.status === 409 &&
-    error.message.startsWith('Invoice number ') &&
-    error.message.endsWith(' is already used in this store.')
-  );
-}
 
 function canSendAgain(error: ApiError) {
   return (
@@ -370,11 +367,13 @@ export function BillFlow({
   function explain(error: ApiError): Failure | null {
     const title = editing ? 'Changes not saved' : 'Invoice not made';
     if (error.status === 409) {
-      const removed = draft.lines.find(
-        (candidate) =>
-          candidate.kind === 'stock' &&
-          error.message.startsWith(candidate.name + ' was removed from stock')
-      );
+      const removed =
+        isItemRemovedFromStock(error) &&
+        draft.lines.find(
+          (candidate) =>
+            candidate.kind === 'stock' &&
+            error.message.startsWith(candidate.name + ' ')
+        );
       if (removed) {
         update((current) => ({
           ...current,
