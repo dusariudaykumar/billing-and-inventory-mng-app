@@ -33,9 +33,11 @@ function BillRow({
         <Text variant='label' numberOfLines={1}>
           {title}
         </Text>
-        <Text variant='hint'>{children}</Text>
+        <Text variant='hint' numberOfLines={1}>
+          {children}
+        </Text>
       </View>
-      {trailing}
+      <View className='shrink-0'>{trailing}</View>
     </Pressable>
   );
 }
@@ -79,13 +81,13 @@ export function DueBills({
                   </Button>
                 }
               >
-                Bill {money(bill.totalAmount)} ·{' '}
                 <Text
                   variant='hint'
                   className={notPaid ? 'text-red' : 'text-orange'}
                 >
                   {notPaid ? 'not paid' : money(bill.dueAmount) + ' due'}
                 </Text>
+                {' · Bill ' + money(bill.totalAmount)}
               </BillRow>
             </View>
           );

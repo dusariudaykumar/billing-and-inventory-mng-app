@@ -32,7 +32,7 @@ export function FilterTabs({
           key={item}
           value={item}
           accessibilityLabel={labels[item]}
-          className='min-h-11 flex-1 rounded-xl border-0'
+          className='min-h-11 grow rounded-xl border-0'
         >
           <Text numberOfLines={1}>{labels[item]}</Text>
         </ToggleGroupItem>

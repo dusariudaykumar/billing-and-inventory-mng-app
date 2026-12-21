@@ -119,7 +119,6 @@ export default function Stock() {
             <Text
               variant='hint'
               numberOfLines={1}
-              adjustsFontSizeToFit
               className='text-amber flex-1'
             >
               {loading

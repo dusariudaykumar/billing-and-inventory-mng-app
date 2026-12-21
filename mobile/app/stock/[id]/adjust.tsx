@@ -106,11 +106,16 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
       }}
     >
       {!error && loadError}
-      <Text>
-        {fresh
-          ? item.name + ' · ' + formatQuantity(current) + ' ' + unit + ' now'
-          : item.name}
-      </Text>
+      <View className='flex-row'>
+        <Text numberOfLines={1} className='shrink'>
+          {item.name}
+        </Text>
+        {fresh && (
+          <Text className='shrink-0'>
+            {' · ' + formatQuantity(current) + ' ' + unit + ' now'}
+          </Text>
+        )}
+      </View>
       <View className='gap-5'>
         <View pointerEvents={locked ? 'none' : 'auto'} className='gap-5'>
           <ToggleGroup
@@ -205,7 +210,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
         ) : (
           <View
             className={cn(
-              'flex-row items-center justify-center gap-2 rounded-2xl p-3.5',
+              'flex-row flex-wrap items-center justify-center gap-x-2 rounded-2xl p-3.5',
               after < 0 ? 'bg-rose' : 'bg-mint'
             )}
           >
@@ -218,12 +223,9 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
             <Animated.View
               key={after}
               entering={FadeInDown.duration(motion.step)}
-              className='shrink'
             >
               <Text
                 variant='heading'
-                numberOfLines={1}
-                adjustsFontSizeToFit
                 className={after < 0 ? 'text-destructive' : 'text-green'}
               >
                 {formatQuantity(after)} {unit}
