@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   Keyboard,
+  PixelRatio,
   ScrollView,
   View,
   type ScrollViewInstance,
@@ -62,6 +63,18 @@ function isResultUnknown(status: unknown) {
   );
 }
 
+const largestAmountSize = 48;
+const smallestAmountSize = 24;
+
+// The amount is the one figure here that may shrink, so a crore amount stays on one line.
+function fitAmountSize(width: number, characters: number) {
+  // Room left after the ₹ sign, the gap and the padding; a digit is about 0.62 of the font size wide.
+  const room = width - 72 * PixelRatio.getFontScale();
+  const size = room / (Math.max(characters, 4) * 0.62 * PixelRatio.getFontScale());
+  if (!width) return largestAmountSize;
+  return Math.max(smallestAmountSize, Math.min(largestAmountSize, Math.floor(size)));
+}
+
 export default function TakePayment() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const [openedAt] = useState(Date.now);
@@ -85,6 +98,7 @@ export default function TakePayment() {
   const [amount, setAmount] = useState<string>();
   const [method, setMethod] = useState<PaymentMethod>('Cash');
   const [problem, setProblem] = useState<string>();
+  const [fieldWidth, setFieldWidth] = useState(0);
   const sending = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
   // The result sits below the methods on short phones; bring it into view once the choice is made.
@@ -190,6 +204,8 @@ export default function TakePayment() {
   }
 
   const shownMethod = attempt?.request.paymentMethod ?? method;
+  const shownAmount = attempt ? rupeesText(paise!) : amount ?? '';
+  const amountSize = fitAmountSize(fieldWidth, shownAmount.length);
   const warning =
     problem ??
     (tooMuch ? `That is more than the ${money(due / 100)} due.` : null);
@@ -222,22 +238,22 @@ export default function TakePayment() {
         {data && (
           <>
             <View className='items-center gap-1'>
-              <Text className='text-muted-foreground'>
+              <Text numberOfLines={1} className='text-muted-foreground'>
                 Invoice #{data.invoiceNumber} · {name}
               </Text>
               {data.customerPaid > 0 ? (
-                <View className='flex-row items-center gap-1.5'>
-                  <Text>Still due</Text>
+                <Text className='text-center'>
+                  {'Still due '}
                   <Text variant='label' className='text-orange'>
                     {money(data.dueAmount)}
                   </Text>
-                  <Text>of {money(data.totalAmount)}</Text>
-                </View>
+                  {' of ' + money(data.totalAmount)}
+                </Text>
               ) : (
-                <View className='flex-row items-center gap-1.5'>
-                  <Text>To pay</Text>
+                <Text className='text-center'>
+                  {'To pay '}
                   <Text variant='label'>{money(data.totalAmount)}</Text>
-                </View>
+                </Text>
               )}
             </View>
             {due === 0 ? (
@@ -247,7 +263,12 @@ export default function TakePayment() {
               </Card>
             ) : (
               <>
-                <View className='items-center gap-2.5'>
+                <View
+                  onLayout={(event) =>
+                    setFieldWidth(event.nativeEvent.layout.width)
+                  }
+                  className='items-center gap-2.5'
+                >
                   <Text variant='label' className='text-body text-[15px]'>
                     Received now
                   </Text>
@@ -264,14 +285,18 @@ export default function TakePayment() {
                       accessibilityLabel='Received now'
                       testID='input-received-now'
                       editable={!attempt}
-                      value={attempt ? rupeesText(paise!) : amount}
+                      value={shownAmount}
                       onChangeText={(value) => {
                         setAmount(value);
                         setProblem(undefined);
                       }}
                       keyboardType='decimal-pad'
                       selectTextOnFocus
-                      className='font-display h-auto min-h-0 w-auto min-w-[140px] rounded-none border-0 bg-transparent p-0 text-center text-5xl leading-[64px]'
+                      style={{
+                        fontSize: amountSize,
+                        lineHeight: Math.round(amountSize * 1.33),
+                      }}
+                      className='font-display h-auto min-h-0 w-auto min-w-[140px] rounded-none border-0 bg-transparent p-0 text-center'
                     />
                   </View>
                   <Button

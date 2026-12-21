@@ -51,31 +51,15 @@ function Row({ item, searching }: { item: BillRow; searching: boolean }) {
           'Customer unavailable'
         }
         subtitle={
-          <View className='flex-row'>
-            <Text variant='hint' numberOfLines={1} className='shrink'>
-              {'#' +
-                bill.invoiceNumber +
-                ' · ' +
-                count +
-                (count === 1 ? ' item' : ' items')}
-            </Text>
-            {bill.status === 'Partially Paid' && (
-              <>
-                <Text variant='hint'>{' · '}</Text>
-                <Text variant='hint' numberOfLines={1} className='text-orange'>
-                  {money(bill.dueAmount) + ' due'}
-                </Text>
-              </>
-            )}
-          </View>
+          '#' + bill.invoiceNumber + ' · ' + count + (count === 1 ? ' item' : ' items')
         }
         onPress={() => router.push(`/bills/${bill._id}`)}
         trailing={
-          <View className='max-w-[48%] items-end gap-1'>
-            <Text variant='amount' numberOfLines={1} adjustsFontSizeToFit>
+          <View className='shrink-0 items-end gap-1'>
+            <Text variant='amount' numberOfLines={1}>
               {money(bill.totalAmount)}
             </Text>
-            <StatusBadge status={bill.status} />
+            <StatusBadge status={bill.status} due={bill.dueAmount} />
           </View>
         }
       />

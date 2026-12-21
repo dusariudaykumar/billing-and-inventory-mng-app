@@ -1,5 +1,5 @@
-import { Fragment } from 'react';
-import { View } from 'react-native';
+import { Fragment, useState } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { Card } from '@/components/ui/card';
@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import type { Invoice, InvoiceLine, UnpaidInvoices } from '@/data/types';
 import { initials, money, toPaise } from '@/format';
+import { Chip } from '@/bill/parts';
 import { cn } from '@/lib/utils';
 import { ErrorCard } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
@@ -27,16 +28,27 @@ function otherDues(data: UnpaidInvoices, id: string) {
   return `Owes ${money(due / 100)} on ${count}`;
 }
 
+// The web's own rule: a custom line with quantity 0 is a Service, above 0 a Custom item.
+function lineChip(line: InvoiceLine) {
+  if (!line.isCustomService) return null;
+  return line.quantity === 0 ? 'Service' : 'Custom item';
+}
+
+const keepTogether = (text: string) => text.replace(/ /g, '\u00A0');
+
 function describeLine(line: InvoiceLine) {
-  // Web bills can have a flat service fee for several pieces.
+  if (line.isCustomService && line.quantity === 0) return null;
+  // Web bills can have a flat fee for several pieces.
   if (
     line.isCustomService &&
     toPaise(line.sellingPrice * line.quantity) !== toPaise(line.amount)
   ) {
-    return line.quantity ? 'Service · Qty ' + line.quantity : 'Service';
+    return 'Qty ' + line.quantity;
   }
-  const price = money(line.sellingPrice) + ' × ' + line.quantity;
-  return line.isCustomService ? 'Service · ' + price : price + ' ' + line.units;
+  const price = money(line.sellingPrice) + ' × ';
+  return line.isCustomService
+    ? price + line.quantity
+    : price + keepTogether(line.quantity + ' ' + line.units);
 }
 
 function CustomerBalance({ bill }: { bill: Invoice }) {
@@ -79,16 +91,63 @@ function Amount({
   const variant = strong ? 'label' : 'default';
   return (
     <View className='flex-row items-center justify-between gap-2'>
-      <Text variant={variant} className={className} numberOfLines={1}>
+      <Text
+        variant={variant}
+        numberOfLines={1}
+        className={cn('shrink', className)}
+      >
         {label}
       </Text>
       <Text
         variant={variant}
         numberOfLines={1}
-        adjustsFontSizeToFit
-        className={cn('shrink', className)}
+        className={cn('shrink-0', className)}
       >
         {value}
+      </Text>
+    </View>
+  );
+}
+
+// Hides the dot between the due and the date when the date drops to its own line.
+function DueAndDate({
+  due,
+  date,
+  className,
+}: {
+  due: string | null;
+  date: string;
+  className: string;
+}) {
+  const [widths, setWidths] = useState({ row: 0, due: 0, dot: 0, date: 0 });
+  const measure = (key: keyof typeof widths) => (event: LayoutChangeEvent) => {
+    const width = event.nativeEvent.layout.width;
+    setWidths((current) =>
+      current[key] === width ? current : { ...current, [key]: width }
+    );
+  };
+  const fitsOneLine = widths.due + widths.dot + widths.date <= widths.row;
+  return (
+    <View
+      onLayout={measure('row')}
+      className='flex-row flex-wrap justify-center self-stretch'
+    >
+      {due && (
+        <>
+          <Text variant='label' onLayout={measure('due')} className={className}>
+            {keepTogether(due)}
+          </Text>
+          <Text
+            variant='hint'
+            onLayout={measure('dot')}
+            className={cn('leading-6', !fitsOneLine && 'hidden')}
+          >
+            {' · '}
+          </Text>
+        </>
+      )}
+      <Text variant='hint' onLayout={measure('date')} className='leading-6'>
+        {keepTogether(date)}
       </Text>
     </View>
   );
@@ -113,21 +172,11 @@ export function BillSummary({ bill }: { bill: Invoice }) {
         >
           {money(bill.totalAmount)}
         </Text>
-        <View className='flex-row flex-wrap justify-center'>
-          {bill.dueAmount > 0 && (
-            <>
-              <Text variant='label' className={balance}>
-                {money(bill.dueAmount)} due
-              </Text>
-              <Text variant='hint' className='leading-6'>
-                {' · '}
-              </Text>
-            </>
-          )}
-          <Text variant='hint' className='leading-6'>
-            {billDate(bill.invoiceDate)}
-          </Text>
-        </View>
+        <DueAndDate
+          due={bill.dueAmount > 0 ? money(bill.dueAmount) + ' due' : null}
+          date={billDate(bill.invoiceDate)}
+          className={balance}
+        />
       </View>
       <CustomerBalance bill={bill} />
       <Card>
@@ -136,10 +185,19 @@ export function BillSummary({ bill }: { bill: Invoice }) {
             {index > 0 && <Separator />}
             <View className='flex-row items-center gap-3 px-4 py-3'>
               <View className='flex-1 gap-0.5'>
-                <Text variant='label'>{line.name}</Text>
-                <Text variant='hint'>{describeLine(line)}</Text>
+                <View className='flex-row flex-wrap items-center gap-x-2 gap-y-1'>
+                  <Text variant='label' numberOfLines={2}>
+                    {line.name}
+                  </Text>
+                  {lineChip(line) && <Chip label={lineChip(line)!} />}
+                </View>
+                {describeLine(line) && (
+                  <Text variant='hint'>{describeLine(line)}</Text>
+                )}
               </View>
-              <Text variant='amount'>{money(line.amount)}</Text>
+              <Text variant='amount' numberOfLines={1} className='shrink-0'>
+                {money(line.amount)}
+              </Text>
             </View>
           </Fragment>
         ))}

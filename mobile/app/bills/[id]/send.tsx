@@ -60,9 +60,6 @@ export default function SendInvoice() {
             style={{ flex: 1, borderRadius: 8 }}
           />
         )}
-        <Text variant='hint' className='text-center text-white/75'>
-          {"Same layout as today's invoice. Pinch to zoom."}
-        </Text>
         {send.notice && (
           <Text className='text-mint text-center'>{send.notice}</Text>
         )}
@@ -74,21 +71,19 @@ export default function SendInvoice() {
         )}
       </View>
       <View className='gap-2 border-t border-white/15 p-4'>
-        <View className='flex-row items-center gap-2'>
+        <View className='flex-row flex-wrap items-center gap-2'>
           <Button
-            className='bg-whatsapp flex-1'
+            className='bg-whatsapp grow'
             busy={send.busy === 'whatsapp'}
             disabled={!data}
             onPress={() => send.run('whatsapp')}
           >
             <Icon as={MessageCircle} size={22} />
-            <Text numberOfLines={1} adjustsFontSizeToFit>
-              Send on WhatsApp
-            </Text>
+            <Text numberOfLines={1}>Send on WhatsApp</Text>
           </Button>
           <Button
             variant='secondary'
-            className='flex-1'
+            className='grow'
             busy={send.busy === 'print'}
             disabled={!data}
             onPress={() => send.run('print')}
