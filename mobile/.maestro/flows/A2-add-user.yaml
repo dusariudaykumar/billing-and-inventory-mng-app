@@ -1,0 +1,64 @@
+appId: ${APP_ID}
+name: "A2 Add a user from More: a bad email is caught under its field; the new user can then sign in"
+tags: [u2, account, more]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- assertNotVisible: "Create account"
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Account"
+    timeout: 10000
+- tapOn: "Add a user"
+- extendedWaitUntil:
+    visible:
+      id: "input-name"
+    timeout: 5000
+- tapOn:
+    id: "input-name"
+- inputText: "New Staff"
+- tapOn:
+    id: "input-email"
+- inputText: "notvalid"
+- tapOn:
+    id: "input-password"
+- inputText: "Secret@12345"
+- scrollUntilVisible:
+    element: "Add user"
+- tapOn: "Add user"
+- extendedWaitUntil:
+    visible: "Enter a valid email address."
+    timeout: 5000
+- takeScreenshot: A2-bad-email
+- runFlow:
+    file: ../subflows/clear-field.yaml
+    env:
+      FIELD: "input-email"
+- inputText: "new.staff@example.test"
+- tapOn: "Add user"
+- extendedWaitUntil:
+    visible: "User added. They can sign in now."
+    timeout: 15000
+- takeScreenshot: A2-user-added
+- scrollUntilVisible:
+    element: "Sign out"
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "SRD Billing"
+    timeout: 10000
+- tapOn:
+    id: "input-email"
+- inputText: "new.staff@example.test"
+- tapOn:
+    id: "input-password"
+- inputText: "Secret@12345"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Which store are you in\\?"
+    timeout: 20000
+- assertVisible: "Pedda Amberpet"
+- takeScreenshot: A2-new-user-signed-in
