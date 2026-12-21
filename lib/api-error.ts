@@ -4,6 +4,8 @@ import { NextApiResponse } from 'next';
 
 export const DATABASE_UNAVAILABLE_MESSAGE =
   'The database is not reachable. Try again in a minute.';
+export const WRITE_MAY_BE_SAVED_MESSAGE =
+  'The server did not finish in time. The change may already be saved. Try again to check it safely.';
 export const CHANGED_ON_ANOTHER_DEVICE_MESSAGE =
   'Changed on another device. Reload.';
 
@@ -21,6 +23,26 @@ export class DatabaseUnavailableError extends Error {
     this.name = 'DatabaseUnavailableError';
   }
 }
+
+/** A commit whose result the server could not learn: the change may be saved. */
+export class WriteOutcomeUnknownError extends Error {
+  constructor(cause: unknown) {
+    super(WRITE_MAY_BE_SAVED_MESSAGE, { cause });
+    this.name = 'WriteOutcomeUnknownError';
+  }
+}
+
+export const isWriteRequest = (method: string | undefined) =>
+  !['GET', 'HEAD', 'OPTIONS'].includes(method ?? 'GET');
+
+// The driver had no connection, so it sent nothing; a transaction that never committed wrote nothing.
+const NOTHING_SENT_ERRORS = [
+  DatabaseUnavailableError,
+  mongoose.Error.MongooseServerSelectionError,
+  mongoose.mongo.MongoServerSelectionError,
+  mongoose.mongo.MongoNotConnectedError,
+  mongoose.mongo.MongoTopologyClosedError,
+];
 
 const DATABASE_UNAVAILABLE_ERRORS = [
   DatabaseUnavailableError,
@@ -42,7 +64,7 @@ export const isDatabaseUnavailable = (error: unknown): boolean => {
   return false;
 };
 
-/** Refusals keep their status; an unreachable database is 503 so clients keep their session; the rest is 500. */
+/** Refusals keep their status; a write that may be saved is 504; an unreachable database is 503 so clients keep their session; the rest is 500. */
 export const sendErrorResponse = (
   res: NextApiResponse,
   error: unknown,
@@ -54,6 +76,16 @@ export const sendErrorResponse = (
       .json({ success: false, message: error.message });
   }
   logger(error, logContext);
+  const mayBeSaved =
+    error instanceof WriteOutcomeUnknownError ||
+    (isWriteRequest(res.req?.method) &&
+      isDatabaseUnavailable(error) &&
+      !NOTHING_SENT_ERRORS.some((type) => error instanceof type));
+  if (mayBeSaved) {
+    return res
+      .status(504)
+      .json({ success: false, message: WRITE_MAY_BE_SAVED_MESSAGE });
+  }
   if (isDatabaseUnavailable(error)) {
     return res
       .status(503)

@@ -1,6 +1,7 @@
 import {
   DatabaseUnavailableError,
   isDatabaseUnavailable,
+  WriteOutcomeUnknownError,
 } from '@/lib/api-error';
 import logger from '@/lib/logger';
 import mongoose, { ClientSession } from 'mongoose';
@@ -44,12 +45,17 @@ const runUntilCommitted = async <T>(
       } catch (error) {
         // An unfinished commit keeps its writes locked until the server expires it, so it is retried even after a lost connection.
         if (hasErrorLabel(error, 'UnknownTransactionCommitResult')) {
-          throwIfOutOfTime(deadline, error);
+          if (Date.now() >= deadline) throw new WriteOutcomeUnknownError(error);
           continue;
         }
-        if (!isWriteConflict(error)) throw error;
-        throwIfOutOfTime(deadline, error);
-        break;
+        if (isWriteConflict(error)) {
+          throwIfOutOfTime(deadline, error);
+          break;
+        }
+        if (isDatabaseUnavailable(error)) {
+          throw new WriteOutcomeUnknownError(error);
+        }
+        throw error;
       }
     }
   }
@@ -69,7 +75,9 @@ export const runInTransaction = async <T>(
     await session.endSession();
     return result;
   } catch (error) {
-    if (!isDatabaseUnavailable(error)) {
+    const isConnectionLost =
+      error instanceof WriteOutcomeUnknownError || isDatabaseUnavailable(error);
+    if (!isConnectionLost) {
       await session.endSession();
       throw error;
     }
@@ -79,7 +87,8 @@ export const runInTransaction = async <T>(
       .catch((endError) =>
         logger(endError, 'Ending a failed transaction session failed:')
       );
-    throw error instanceof DatabaseUnavailableError
+    throw error instanceof DatabaseUnavailableError ||
+      error instanceof WriteOutcomeUnknownError
       ? error
       : new DatabaseUnavailableError(error);
   }

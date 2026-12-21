@@ -41,7 +41,7 @@ const timed = async (call: Promise<ApiResponse>) => {
 };
 
 describe('when the MongoDB connection hangs without closing', () => {
-  it('answers 503 within 10 seconds and recovers when the network returns', async () => {
+  it('answers within 10 seconds, 503 to reads and 504 to writes, and recovers when the network returns', async () => {
     const customer = await store.addCustomer();
     const item = await store.addItem({ quantity: 10 });
     const sold = await store.call(
@@ -81,14 +81,25 @@ describe('when the MongoDB connection hangs without closing', () => {
       timed(store.changeStock(item._id, 1)),
     ]);
 
+    const unreachable = {
+      status: 503,
+      message: 'The database is not reachable. Try again in a minute.',
+    };
+    const mayBeSaved = {
+      status: 504,
+      message:
+        'The server did not finish in time. The change may already be saved. Try again to check it safely.',
+    };
     expect(
       responses.map(({ status, body }) => ({ status, message: body?.message }))
-    ).toEqual(
-      responses.map(() => ({
-        status: 503,
-        message: 'The database is not reachable. Try again in a minute.',
-      }))
-    );
+    ).toEqual([
+      unreachable,
+      unreachable,
+      mayBeSaved,
+      mayBeSaved,
+      mayBeSaved,
+      mayBeSaved,
+    ]);
     for (const response of responses) {
       expect(response.seconds).toBeLessThan(10);
     }
