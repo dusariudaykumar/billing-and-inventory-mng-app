@@ -148,7 +148,7 @@ export default function Home() {
             >
               {money(data.stats.totalDue)}
             </Text>
-            <View className='mt-1.5 flex-row items-center justify-between gap-2'>
+            <View className='mt-1.5 flex-row flex-wrap items-center justify-between gap-2'>
               <Button size='sm' onPress={() => router.push('/bill/collect')}>
                 <Icon as={Banknote} />
                 <Text>Take payment</Text>
@@ -157,6 +157,7 @@ export default function Home() {
                 variant='link'
                 size='sm'
                 accessibilityRole='link'
+                className='ml-auto'
                 onPress={() => router.navigate('/customers?filter=due')}
               >
                 <Text className='text-foreground text-base'>See who owes</Text>

@@ -116,9 +116,9 @@ function Details({ item, loadError }: ItemState) {
           <Text variant='hint' className='text-muted-foreground text-center'>
             Items below {lowThreshold} show on Home under Running low.
           </Text>
-          <View className='mt-2 flex-row gap-3'>
+          <View className='mt-2 flex-row flex-wrap gap-3'>
             <Button
-              className='flex-[1.3] px-2'
+              className='grow px-2'
               onPress={() => router.push(path + '/adjust')}
             >
               <Icon as={Plus} size={20} className='text-primary-foreground' />
@@ -126,7 +126,7 @@ function Details({ item, loadError }: ItemState) {
             </Button>
             <Button
               variant='secondary'
-              className='flex-1 px-2'
+              className='grow px-2'
               onPress={() => router.push(path + '/adjust?mode=remove')}
             >
               <Icon as={Minus} size={20} />

@@ -114,7 +114,9 @@ function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
     <View className='flex-row gap-2'>
       {tiles.map((tile) => (
         <Card key={tile.name} className='flex-1 gap-1 p-3'>
-          <Text variant='hint'>{tile.name}</Text>
+          <Text variant='hint' adjustsFontSizeToFit numberOfLines={1}>
+            {tile.name}
+          </Text>
           <Text variant='amount' adjustsFontSizeToFit numberOfLines={1}>
             {tile.value}
           </Text>
