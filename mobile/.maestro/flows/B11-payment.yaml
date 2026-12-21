@@ -47,7 +47,7 @@ onFlowStart:
     visible: "Payment saved."
     timeout: 15000
 - extendedWaitUntil:
-    visible: "₹3,900 due"
+    visible: "₹3,900.due"
     timeout: 15000
 - runScript:
     file: ../scripts/act.js

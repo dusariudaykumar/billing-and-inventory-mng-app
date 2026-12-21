@@ -21,7 +21,7 @@ onFlowStart:
 - assertVisible: "Running low"
 - assertVisible: "6( pcs)?"
 - assertVisible: "(6 )?pcs"
-- assertVisible: "Items below 10 show on Home under Running low."
+- assertVisible: "Items below 10 show on Home under Running.low\\."  # no-break space in "Running low"
 - assertVisible: "Add stock"
 - assertVisible: "Remove"
 - scrollUntilVisible:

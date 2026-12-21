@@ -43,7 +43,7 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Optional, kept with the bill"
 - assertVisible: "Optional, kept with the bill"
-- assertVisible: "Stock goes down now. You can take payment next, or later."
+- assertVisible: "Stock goes down now. You can take payment next,.or.later\\."
 - scrollUntilVisible:
     element: "Discount"
     direction: UP

@@ -18,8 +18,10 @@ onFlowStart:
     visible: "Bill #0030"
     timeout: 15000
 - back
+# Home keeps its scroll position, which is below the Recent bills heading.
 - scrollUntilVisible:
     element: "All bills"
+    direction: UP
     timeout: 45000
     centerElement: true
 - tapOn: "All bills"

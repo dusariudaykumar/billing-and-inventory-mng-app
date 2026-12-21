@@ -20,7 +20,7 @@ onFlowStart:
 - assertVisible: "₹4,900.due"  # the status chip joins amount and "due" with a no-break space
 - assertVisible: ".*${S1_DATE_0011}.*"
 - assertVisible: "Gopal Drilling"
-- assertVisible: "Owes ₹4,270 on 2 other bills"
+- assertVisible: "Owes ₹4,270 on 2.other.bills"  # no-break spaces keep "2 other bills" on one line
 - assertVisible: "Drill rod 6 ft"
 - assertVisible: "₹3,200 × 2.*"
 - assertVisible: "₹6,400"

@@ -43,8 +43,10 @@ onFlowStart:
 - assertVisible: "of ₹6,650"
 - assertVisible: "₹4,900 due"
 - assertVisible: "of ₹8,100"
+# Centred, so the tap does not land on the fixed button bar under the list.
 - scrollUntilVisible:
     element: "#0022 · ${S1_DATE_0022}"
+    centerElement: true
 - assertVisible: "Paid bills"
 - assertVisible: "Last 10 shown"
 - assertVisible: "₹11,800"

@@ -10,7 +10,7 @@ onFlowStart:
       STORE: "Pedda Amberpet"
 - tapOn: "Stock"
 - extendedWaitUntil:
-    visible: "16 items are running low"
+    visible: "16 items are running.low"
     timeout: 15000
 - assertVisible: "Air filter element"
 - assertVisible: "₹1,650 each"

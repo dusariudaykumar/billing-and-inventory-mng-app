@@ -49,6 +49,8 @@ onFlowStart:
 - back
 - tapOn: "Stock"
 - tapOn: "Search stock"
+# The Stock tab keeps its last search when you come back to it.
+- eraseText: 30
 - inputText: "Hammer"
 - extendedWaitUntil:
     visible: "Hammer oil"

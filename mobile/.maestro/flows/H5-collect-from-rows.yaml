@@ -14,19 +14,35 @@ onFlowStart:
 - scrollUntilVisible:
     element: "All dues"
 - assertVisible: "All dues"
+# The rows are two lines tall, so the five rows do not fit on one screen: check each as the list scrolls.
 - scrollUntilVisible:
-    element: "₹6,380"
-    timeout: 45000
-- assertVisible: "Annapurna Rigs"
-- assertVisible: "Venkata Ramana Rigs"
-- assertVisible: "₹14,890( due)?"
-- assertVisible: "Sai Krishna Borewells"
-- assertVisible: "₹11,100( due)?"
-- assertVisible: "Gopal Drilling"
-- assertVisible: "₹9,170( due)?"
-- assertVisible: "3 bills"
-- assertVisible: "Lakshmi Drilling Works"
-- assertVisible: "₹7,080( due)?"
-- assertVisible: "₹6,380( due)?"
+    element: "Venkata Ramana Rigs"
+- assertVisible:
+    text: "₹14,890( due)?"
+    rightOf: "Venkata Ramana Rigs"
+- scrollUntilVisible:
+    element: "Sai Krishna Borewells"
+- assertVisible:
+    text: "₹11,100( due)?"
+    rightOf: "Sai Krishna Borewells"
+- scrollUntilVisible:
+    element: "Gopal Drilling"
+    centerElement: true
+- assertVisible:
+    text: "₹9,170( due)?"
+    rightOf: "Gopal Drilling"
+- assertVisible:
+    text: "3 bills"
+    below: "Gopal Drilling"
+- scrollUntilVisible:
+    element: "Lakshmi Drilling Works"
+- assertVisible:
+    text: "₹7,080( due)?"
+    rightOf: "Lakshmi Drilling Works"
+- scrollUntilVisible:
+    element: "Annapurna Rigs"
+- assertVisible:
+    text: "₹6,380( due)?"
+    rightOf: "Annapurna Rigs"
 - assertNotVisible: "Srinivas Rao"
 - takeScreenshot: H5-collect-from

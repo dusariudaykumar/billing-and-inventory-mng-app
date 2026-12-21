@@ -56,7 +56,8 @@ for (const [prefix, code] of [['S1', 'SRD-01'], ['S2', 'SRD-02']]) {
   lines[`${prefix}_MONTH_BILLS`] = billWord(inMonth(month).length);
   lines[`${prefix}_MONTH_TOTAL`] = rupees(sum(inMonth(month)));
   lines[`${prefix}_MONTH_DIFF`] =
-    difference === 0 ? `Same as ${previousName}` : `${rupees(Math.abs(difference))} ${difference > 0 ? 'more' : 'less'} than ${previousName}`;
+    // A pattern: the words after the amount are joined with no-break spaces.
+    difference === 0 ? `Same.as.${previousName}` : `${rupees(Math.abs(difference))} ${difference > 0 ? 'more' : 'less'}.than.${previousName}`;
 
   sales.dayTotals.slice(0, 3).forEach((entry, index) => {
     lines[`${prefix}_DAY${index + 1}_LABEL`] = dayLabel(entry.day, today);

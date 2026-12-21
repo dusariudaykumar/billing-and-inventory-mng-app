@@ -19,6 +19,9 @@ onFlowStart:
 - extendedWaitUntil: { visible: "Retry", timeout: 30000 }
 - runScript: { file: ../scripts/act.js, env: { ACTION: net-pass } }
 - tapOn: "Close"
+# The typed +5 is unsaved, so Close asks first.
+- extendedWaitUntil: { visible: "Discard changes\\?", timeout: 5000 }
+- tapOn: { id: "confirm-discard" }
 - extendedWaitUntil: { visible: "In stock", timeout: 5000 }
 - extendedWaitUntil: { visible: "11", timeout: 15000 }
 - takeScreenshot: U2-detail-after-close
