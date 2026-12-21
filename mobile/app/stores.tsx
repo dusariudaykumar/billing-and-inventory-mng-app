@@ -5,6 +5,7 @@ import { withUniwind } from 'uniwind';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Shop from 'lucide-react-native/icons/store';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -49,8 +50,10 @@ export default function Stores() {
             >
               <Icon as={ArrowLeft} size={22} />
             </Button>
-            <Text variant='title'>Which store are you in?</Text>
-            <Text>
+            <Text variant='title' className='text-[26px] leading-[34px]'>
+              Which store are you in?
+            </Text>
+            <Text variant='hint' className='text-[15px] leading-[21px]'>
               Bills, stock and customers are kept separate for each store. You
               can switch any time from Home.
             </Text>
@@ -77,22 +80,29 @@ export default function Stores() {
               }}
               className={cn(
                 'border-border bg-card mb-3 flex-row items-center gap-3 overflow-hidden rounded-[18px] border p-4',
-                selected && 'border-foreground border-2'
+                selected && 'border-foreground border-2',
               )}
             >
               <Tile className={cn(selected && 'bg-yellow')}>
-                <Icon as={Shop} />
+                <Icon
+                  as={Shop}
+                  className={cn(selected && 'text-accent-foreground')}
+                />
               </Tile>
-              <View className='flex-1'>
-                <Text variant='label' numberOfLines={1} adjustsFontSizeToFit>
+              <View className='min-w-0 flex-1'>
+                <Text variant='label' numberOfLines={2}>
                   {item.name}
                 </Text>
-                <Text variant='hint' numberOfLines={1} adjustsFontSizeToFit>
+                <Text variant='hint' numberOfLines={1}>
                   {city ? city + ' · ' : ''}Code {item.code}
                 </Text>
               </View>
               {selected ? (
-                <Text variant='link'>Last used</Text>
+                <Badge className='bg-sky'>
+                  <Text numberOfLines={1} className='text-blue'>
+                    Last used
+                  </Text>
+                </Badge>
               ) : (
                 <Icon as={ChevronRight} className='text-muted-foreground' />
               )}

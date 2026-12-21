@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LucideIcon } from 'lucide-react-native';
 import Box from 'lucide-react-native/icons/box';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
@@ -116,6 +117,11 @@ export function DeleteBillDialog({
 }) {
   const stock = stockChange(bill);
   const customer = bill.customerId;
+  // The dialog is centred over the whole window, under the status and navigation bars.
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const maxHeight =
+    window.height - 2 * Math.max(insets.top, insets.bottom) - 16;
   return (
     <AlertDialog
       open={open}
@@ -123,7 +129,10 @@ export function DeleteBillDialog({
         if (!next && !busy) onClose();
       }}
     >
-      <AlertDialogContent className='bg-card w-full max-w-[480px] gap-0 rounded-[28px] p-5'>
+      <AlertDialogContent
+        style={{ maxHeight }}
+        className='bg-card w-full max-w-[480px] gap-0 rounded-[28px] p-5'
+      >
         <View className='flex-row items-center gap-3.5'>
           <Tile className='bg-rose size-[52px] rounded-2xl'>
             <Icon as={Trash2} size={24} className='text-red' />
@@ -133,38 +142,45 @@ export function DeleteBillDialog({
               <Text variant='heading'>Delete bill #{bill.invoiceNumber}?</Text>
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
-              <Text variant='hint' numberOfLines={1}>
-                {(customer
-                  ? (customer.companyName || customer.name) + ' · '
-                  : '') + money(bill.totalAmount)}
-              </Text>
+              <View className='flex-row'>
+                {customer && (
+                  <Text variant='hint' numberOfLines={1} className='shrink'>
+                    {customer.companyName || customer.name}
+                  </Text>
+                )}
+                <Text variant='hint' numberOfLines={1} className='shrink-0'>
+                  {(customer ? ' · ' : '') + money(bill.totalAmount)}
+                </Text>
+              </View>
             </AlertDialogDescription>
           </View>
         </View>
-        <Text variant='label' className='mb-1 mt-5'>
-          What will change
-        </Text>
-        {stock && (
-          <Change icon={Box} title={stock.title} detail={stock.detail} />
-        )}
-        {bill.dueAmount > 0 && <DuesChange bill={bill} />}
-        <Change
-          icon={TriangleAlert}
-          title='You cannot undo this'
-          detail='Copies already sent on WhatsApp stay with them'
-          danger
-        />
-        {error && (
-          <View className='mt-3'>
-            <ErrorCard error={error} retry={onConfirm} />
-          </View>
-        )}
-        <View className='mt-5 flex-row gap-3'>
+        <ScrollView className='mt-5 shrink grow-0'>
+          <Text variant='label' className='mb-1'>
+            What will change
+          </Text>
+          {stock && (
+            <Change icon={Box} title={stock.title} detail={stock.detail} />
+          )}
+          {bill.dueAmount > 0 && <DuesChange bill={bill} />}
+          <Change
+            icon={TriangleAlert}
+            title='You cannot undo this'
+            detail='Copies already sent on WhatsApp stay with them'
+            danger
+          />
+          {error && (
+            <View className='mt-3'>
+              <ErrorCard error={error} retry={onConfirm} />
+            </View>
+          )}
+        </ScrollView>
+        <View className='mt-5 flex-row flex-wrap gap-3'>
           <Button
             variant='secondary'
             disabled={busy}
             onPress={onClose}
-            className='flex-1'
+            className='grow'
           >
             <Text>Keep bill</Text>
           </Button>
@@ -173,7 +189,7 @@ export function DeleteBillDialog({
             busy={busy}
             onPress={onConfirm}
             testID='confirm-delete-bill'
-            className='flex-1'
+            className='grow'
           >
             <Icon as={Trash2} size={20} />
             <Text>Delete bill</Text>

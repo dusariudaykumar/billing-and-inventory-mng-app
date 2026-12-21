@@ -116,12 +116,7 @@ export default function Stock() {
             className='bg-cream min-h-[46px] flex-row items-center gap-2 rounded-[14px] px-3'
           >
             <Icon as={TriangleAlert} size={18} className='text-amber' />
-            <Text
-              variant='hint'
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              className='text-amber flex-1'
-            >
+            <Text variant='hint' className='text-amber flex-1'>
               {loading
                 ? 'Running low'
                 : low.length === 1

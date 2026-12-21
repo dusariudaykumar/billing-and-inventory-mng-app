@@ -44,7 +44,9 @@ export default function More() {
             subtitle={user.email}
             leading={
               <Tile className='bg-yellow rounded-full'>
-                <Text variant='label'>{initials(user.name)}</Text>
+                <Text variant='label' className='text-accent-foreground'>
+                  {initials(user.name)}
+                </Text>
               </Tile>
             }
           />

@@ -40,7 +40,7 @@ const config: ExpoConfig = {
   version: '1.0.0',
   platforms: ['android'],
   orientation: 'portrait',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
   android: {
     package: test ? 'in.srd.billing.test' : 'in.srd.billing',
@@ -80,6 +80,10 @@ const config: ExpoConfig = {
         image: './assets/splash-icon.png',
         imageWidth: 180,
         backgroundColor: '#F4F4F0',
+        dark: {
+          image: './assets/splash-icon-dark.png',
+          backgroundColor: '#101418',
+        },
       },
     ],
     [

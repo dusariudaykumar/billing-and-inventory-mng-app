@@ -226,19 +226,14 @@ export const getCustomersWithDues = async (
       owing: storeDues.owingCustomers,
       all: storeCount,
       totalDue: storeDues.totalDue,
-      deletedCustomersDue: storeDues.deletedCustomersDue,
     },
   };
 };
 
-/**
- * What the store has to collect: every unpaid bill, also of deleted customers, and the part
- * that deleted customers owe. Counts only customers who are not deleted.
- */
+/** What the store has to collect: the unpaid bills of customers who are not deleted, and how many of them owe. */
 export const getStoreDues = async (storeId: mongoose.Types.ObjectId) => {
   const [result] = await Sales.aggregate<{
     totalDue: number;
-    deletedCustomersDue: number;
     owingCustomers: number;
   }>([
     { $match: { storeId, isActive: true, dueAmount: { $gt: 0 } } },
@@ -255,21 +250,17 @@ export const getStoreDues = async (storeId: mongoose.Types.ObjectId) => {
         as: 'customer',
       },
     },
-    { $addFields: { isDeleted: { $eq: [{ $size: '$customer' }, 0] } } },
+    { $match: { customer: { $ne: [] } } },
     {
       $group: {
         _id: null,
         totalDue: { $sum: '$dueAmount' },
-        deletedCustomersDue: {
-          $sum: { $cond: ['$isDeleted', '$dueAmount', 0] },
-        },
-        owingCustomers: { $sum: { $cond: ['$isDeleted', 0, 1] } },
+        owingCustomers: { $sum: 1 },
       },
     },
   ]);
   return {
     totalDue: roundToPaise(result?.totalDue ?? 0),
-    deletedCustomersDue: roundToPaise(result?.deletedCustomersDue ?? 0),
     owingCustomers: result?.owingCustomers ?? 0,
   };
 };

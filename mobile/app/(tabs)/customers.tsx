@@ -143,21 +143,18 @@ export default function Customers() {
         ListHeaderComponent={
           <View className='gap-3 pb-3'>
             {summary && (
-              <View>
-                <View className='flex-row items-center justify-between'>
-                  <Text variant='label' className='text-body text-sm'>
-                    Total to collect
-                  </Text>
-                  <Text variant='amount' className='text-[21px] leading-[30px]'>
-                    {money(summary.totalDue)}
-                  </Text>
-                </View>
-                {summary.deletedCustomersDue > 0 && (
-                  <Text variant='hint'>
-                    {money(summary.deletedCustomersDue)} of this is from deleted
-                    customers.
-                  </Text>
-                )}
+              <View className='flex-row items-center gap-3'>
+                <Text variant='label' className='text-body shrink-0 text-sm'>
+                  Total to collect
+                </Text>
+                <Text
+                  variant='amount'
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  className='flex-1 text-right text-[21px] leading-[30px]'
+                >
+                  {money(summary.totalDue)}
+                </Text>
               </View>
             )}
             {error && !query.isFetchNextPageError && (

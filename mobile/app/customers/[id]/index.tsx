@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { ScopedTheme } from 'uniwind';
 import { toast } from 'sonner-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import MessageCircle from 'lucide-react-native/icons/message-circle';
@@ -29,8 +30,9 @@ import { money } from '@/format';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { displayPhone, openLink, whatsAppUrl } from '@/customers/contact';
 import { DueBills, PaidBills, takePayment } from '@/customers/detail-bills';
-import { useSendReminder } from '@/customers/reminder';
+import { DetailsCard } from '@/customers/details-card';
 import { goBackToCustomers } from '@/customers/navigation';
+import { useSendReminder } from '@/customers/reminder';
 import { billCount, shortDate } from '@/customers/words';
 import { ConfirmDelete } from '@/ui/confirm-delete';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
@@ -67,28 +69,30 @@ function OwesCard({
   const oldest = dues.invoices[dues.invoices.length - 1].date;
   return (
     <View className='gap-2'>
-      <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
-        <Text variant='label'>Owes you</Text>
-        <Text
-          variant='title'
-          adjustsFontSizeToFit
-          numberOfLines={1}
-          className='text-[44px] leading-[56px]'
-        >
-          {money(totalDueAmount)}
-        </Text>
-        <Text className='text-foreground'>
-          on {billCount(invoiceCount)} · oldest from {shortDate(oldest)}
-        </Text>
-        <Button
-          className='mt-2.5'
-          busy={reminder.busy}
-          onPress={() => reminder.sendReminder().catch(showError)}
-        >
-          <Icon as={MessageCircle} className='text-primary-foreground' />
-          <Text>Send reminder on WhatsApp</Text>
-        </Button>
-      </View>
+      <ScopedTheme theme='light'>
+        <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
+          <Text variant='label'>Owes you</Text>
+          <Text
+            variant='title'
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            className='text-[44px] leading-[56px]'
+          >
+            {money(totalDueAmount)}
+          </Text>
+          <Text className='text-foreground'>
+            on {billCount(invoiceCount)} · oldest from {shortDate(oldest)}
+          </Text>
+          <Button
+            className='mt-2.5'
+            busy={reminder.busy}
+            onPress={() => reminder.sendReminder().catch(showError)}
+          >
+            <Icon as={MessageCircle} className='text-primary-foreground' />
+            <Text>Send reminder on WhatsApp</Text>
+          </Button>
+        </View>
+      </ScopedTheme>
       <WhatsAppChoiceDialog {...reminder.whatsAppChoice} />
     </View>
   );
@@ -101,11 +105,13 @@ function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
     { name: 'Bills', value: String(stats.totalInvoices) },
   ];
   return (
-    <View className='flex-row gap-2'>
+    <View className='flex-row flex-wrap gap-2'>
       {tiles.map((tile) => (
-        <Card key={tile.name} className='flex-1 gap-1 p-3'>
-          <Text variant='hint'>{tile.name}</Text>
-          <Text variant='amount' adjustsFontSizeToFit numberOfLines={1}>
+        <Card key={tile.name} className='grow gap-1 p-3'>
+          <Text variant='hint' numberOfLines={1}>
+            {tile.name}
+          </Text>
+          <Text variant='amount' numberOfLines={1}>
             {tile.value}
           </Text>
         </Card>
@@ -240,34 +246,25 @@ export default function CustomerDetail() {
             className='gap-4'
           >
             <View className='gap-1'>
-              <Text variant='title'>{customer.companyName}</Text>
-              <Text variant='hint'>
-                {[
-                  customer.name,
-                  customer.phone && displayPhone(customer.phone),
-                  customer.address,
-                  'since ' + customer.customerSince,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+              <Text variant='title' numberOfLines={2}>
+                {customer.companyName}
               </Text>
+              {!!customer.phone && (
+                <Text variant='hint'>{displayPhone(customer.phone)}</Text>
+              )}
             </View>
-            <View className='flex-row gap-2'>
+            <View className='flex-row flex-wrap gap-2'>
               <Button
                 variant='secondary'
                 size='sm'
-                className='flex-[1.2] px-2.5'
                 onPress={() => router.push(`/bill/new?customerId=${id}`)}
               >
                 <Icon as={Plus} />
-                <Text numberOfLines={1} adjustsFontSizeToFit>
-                  New bill
-                </Text>
+                <Text numberOfLines={1}>New bill</Text>
               </Button>
               <Button
                 variant='secondary'
                 size='sm'
-                className='flex-1 px-2.5'
                 disabled={!customer.phone}
                 onPress={() =>
                   openLink('tel:' + customer.phone, 'the phone app').catch(
@@ -276,14 +273,11 @@ export default function CustomerDetail() {
                 }
               >
                 <Icon as={Phone} />
-                <Text numberOfLines={1} adjustsFontSizeToFit>
-                  Call
-                </Text>
+                <Text numberOfLines={1}>Call</Text>
               </Button>
               <Button
                 variant='secondary'
                 size='sm'
-                className='flex-[1.3] px-2.5'
                 disabled={!customer.phone}
                 onPress={() =>
                   openLink(whatsAppUrl(customer.phone), 'WhatsApp').catch(
@@ -292,9 +286,7 @@ export default function CustomerDetail() {
                 }
               >
                 <Icon as={MessageCircle} />
-                <Text numberOfLines={1} adjustsFontSizeToFit>
-                  WhatsApp
-                </Text>
+                <Text numberOfLines={1}>WhatsApp</Text>
               </Button>
             </View>
             {dues.data ? (
@@ -305,6 +297,7 @@ export default function CustomerDetail() {
             <Totals stats={customer.stats} />
             {dues.data && <DueBills invoices={dues.data.invoices} />}
             <PaidBills bills={customer.paidSales} />
+            <DetailsCard customer={customer} />
             <Button
               variant='destructive'
               className='mt-2'
