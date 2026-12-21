@@ -40,6 +40,15 @@ export default function RootLayout() {
             <Stack.Screen name='more' />
             <Stack.Screen name='guide' />
             <Stack.Screen name='stores' />
+            <Stack.Screen name='bill/new' />
+            <Stack.Screen
+              name='bill/saved'
+              options={{ gestureEnabled: false }}
+            />
+            <Stack.Screen name='bill/collect' />
+            <Stack.Screen name='bills/[id]/edit' />
+            <Stack.Screen name='bills/[id]/pay' />
+            <Stack.Screen name='bills/[id]/send' />
             <Stack.Screen name='stock/[id]/index' />
             <Stack.Screen name='stock/[id]/adjust' options={sheetRoute} />
             <Stack.Screen name='stock/[id]/edit' options={sheetRoute} />

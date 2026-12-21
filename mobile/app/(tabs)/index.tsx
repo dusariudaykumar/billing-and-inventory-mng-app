@@ -12,6 +12,7 @@ import Box from 'lucide-react-native/icons/box';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import UserRound from 'lucide-react-native/icons/user-round';
+import Banknote from 'lucide-react-native/icons/banknote';
 import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
 import { api } from '@/data/api';
 import { useSession } from '@/data/session';
@@ -147,16 +148,21 @@ export default function Home() {
             >
               {money(data.stats.totalDue)}
             </Text>
-            <Button
-              variant='link'
-              size='sm'
-              accessibilityRole='link'
-              className='mt-1.5 self-end'
-              onPress={() => router.navigate('/customers?filter=due')}
-            >
-              <Text className='text-foreground text-base'>See who owes</Text>
-              <Icon as={ChevronRight} size={18} />
-            </Button>
+            <View className='mt-1.5 flex-row items-center justify-between gap-2'>
+              <Button size='sm' onPress={() => router.push('/bill/collect')}>
+                <Icon as={Banknote} />
+                <Text>Take payment</Text>
+              </Button>
+              <Button
+                variant='link'
+                size='sm'
+                accessibilityRole='link'
+                onPress={() => router.navigate('/customers?filter=due')}
+              >
+                <Text className='text-foreground text-base'>See who owes</Text>
+                <Icon as={ChevronRight} size={18} />
+              </Button>
+            </View>
           </View>
         )}
         {today.currentData && (

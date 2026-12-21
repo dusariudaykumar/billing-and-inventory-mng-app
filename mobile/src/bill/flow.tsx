@@ -1,0 +1,611 @@
+import { useCallback, useRef, useState } from 'react';
+import {
+  BackHandler,
+  Pressable,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
+import { router, useFocusEffect } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import X from 'lucide-react-native/icons/x';
+import ArrowLeft from 'lucide-react-native/icons/arrow-left';
+import Pencil from 'lucide-react-native/icons/pencil';
+import FileText from 'lucide-react-native/icons/file-text';
+import RotateCw from 'lucide-react-native/icons/rotate-cw';
+import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
+import { api, conflict } from '@/data/api';
+import type { Sale } from '@/data/types';
+import { money } from '@/format';
+import { CustomerSheet } from '@/forms/customer-sheet';
+import { ItemSheet } from '@/forms/item-sheet';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { motion } from '@/ui/motion';
+import { Sheet } from '@/ui/sheet';
+import { SafeAreaView } from '@/ui/tab-screen';
+import { Tile } from '@/ui/list';
+import { priceChanges, type PriceChangeInput } from './after-save';
+import { CheckStep, type DetailSheet } from './check-step';
+import { CustomerStep } from './customer-step';
+import {
+  addStockItem,
+  createPayload,
+  customerFromRecord,
+  editPayload,
+  nextInvoiceNumber,
+  subtotal,
+  total,
+  type BillCustomer,
+  type BillMode,
+  type CreateAttempt,
+  type Draft,
+  type Line,
+} from './draft';
+import { ItemsStep } from './items-step';
+import { BottomBar, RollingText, StepBar } from './parts';
+import {
+  blankService,
+  DateSheet,
+  LineSheet,
+  parseRupees,
+  rupeesText,
+  TextSheet,
+} from './sheets';
+
+type Step = 0 | 1 | 2;
+type Failure = { title: string; message: string };
+type ApiError = { status: unknown; message: string };
+
+// The request may have been saved: no reply came, or the server's deadline answered first.
+function isResultUnknown(error: ApiError) {
+  return (
+    error.status === 'FETCH_ERROR' ||
+    error.status === 'TIMEOUT_ERROR' ||
+    error.status === 503
+  );
+}
+
+function toApiError(error: { status?: unknown; message?: string }): ApiError {
+  return {
+    status: 'status' in error ? error.status : 'CUSTOM_ERROR',
+    message: error.message ?? 'The request failed.',
+  };
+}
+
+const pendingFailure: Failure = {
+  title: 'Invoice not made',
+  message:
+    'The last Generate got no reply, so the invoice may already be made. Try again opens it, or makes it once. Your bill is still here.',
+};
+
+function useInvoiceNumber(draft: Draft, mode: BillMode) {
+  const last = api.useLastInvoiceQuery(undefined, {
+    skip: mode.kind === 'edit' || draft.invoiceNumber !== null,
+  });
+  if (draft.invoiceNumber !== null)
+    return { number: draft.invoiceNumber, last: undefined };
+  const lastNumber = last.currentData?.invoiceNumber;
+  const number =
+    last.currentData !== undefined ? nextInvoiceNumber(lastNumber) : null;
+  return {
+    number,
+    last: lastNumber,
+    loading: last.isFetching,
+    error: last.error,
+  };
+}
+
+export function BillFlow({
+  draft,
+  mode,
+  update,
+  initialStep,
+  attempt = null,
+  setAttempt,
+  onCreated,
+  onEdited,
+  onReload,
+}: {
+  draft: Draft;
+  mode: BillMode;
+  update: (change: (draft: Draft) => Draft) => void;
+  initialStep: Step;
+  attempt?: CreateAttempt | null;
+  setAttempt?: (attempt: CreateAttempt | null) => void;
+  onCreated?: (invoice: Sale, changes: PriceChangeInput[]) => void;
+  onEdited?: (invoice: Sale, changes: PriceChangeInput[]) => void;
+  onReload?: (reason: string) => void;
+}) {
+  const editing = mode.kind === 'edit';
+  const [step, setStep] = useState<Step>(initialStep);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [line, setLine] = useState<{ line: Line; isNew?: boolean } | null>(
+    null
+  );
+  const [itemSheet, setItemSheet] = useState(false);
+  const [customerSheet, setCustomerSheet] = useState(false);
+  const [detail, setDetail] = useState<DetailSheet | null>(null);
+  const [problem, setProblem] = useState<string>();
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  const [failure, setFailure] = useState<Failure | undefined>(
+    attempt ? pendingFailure : undefined
+  );
+  const sending = useRef(false);
+  const locked = attempt !== null;
+  const scroll = useRef<ScrollViewInstance>(null);
+  const [create, created] = api.useCreateInvoiceMutation();
+  const [save, saved] = api.useUpdateInvoiceMutation();
+  const busy = created.isLoading || saved.isLoading;
+  const invoiceNumber = useInvoiceNumber(draft, mode);
+  const shownNumber = attempt?.payload.invoiceNumber ?? invoiceNumber.number;
+
+  // While a Generate has no answer, the bill stays exactly as sent: only Try again or close.
+  function unlessLocked<T extends unknown[]>(action: (...args: T) => void) {
+    return (...args: T) => {
+      if (locked) setFailure(pendingFailure);
+      else action(...args);
+    };
+  }
+
+  function go(next: Step) {
+    if (locked && next !== 2) {
+      setFailure(pendingFailure);
+      return;
+    }
+    setDirection(next > step ? 1 : -1);
+    setStep(next);
+    setProblem(undefined);
+    void Haptics.selectionAsync();
+  }
+
+  const back = useCallback(() => {
+    if (busy) return true;
+    if (locked) return false;
+    if (editing && step !== 2) {
+      setDirection(-1);
+      setStep(2);
+      return true;
+    }
+    if (!editing && step > 0) {
+      setDirection(-1);
+      setStep((step - 1) as Step);
+      return true;
+    }
+    return false;
+  }, [busy, editing, locked, step]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener(
+        'hardwareBackPress',
+        back
+      );
+      return () => subscription.remove();
+    }, [back])
+  );
+
+  function leave() {
+    if (!back()) router.back();
+  }
+
+  function pickCustomer(customer: BillCustomer) {
+    update((current) => ({ ...current, customer }));
+    go(2);
+  }
+
+  function saveLine(changed: Line) {
+    update((current) => {
+      const exists = current.lines.some(
+        (candidate) => candidate.key === changed.key
+      );
+      return {
+        ...current,
+        lines: exists
+          ? current.lines.map((candidate) =>
+              candidate.key === changed.key ? changed : candidate
+            )
+          : [...current.lines, changed],
+      };
+    });
+  }
+
+  function removeLine(target: Line) {
+    setLeaving((current) => new Set(current).add(target.key));
+  }
+
+  function finishRemove(target: Line) {
+    update((current) => ({
+      ...current,
+      lines: current.lines.filter((candidate) => candidate.key !== target.key),
+    }));
+    setLeaving((current) => {
+      const next = new Set(current);
+      next.delete(target.key);
+      return next;
+    });
+  }
+
+  function check(): string | undefined {
+    if (draft.lines.length === 0) {
+      go(0);
+      return 'Add at least one item or service.';
+    }
+    if (
+      draft.lines.some(
+        (candidate) => candidate.kind === 'stock' && candidate.removedFromStock
+      )
+    ) {
+      go(0);
+      return 'Remove or replace the items that were removed from stock.';
+    }
+    if (!draft.customer) {
+      go(1);
+      return 'Choose a customer for this bill.';
+    }
+    if (draft.discount > subtotal(draft.lines))
+      return 'The discount is more than the subtotal.';
+    if (
+      mode.kind === 'edit' &&
+      total(draft) < Math.round(mode.customerPaid * 100)
+    ) {
+      return `This bill already has ${money(
+        mode.customerPaid
+      )} paid, so the total cannot be less than that.`;
+    }
+    if (!shownNumber) {
+      setDetail('number');
+      return 'Set the invoice number.';
+    }
+  }
+
+  function explain(error: ApiError): Failure | null {
+    const title = editing ? 'Changes not saved' : 'Invoice not made';
+    if (error.status === 409) {
+      const removed = draft.lines.find(
+        (candidate) =>
+          candidate.kind === 'stock' &&
+          error.message.startsWith(candidate.name + ' was removed from stock')
+      );
+      if (removed) {
+        update((current) => ({
+          ...current,
+          lines: current.lines.map((candidate) =>
+            candidate.key === removed.key
+              ? { ...candidate, removedFromStock: error.message }
+              : candidate
+          ),
+        }));
+        go(0);
+        return null;
+      }
+      if (editing && error.message === conflict) {
+        onReload?.(error.message);
+        return null;
+      }
+    }
+    if (error.status === 503) {
+      return {
+        title,
+        message:
+          'The server is unavailable. Your bill is still here. Trying again is safe.',
+      };
+    }
+    if (isResultUnknown(error)) {
+      return {
+        title,
+        message: editing
+          ? `${error.message} Your changes are still here.`
+          : `${error.message} If the invoice was made before the connection dropped, Try again opens it and never makes a second one. Your bill is still here.`,
+      };
+    }
+    return { title, message: error.message };
+  }
+
+  function submit() {
+    if (sending.current) return;
+    setFailure(undefined);
+    if (mode.kind === 'new' && attempt) {
+      void send(attempt.changes, () => create(attempt.payload));
+      return;
+    }
+    const issue = check();
+    setProblem(issue);
+    if (issue) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      requestAnimationFrame(() => scroll.current?.scrollToEnd());
+      return;
+    }
+    const changes = priceChanges(draft.lines);
+    const number = shownNumber!;
+    if (mode.kind === 'edit') {
+      void send(changes, () => save(editPayload(draft, number, mode)));
+      return;
+    }
+    const next = { payload: createPayload(draft, number), changes };
+    setAttempt!(next);
+    void send(changes, () => create(next.payload));
+  }
+
+  async function send(
+    changes: PriceChangeInput[],
+    request: () => Promise<
+      | { data: Sale; error?: undefined }
+      | { data?: undefined; error: { status?: unknown; message?: string } }
+    >
+  ) {
+    sending.current = true;
+    const result = await request();
+    sending.current = false;
+    if (result.error) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      const error = toApiError(result.error);
+      if (!editing && !isResultUnknown(error)) setAttempt!(null);
+      setFailure(explain(error) ?? undefined);
+      return;
+    }
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (mode.kind === 'new') onCreated?.(result.data, changes);
+    else onEdited?.(result.data, changes);
+  }
+
+  const leftIcon =
+    locked || (editing ? step === 2 : step === 0) ? X : ArrowLeft;
+  const count = draft.lines.length;
+  const amount = money(
+    attempt ? attempt.payload.totalAmount : total(draft) / 100
+  );
+  const Entering = direction > 0 ? SlideInRight : SlideInLeft;
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
+      <View className='gap-3.5 px-5 pt-2'>
+        <View className='flex-row items-center justify-between gap-2'>
+          <Button
+            size='icon'
+            variant='outline'
+            accessibilityLabel={leftIcon === X ? 'Close' : 'Back'}
+            onPress={leave}
+          >
+            <Icon as={leftIcon} size={22} />
+          </Button>
+          <Text variant='label' className='text-lg'>
+            {editing ? `Edit bill #${shownNumber}` : 'New bill'}
+          </Text>
+          {editing ? (
+            <View className='w-[46px]' />
+          ) : (
+            <Pressable
+              accessibilityRole='button'
+              accessibilityLabel='Change invoice number'
+              onPress={unlessLocked(() => setDetail('number'))}
+              className='border-input bg-card min-h-[46px] flex-row items-center gap-1.5 rounded-[14px] border px-3'
+            >
+              <Text variant='label' className='tabular-nums'>
+                {shownNumber
+                  ? '#' + shownNumber
+                  : invoiceNumber.loading
+                  ? '#…'
+                  : 'No.'}
+              </Text>
+              {step === 2 && <Icon as={Pencil} size={16} />}
+            </Pressable>
+          )}
+        </View>
+        <StepBar step={step} />
+      </View>
+      <ScrollView
+        ref={scroll}
+        keyboardShouldPersistTaps='handled'
+        contentContainerClassName='gap-4 p-5 pb-8'
+      >
+        <Animated.View key={step} entering={Entering.duration(motion.progress)}>
+          {step === 0 && (
+            <ItemsStep
+              draft={draft}
+              mode={mode}
+              update={update}
+              leaving={leaving}
+              removeLine={removeLine}
+              finishRemove={finishRemove}
+              openLine={(target) => setLine({ line: target })}
+              openService={() => setLine({ line: blankService(), isNew: true })}
+              openNewItem={() => setItemSheet(true)}
+            />
+          )}
+          {step === 1 && (
+            <CustomerStep
+              draft={draft}
+              onPick={pickCustomer}
+              onNewCustomer={() => setCustomerSheet(true)}
+              onShowItems={() => go(0)}
+            />
+          )}
+          {step === 2 && (
+            <CheckStep
+              draft={draft}
+              mode={mode}
+              onCustomer={() => go(1)}
+              onItems={() => go(0)}
+              onLine={unlessLocked((target: Line) => setLine({ line: target }))}
+              leaving={leaving}
+              finishRemove={finishRemove}
+              onDetail={unlessLocked(setDetail)}
+              invoiceNumber={shownNumber}
+            />
+          )}
+        </Animated.View>
+        {problem && (
+          <View className='flex-row items-start gap-2'>
+            <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
+            <Text accessibilityLiveRegion='polite' className='text-red flex-1'>
+              {problem}
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+      {step === 0 && (
+        <BottomBar>
+          <View className='flex-row items-center gap-4'>
+            <View className='flex-1'>
+              <Text variant='hint'>
+                {count} {count === 1 ? 'line' : 'lines'}
+              </Text>
+              <RollingText
+                value={amount}
+                variant='title'
+                className='text-2xl leading-9'
+              />
+            </View>
+            <Button
+              className='flex-[1.3]'
+              disabled={count === 0}
+              onPress={() => go(editing ? 2 : 1)}
+            >
+              <Text numberOfLines={1} adjustsFontSizeToFit>
+                {editing ? 'Done' : 'Next: customer'}
+              </Text>
+            </Button>
+          </View>
+        </BottomBar>
+      )}
+      {step === 2 && (
+        <BottomBar>
+          <Button busy={busy} onPress={submit}>
+            <Icon as={FileText} size={22} />
+            <Text numberOfLines={1} adjustsFontSizeToFit>
+              {(editing ? 'Save changes · ' : 'Generate invoice · ') + amount}
+            </Text>
+          </Button>
+          <Text variant='hint' className='text-center text-[13px]'>
+            {editing
+              ? 'Stock moves only if you changed the items.'
+              : 'Stock goes down now. You can take payment next, or later.'}
+          </Text>
+        </BottomBar>
+      )}
+
+      <LineSheet
+        line={line?.line ?? null}
+        isNew={line?.isNew}
+        onClose={() => setLine(null)}
+        onSave={saveLine}
+        onRemove={removeLine}
+      />
+      <ItemSheet
+        open={itemSheet}
+        saveLabel='Add to stock and bill'
+        note='Goes into stock and onto this bill.'
+        onClose={() => setItemSheet(false)}
+        onSaved={(item) =>
+          update((current) => ({
+            ...current,
+            lines: addStockItem(current.lines, item),
+          }))
+        }
+      />
+      <CustomerSheet
+        open={customerSheet}
+        saveLabel='Save and use on this bill'
+        onClose={() => setCustomerSheet(false)}
+        onSaved={(customer) => pickCustomer(customerFromRecord(customer))}
+      />
+      <TextSheet
+        open={detail === 'number'}
+        title='Invoice number'
+        label='Invoice number'
+        initial={shownNumber ?? ''}
+        help={
+          invoiceNumber.last
+            ? `The last bill was #${invoiceNumber.last}.`
+            : invoiceNumber.error
+            ? `Could not load the last bill number: ${invoiceNumber.error.message}`
+            : undefined
+        }
+        validate={(value) =>
+          value.trim() ? undefined : 'Enter an invoice number.'
+        }
+        onClose={() => setDetail(null)}
+        onSave={(value) =>
+          update((current) => ({ ...current, invoiceNumber: value.trim() }))
+        }
+      />
+      <TextSheet
+        open={detail === 'discount'}
+        title='Discount'
+        label='Discount on this bill'
+        keyboard='decimal-pad'
+        initial={draft.discount ? rupeesText(draft.discount) : ''}
+        help={'Subtotal is ' + money(subtotal(draft.lines) / 100) + '.'}
+        validate={(value) => {
+          const paise = value.trim() ? parseRupees(value) : 0;
+          if (paise === null)
+            return 'Enter an amount with up to two decimal places.';
+          if (paise > subtotal(draft.lines))
+            return 'The discount cannot be more than the subtotal.';
+        }}
+        onClose={() => setDetail(null)}
+        onSave={(value) =>
+          update((current) => ({
+            ...current,
+            discount: value.trim() ? parseRupees(value)! : 0,
+          }))
+        }
+      />
+      <TextSheet
+        open={detail === 'vehicle'}
+        title='Vehicle number'
+        label='Vehicle number'
+        initial={draft.vehicleNumber}
+        onClose={() => setDetail(null)}
+        onSave={(value) =>
+          update((current) => ({
+            ...current,
+            vehicleNumber: value.trim().toUpperCase(),
+          }))
+        }
+      />
+      <TextSheet
+        open={detail === 'note'}
+        title='Note'
+        label='Note'
+        help='Kept with the bill. Not printed.'
+        multiline
+        initial={draft.notes}
+        onClose={() => setDetail(null)}
+        onSave={(value) => update((current) => ({ ...current, notes: value }))}
+      />
+      <DateSheet
+        open={detail === 'date'}
+        value={draft.invoiceDate}
+        onClose={() => setDetail(null)}
+        onSave={(invoiceDate) =>
+          update((current) => ({ ...current, invoiceDate }))
+        }
+      />
+      <Sheet
+        open={!!failure}
+        title={failure?.title ?? ''}
+        onClose={() => setFailure(undefined)}
+        footer={
+          <View className='gap-2.5'>
+            <Button busy={busy} onPress={submit}>
+              <Icon as={RotateCw} size={22} />
+              <Text>Try again</Text>
+            </Button>
+            <Button variant='secondary' onPress={() => setFailure(undefined)}>
+              <Text>Back to bill</Text>
+            </Button>
+          </View>
+        }
+      >
+        <Tile className='bg-rose rounded-full'>
+          <Icon as={TriangleAlert} size={22} className='text-red' />
+        </Tile>
+        <Text accessibilityLiveRegion='polite'>{failure?.message}</Text>
+      </Sheet>
+    </SafeAreaView>
+  );
+}

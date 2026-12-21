@@ -72,6 +72,7 @@ export function ItemSheet({
   onClose,
   onSaved,
   saveLabel = 'Save item',
+  note,
   item,
   loadError,
 }: {
@@ -79,6 +80,7 @@ export function ItemSheet({
   onClose: () => void;
   onSaved: (item: Item) => void;
   saveLabel?: string;
+  note?: string;
   item?: Item;
   loadError?: ReactNode;
 }) {
@@ -177,6 +179,11 @@ export function ItemSheet({
         onClose();
       }}
     >
+      {note && (
+        <Text variant='hint' className='-mt-3'>
+          {note}
+        </Text>
+      )}
       {loadError}
       {error && <ErrorCard error={error} retry={save} />}
       <FormField control={form.control} name='name' label='Item name' sheet />

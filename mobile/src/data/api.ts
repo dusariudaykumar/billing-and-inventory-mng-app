@@ -225,6 +225,10 @@ export const api = createApi({
       },
       providesTags: queryTags('Sales'),
     }),
+    sales: build.query<Sales, Page & { sort?: 'invoiceDate' | 'createdAt' }>({
+      query: (params) => ({ url: 'sales', params }),
+      providesTags: queryTags('Sales'),
+    }),
     billPages: build.infiniteQuery<BillPage, { search: string }, number>({
       infiniteQueryOptions: {
         initialPageParam: 1,
@@ -236,6 +240,11 @@ export const api = createApi({
         params: { ...queryArg, page: pageParam, sort: 'invoiceDate' },
       }),
       providesTags: queryTags('Sales'),
+    }),
+    lastInvoice: build.query<Sale | null, void>({
+      query: () => ({ url: 'sales', params: { page: 1, limit: 1 } }),
+      transformResponse: (data: Sales) => data.sales[0] ?? null,
+      providesTags: ['Sales'],
     }),
     invoice: build.query<Invoice, string>({
       query: (id) => ({ url: 'sales', params: { id } }),
@@ -259,7 +268,12 @@ export const api = createApi({
     }),
     addPayment: build.mutation<
       Sale,
-      { id: string; amount: number; paymentMethod: PaymentMethod }
+      {
+        id: string;
+        amount: number;
+        paymentMethod: PaymentMethod;
+        clientRequestId: string;
+      }
     >({
       query: ({ id, ...body }) => ({
         url: 'sales',
