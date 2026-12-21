@@ -36,8 +36,6 @@ import type {
   Suppliers,
 } from './types';
 
-export { conflict } from './api-error';
-
 const request = fetchBaseQuery({
   baseUrl: process.env.EXPO_PUBLIC_API_URL + '/api/',
   credentials: 'omit',

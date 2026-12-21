@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
-import { StackedRow, Tile } from '@/ui/list';
+import { StackedList, StackedRow, Tile } from '@/ui/list';
 
 /** A Home section heading with its "All …" link, which keeps a 48 dp touch target. */
 /** The note in place of an empty list; muted, so it does not read as a row of data. */
@@ -154,6 +154,7 @@ export function CollectFrom({
       />
       <Card>
         {!customers.length && <EmptyNote>No customers with dues.</EmptyNote>}
+        <StackedList>
         {customers.map((customer, index) => (
           <Fragment key={customer.id}>
             {index > 0 && <Separator />}
@@ -180,6 +181,7 @@ export function CollectFrom({
             />
           </Fragment>
         ))}
+        </StackedList>
       </Card>
     </>
   );

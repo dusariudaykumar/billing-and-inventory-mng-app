@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
-import { conflict } from '@/data/api';
+import { isChangedElsewhere } from '@/data/api-error';
 import { claimErrorSignal, isNewFailure } from './error-signal';
 
 /** The one error vibration of a failure; error cards that show the same message soon after stay silent. */
@@ -29,7 +29,7 @@ export function ErrorCard({
   retry,
   isAutomatic,
 }: {
-  error: { message?: string };
+  error: { message?: string; code?: string };
   // Leave out for a refusal that the same request would only get again.
   retry?: () => void;
   /** For work the worker did not start, such as a background check: it vibrates only when Retry fails again. */
@@ -58,7 +58,7 @@ export function ErrorCard({
       <Text accessibilityLiveRegion='polite' className='text-destructive flex-1'>
         {message}
       </Text>
-      {retry && error.message !== conflict && (
+      {retry && !isChangedElsewhere(error) && (
         <Button
           variant='secondary'
           size='sm'

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
@@ -238,9 +238,25 @@ export function TwoLineRow({
   );
 }
 
+// One answer per list: when any row's aside must leave the detail line, every row puts it on its own line.
+const AsideOwnLine = createContext<{ isOwnLine: boolean; report: () => void } | null>(null);
+
+/** Wraps the StackedRows of one card, so their asides line up. */
+export function StackedList({ children }: { children: ReactNode }) {
+  const { width, fontScale } = useWindowDimensions();
+  const [ownLineAt, setOwnLineAt] = useState('');
+  const size = width + '/' + fontScale;
+  const isOwnLine = ownLineAt === size;
+  return (
+    <AsideOwnLine.Provider value={{ isOwnLine, report: () => setOwnLineAt(size) }}>
+      {children}
+    </AsideOwnLine.Provider>
+  );
+}
+
 /**
  * A row whose title always shows whole. Line 1: the title at full width; line 2: the detail on the left and
- * the aside on the right, which moves under the detail when both do not fit.
+ * the aside on the right, or in a StackedList whose asides do not all fit there, the aside on line 3.
  */
 export function StackedRow({
   title,
@@ -255,6 +271,7 @@ export function StackedRow({
   aside?: ReactNode;
   onPress?: () => void;
 }) {
+  const list = useContext(AsideOwnLine);
   return (
     <Pressable
       disabled={!onPress}
@@ -268,7 +285,15 @@ export function StackedRow({
         <Text variant='label'>{title}</Text>
         <View className='flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1'>
           {typeof detail === 'string' ? <Text variant='hint'>{detail}</Text> : detail}
-          <View className='ml-auto'>{aside}</View>
+          <View
+            className={cn('ml-auto max-w-full', list?.isOwnLine && 'w-full items-end')}
+            // In a wrapping line a box below the first line has a y above 0.
+            onLayout={(event) => {
+              if (list && !list.isOwnLine && event.nativeEvent.layout.y > 0) list.report();
+            }}
+          >
+            {aside}
+          </View>
         </View>
       </View>
     </Pressable>

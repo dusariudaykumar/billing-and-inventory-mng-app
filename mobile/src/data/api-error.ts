@@ -9,8 +9,22 @@ export type ApiError = {
 
 export const conflict =
   'This was changed on another device. Check the newer details and save again.';
-// The server's generic stale-save refusal (lib/api-error.ts); its other 409s name what changed and stay as sent.
-const serverStaleSaveMessage = 'Changed on another device. Reload.';
+// The server sends this code with a stale save's 409 (lib/api-error.ts); its other 409s name what changed.
+const changedElsewhereCode = 'CHANGED_ON_ANOTHER_DEVICE';
+
+export function isChangedElsewhere(error: { code?: string }) {
+  return error.code === changedElsewhereCode;
+}
+
+/** No reply came, or the server's deadline (504) answered first: the write may still have been saved. */
+export function isResultUnknown(error: object) {
+  if (!('status' in error)) return false;
+  return (
+    error.status === 'FETCH_ERROR' ||
+    error.status === 'TIMEOUT_ERROR' ||
+    error.status === 504
+  );
+}
 
 export function describeError(error: FetchBaseQueryError): ApiError {
   const status =
@@ -31,14 +45,12 @@ export function describeError(error: FetchBaseQueryError): ApiError {
     typeof data.message === 'string'
       ? data.message.trim()
       : '';
-  if (status === 409 && (!serverMessage || serverMessage === serverStaleSaveMessage))
-    return { status, message: conflict };
-  if (serverMessage) {
-    const code =
-      data && typeof data === 'object' && 'code' in data && typeof data.code === 'string'
-        ? data.code
-        : undefined;
-    return { status, message: serverMessage, ...(code && { code }) };
-  }
+  const code =
+    data && typeof data === 'object' && 'code' in data && typeof data.code === 'string'
+      ? data.code
+      : undefined;
+  if (status === 409 && code === changedElsewhereCode)
+    return { status, message: conflict, code };
+  if (serverMessage) return { status, message: serverMessage, ...(code && { code }) };
   return { status, message: 'The server could not finish this. Try again.' };
 }

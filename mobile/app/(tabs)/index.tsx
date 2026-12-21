@@ -32,7 +32,7 @@ import { figuresTime, formatDate, money, indiaDay, pricePer, unbroken } from '@/
 import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { HeroAmount } from '@/ui/hero-amount';
-import { StackedRow } from '@/ui/list';
+import { StackedList, StackedRow } from '@/ui/list';
 import { LowBadge } from '@/stock/low-badge';
 import { StatusBadge } from '@/bills/status';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
@@ -97,7 +97,7 @@ export default function Home() {
     data && fulfilledTimeStamp,
     today.currentData && today.fulfilledTimeStamp,
   ].filter((time): time is number => !!time);
-  const [dateBottom, setDateBottom] = useState(0);
+  const [toCollectBottom, setToCollectBottom] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
   // Only a pull shows the spinner; a reload on return would cover whatever row is in view.
   const [isPulled, setIsPulled] = useState(false);
@@ -109,10 +109,10 @@ export default function Home() {
   useReloadOnReturn(refresh);
   const hasDues = !!data?.stats.customersWithDuesCount;
   const loadStatus = loadError && 'status' in loadError ? loadError.status : undefined;
-  const reached =
+  const reason =
     loadStatus === 'FETCH_ERROR' || loadStatus === 'TIMEOUT_ERROR'
       ? 'Could not reach the server.'
-      : 'The server had a problem.';
+      : loadError?.message || 'The server could not finish this. Try again.';
 
   return (
     <TabScreen label='New bill' iconOnly={isScrolled} onPress={newBill}>
@@ -127,19 +127,14 @@ export default function Home() {
               setIsPulled(true);
               refresh();
             }}
-            // Under the date, in the empty middle of the To collect card's top line.
-            progressViewOffset={dateBottom}
+            // React Native puts the 40 dp spinner's top 24 dp below this offset, which centres it in the gap under
+            // the To collect card, over empty card padding only.
+            progressViewOffset={Math.max(0, toCollectBottom - 36)}
           />
         }
       >
         <Header />
-        <Text
-          variant='hint'
-          onLayout={(event) => {
-            const { y, height } = event.nativeEvent.layout;
-            setDateBottom(y + height);
-          }}
-        >
+        <Text variant='hint'>
           {date.toLocaleDateString('en-IN', {
             weekday: 'long',
             day: 'numeric',
@@ -154,7 +149,7 @@ export default function Home() {
                   'Showing figures from ' +
                   figuresTime(Math.min(...shownSince), day) +
                   '. ' +
-                  reached,
+                  reason,
               }}
               retry={refresh}
             />
@@ -164,7 +159,13 @@ export default function Home() {
         {isLoading && <SkeletonRows />}
         {data && (
           <ScopedTheme theme='light'>
-            <View className={cn('bg-yellow gap-1 rounded-[22px] p-[18px]', hasDues && 'pb-2')}>
+            <View
+              className={cn('bg-yellow gap-1 rounded-[22px] p-[18px]', hasDues && 'pb-2')}
+              onLayout={(event) => {
+                const { y, height } = event.nativeEvent.layout;
+                setToCollectBottom(y + height);
+              }}
+            >
               <View className='min-h-8 flex-row items-center justify-between'>
                 <Text variant='label'>To collect</Text>
                 {hasDues && (
@@ -226,6 +227,7 @@ export default function Home() {
               {!data.lowStockItems.length && (
                 <EmptyNote>No items are running low.</EmptyNote>
               )}
+              <StackedList>
               {data.lowStockItems.map((item, index) => (
                 <Fragment key={item._id}>
                   {index > 0 && <Separator />}
@@ -241,6 +243,7 @@ export default function Home() {
                   />
                 </Fragment>
               ))}
+              </StackedList>
             </Card>
             <CollectFrom customers={data.customersWithDues} />
             <SectionTitle
@@ -250,6 +253,7 @@ export default function Home() {
             />
             <Card>
               {!data.recentSales.length && <EmptyNote>No bills yet.</EmptyNote>}
+              <StackedList>
               {data.recentSales.map((bill, index) => (
                 <Fragment key={bill._id}>
                   {index > 0 && <Separator />}
@@ -262,7 +266,7 @@ export default function Home() {
                       '#' + bill.invoiceNumber + ' · ' + unbroken(formatDate(bill.date))
                     }
                     aside={
-                      <View className='flex-row items-center gap-2'>
+                      <View className='max-w-full flex-row flex-wrap items-center justify-end gap-2'>
                         <StatusBadge status={bill.status} />
                         <Text variant='amount'>{money(bill.totalAmount)}</Text>
                       </View>
@@ -270,6 +274,7 @@ export default function Home() {
                   />
                 </Fragment>
               ))}
+              </StackedList>
             </Card>
             <Totals data={data} />
           </>

@@ -25,11 +25,11 @@ onFlowStart:
       ACTION: net-dropreply
 - tapOn: "Generate invoice · ₹3,200"
 - extendedWaitUntil:
-    visible: "Invoice not made"
+    visible: "Invoice not confirmed"
     timeout: 20000
 - assertVisible: ".*Your bill is still here\\..*"
 - assertVisible: "Back to bill"
-- takeScreenshot: B9-not-made
+- takeScreenshot: B9-not-confirmed
 - runScript:
     file: ../scripts/act.js
     env:
@@ -62,7 +62,7 @@ onFlowStart:
       ACTION: net-down
 - tapOn: "Generate invoice · ₹1,850"
 - extendedWaitUntil:
-    visible: "Invoice not made"
+    visible: "Invoice not confirmed"
     timeout: 20000
 - tapOn: "Back to bill"
 - assertVisible: "₹1,850 × 1.*"

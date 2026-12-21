@@ -47,11 +47,6 @@ export default function SignIn() {
   const [visible, setVisible] = useState(false);
   const [login, loginState] = api.useLoginMutation();
   const { isLoading, error } = loginState;
-  // A wrong password or email cannot succeed again; only a failed connection can.
-  const canRetry =
-    !!error &&
-    'status' in error &&
-    (typeof error.status !== 'number' || error.status >= 500);
   const clearError = useEffectEvent(() => {
     loginState.reset();
   });
@@ -61,6 +56,9 @@ export default function SignIn() {
   const compact = useWindowDimensions().height < 740;
   const scroll = useRef<ScrollViewInstance>(null);
   const keyboard = useRevealAboveKeyboard(scroll);
+  const passwordAndSubmit = useRef<React.ComponentRef<typeof View>>(null);
+  // While the password is typed, Sign in stays above the keyboard with it.
+  const revealPasswordAndSubmit = () => keyboard.reveal(passwordAndSubmit.current);
   // On short phones the error card pushes the submit button below the screen edge.
   useEffect(() => {
     if (error) scroll.current?.scrollToEnd();
@@ -167,6 +165,8 @@ export default function SignIn() {
               submitBehavior='submit'
               onSubmitEditing={() => form.setFocus('password')}
             />
+            <RevealFocusedInput.Provider value={revealPasswordAndSubmit}>
+            <View ref={passwordAndSubmit} className={compact ? 'gap-3' : 'gap-4'}>
             <FormField
               control={form.control}
               name='password'
@@ -189,12 +189,13 @@ export default function SignIn() {
                 </Pressable>
               }
             />
-            {error && (
-              <ErrorCard error={error} retry={canRetry ? submit : undefined} />
-            )}
+            {/* No Retry: Sign in under it sends the same request. */}
+            {error && <ErrorCard error={error} />}
             <Button disabled={disabled} busy={isLoading} onPress={submit}>
               <Text>Sign in</Text>
             </Button>
+            </View>
+            </RevealFocusedInput.Provider>
             <Text
               variant='hint'
               textBreakStrategy='balanced'
@@ -204,7 +205,7 @@ export default function SignIn() {
             </Text>
           </View>
         </RevealFocusedInput.Provider>
-        <View className='flex-row items-center justify-center gap-1.5'>
+        <View className='flex-row items-center justify-center gap-1.5 px-5'>
           <Icon as={LockKeyhole} size={16} className='text-muted-foreground' />
           <Text variant='hint' className='shrink text-[13px]'>
             You stay signed in on this phone for 7 days.

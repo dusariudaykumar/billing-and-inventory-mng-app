@@ -43,6 +43,7 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 
 ## Store picker
 
+- Before a store is chosen, a `Sign out` button at the top asks `Sign out?`, `You will need your email and password to sign in again.`, with `Cancel` and `Sign out` **(decided, VA1-025)**. After a store is chosen, the top button is `Back`.
 - `Which store are you in?`
 - `Bills, stock and customers are kept separate for each store. You can switch any time from Home.`
 - Card: store icon with `Last used` (current store) or a chevron on the top line; the full store name below it; then `Code <code>` (`Code SRD-01`); then the full address. Nothing is cut **(decided, AU009 and AU010)**.
@@ -50,12 +51,12 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 ## Home
 
 - Header: store name (a button that opens the picker), account button `More`; date line `Sunday, 20 December`.
-- To collect card: `To collect`, `₹57,880` (paise smaller and grey; dropped if the rupees fill the line), `8 customers`, `See who owes` **(decided: no Take payment button on the card; payments start from a bill or a customer)**.
+- To collect card: `To collect`, `₹57,880` (paise smaller and grey; the amount shrinks to keep them, and only when the whole figure does not fit at the smallest size it shows whole rupees, rounded half up), `8 customers`, `See who owes` **(decided: no Take payment button on the card; payments start from a bill or a customer)**.
 - Today card **(decided, from U2 fix 1)**: `Today`, `1 bill`, `₹5,740` (bills by invoice date, today in India).
 - `Sales in December`, `4 bills`, `₹19,490`, `₹7,340 more than November` in whole rupees with an up or down arrow (or `less than`, or `Same as November`; the words after the amount never break, so flows match them with `.`); chart month labels `Jul` … `Dec`. **(decided: the full month name, as in the title `Sales in December`; the dashboard API gives `Nov`, so the app maps it)**
 - `Running low`, `All stock` (opens the complete Stock list); rows lowest first: `Coupling sleeve R32`, `₹780 each`, `Out` (`600.25 pcs short` below zero, in red); each row has `Add stock`. Empty: `No items are running low.`
 - `Collect from`, `All dues`; rows: business name, `3 bills` (bills with dues), due `₹9,170 due`.
-- A refresh that fails while figures are shown: `Showing figures from 4:33 pm. Could not reach the server.` with `Retry`; for a server error (5xx) the second sentence is `The server had a problem.` (the date is added when the figures are from an earlier day).
+- A refresh that fails while figures are shown: `Showing figures from 4:33 pm. Could not reach the server.` with `Retry`; when the server answered with an error, the second part is that error's own sentence (`The server is unavailable. Please try again.` for 503) (the date is added when the figures are from an earlier day).
 - `Recent bills`, `All bills`; rows: business name, `#0030 · <date or time>`, total, status word.
 - `All time` **(decided, H7)**: `Revenue` `₹1,59,480`, `Customers` `12`, `Items` `25`, then `Paid` `₹84,200`, `Partly paid` `₹43,750`, `Not paid` `₹31,530`.
 - Button `New bill`.
@@ -154,8 +155,9 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 
 ## Generate failed
 
-- `Invoice not made`; network: `The connection dropped. No invoice was made and stock did not change. Your bill is still here.`; 503: `The server is unavailable. Your bill is still here. Trying again is safe.` **(decided)**
-- Buttons `Try again` (same request ID), `Back to bill`.
+- No reply came (no connection, a lost reply, or the server's 504 deadline): `Invoice not confirmed`, the error's own sentence, then `If the invoice was made, Try again opens it and never makes a second one. Your bill is still here.` Edit bill: `Changes not confirmed`, the error's sentence, then `Your changes are still here.` **(decided)**
+- `Invoice not made` (Edit bill: `Changes not saved`) only when the server refused or was not reached; 503: `The server is unavailable. Your bill is still here. Trying again is safe.` **(decided)**
+- Buttons `Try again` (same request ID after no reply), `Back to bill`.
 - Item removed on another device: the server's `Grinding cup was removed from stock. Reload.`; that line offers `Remove` and `Replace` **(decided)**.
 
 ## Bill saved

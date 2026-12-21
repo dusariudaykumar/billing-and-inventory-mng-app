@@ -16,7 +16,8 @@ import Pencil from 'lucide-react-native/icons/pencil';
 import FileText from 'lucide-react-native/icons/file-text';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
-import { api, conflict } from '@/data/api';
+import { api } from '@/data/api';
+import { isChangedElsewhere, isResultUnknown } from '@/data/api-error';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { CreatedInvoice, Sale } from '@/data/types';
 import { money } from '@/format';
@@ -67,16 +68,7 @@ const undoMilliseconds = 5000;
 // What the failure sheet offers: only a failure that sending again can cure offers Try again.
 type FailureAction = 'tryAgain' | 'changeNumber' | 'backToBill';
 type Failure = { title: string; message: string; action: FailureAction };
-type ApiError = { status: unknown; message: string };
-
-// The request may have been saved: no reply came, or the server's deadline answered first.
-function isResultUnknown(error: ApiError) {
-  return (
-    error.status === 'FETCH_ERROR' ||
-    error.status === 'TIMEOUT_ERROR' ||
-    error.status === 503
-  );
-}
+type ApiError = { status: unknown; message: string; code?: string };
 
 function isUsedInvoiceNumber(error: ApiError) {
   return (
@@ -93,15 +85,20 @@ function canSendAgain(error: ApiError) {
   );
 }
 
-function toApiError(error: { status?: unknown; message?: string }): ApiError {
+function toApiError(error: {
+  status?: unknown;
+  message?: string;
+  code?: string;
+}): ApiError {
   return {
     status: 'status' in error ? error.status : 'CUSTOM_ERROR',
     message: error.message ?? 'The bill was not saved. Try again.',
+    code: error.code,
   };
 }
 
 const pendingFailure: Failure = {
-  title: 'Invoice not made',
+  title: 'Invoice not confirmed',
   message:
     'The last Generate got no reply, so the invoice may already be made. Try again opens it, or makes it once. Your bill is still here.',
   action: 'tryAgain',
@@ -390,7 +387,7 @@ export function BillFlow({
         go(0);
         return null;
       }
-      if (editing && error.message === conflict) {
+      if (editing && isChangedElsewhere(error)) {
         onReload?.(error.message);
         return null;
       }
@@ -410,10 +407,10 @@ export function BillFlow({
     }
     if (isResultUnknown(error)) {
       return {
-        title,
+        title: editing ? 'Changes not confirmed' : 'Invoice not confirmed',
         message: editing
           ? `${error.message} Your changes are still here.`
-          : `${error.message} If the invoice was made before the connection dropped, Try again opens it and never makes a second one. Your bill is still here.`,
+          : `${error.message} If the invoice was made, Try again opens it and never makes a second one. Your bill is still here.`,
         action: 'tryAgain',
       };
     }
@@ -457,7 +454,10 @@ export function BillFlow({
     changes: PriceChangeInput[],
     request: () => Promise<
       | { data: Saved; error?: undefined }
-      | { data?: undefined; error: { status?: unknown; message?: string } }
+      | {
+          data?: undefined;
+          error: { status?: unknown; message?: string; code?: string };
+        }
     >,
     onSaved: ((saved: Saved, changes: PriceChangeInput[]) => void) | undefined
   ) {

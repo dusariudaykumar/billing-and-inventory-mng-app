@@ -17,6 +17,7 @@ import CreditCard from 'lucide-react-native/icons/credit-card';
 import Landmark from 'lucide-react-native/icons/landmark';
 import type { LucideIcon } from 'lucide-react-native';
 import { api } from '@/data/api';
+import { isResultUnknown } from '@/data/api-error';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Invoice, InvoiceStatus, PaymentMethod } from '@/data/types';
 import { money, toPaise } from '@/format';
@@ -63,13 +64,6 @@ function customerDuesOf(invoice: Invoice) {
       (bill) => bill.id !== invoice._id && bill.dueAmount > 0,
     ).length,
   };
-}
-
-// No reply, or the server's deadline answered first: the payment may already be saved.
-function isResultUnknown(status: unknown) {
-  return (
-    status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR' || status === 503
-  );
 }
 
 const largestAmountSize = 48;
@@ -177,8 +171,7 @@ export default function TakePayment() {
     sending.current = false;
     if (outcome.error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const status = 'status' in outcome.error ? outcome.error.status : null;
-      if (isResultUnknown(status)) {
+      if (isResultUnknown(outcome.error)) {
         setProblem(
           'The payment may already be saved. Tap Try again to check it safely.',
         );

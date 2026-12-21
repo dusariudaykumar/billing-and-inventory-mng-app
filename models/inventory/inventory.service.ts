@@ -1,6 +1,7 @@
 import escapeRegExp from 'lodash/escapeRegExp';
 import {
   ApiRequestError,
+  CHANGED_ON_ANOTHER_DEVICE_CODE,
   CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
 } from '@/lib/api-error';
 import {
@@ -126,7 +127,11 @@ export const updateInventoryItem = async (
 
   const exists = await Inventory.exists({ _id: id, storeId });
   if (!exists) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
-  throw new ApiRequestError(409, CHANGED_ON_ANOTHER_DEVICE_MESSAGE);
+  throw new ApiRequestError(
+      409,
+      CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
+      CHANGED_ON_ANOTHER_DEVICE_CODE
+    );
 };
 
 const KEPT_STOCK_REQUEST_IDS = 50;
