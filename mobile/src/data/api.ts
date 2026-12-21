@@ -30,6 +30,11 @@ import type {
   CustomerInput,
   CustomerDetails,
   UnpaidInvoices,
+  CustomerPage,
+  DueFilter,
+  Supplier,
+  SupplierInput,
+  Suppliers,
 } from './types';
 
 const request = fetchBaseQuery({
@@ -44,23 +49,25 @@ export const conflict = 'Changed on another device. Reload.';
 function describeError(error: FetchBaseQueryError): ApiError {
   const status =
     error.status === 'PARSING_ERROR' ? error.originalStatus : error.status;
-  if (status === 409) return { status, message: conflict };
-  if (status === 503)
-    return { status, message: 'The server is unavailable. Please try again.' };
   if (typeof status !== 'number')
     return {
       status,
       message: 'Could not reach the server. Check your connection.',
     };
   const data = error.data;
-  const message =
+  if (
     data &&
     typeof data === 'object' &&
     'message' in data &&
-    typeof data.message === 'string'
-      ? data.message
-      : `The request failed (HTTP ${status}).`;
-  return { status, message };
+    typeof data.message === 'string' &&
+    data.message.trim()
+  ) {
+    return { status, message: data.message };
+  }
+  if (status === 409) return { status, message: conflict };
+  if (status === 503)
+    return { status, message: 'The server is unavailable. Please try again.' };
+  return { status, message: `The request failed (HTTP ${status}).` };
 }
 
 const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
@@ -116,6 +123,33 @@ export const invoiceTags = [...saleTags, 'Inventory'] as const;
 const itemTags = ['Inventory', 'Dashboard'] as const;
 type Update<T> = { id: string; updatedAt: string } & Partial<T>;
 
+function customerPages(filter: DueFilter) {
+  return {
+    infiniteQueryOptions: {
+      initialPageParam: 1,
+      getNextPageParam: ({ currentPage, totalPages }: CustomerPage) =>
+        currentPage < totalPages ? currentPage + 1 : undefined,
+    },
+    query: ({
+      queryArg,
+      pageParam,
+    }: {
+      queryArg: { search: string };
+      pageParam: number;
+    }) => ({
+      url: 'customers',
+      params: {
+        search: queryArg.search || undefined,
+        filter,
+        withDues: true,
+        page: pageParam,
+        limit: 25,
+      },
+    }),
+    providesTags: ['Customers' as const],
+  };
+}
+
 type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> &
   (
     | Pick<InvoiceInput, 'items' | 'totalAmount'>
@@ -140,7 +174,7 @@ export const api = createApi({
   baseQuery,
   refetchOnMountOrArgChange: true,
   refetchOnFocus: true,
-  tagTypes: [...invoiceTags, 'Offline'],
+  tagTypes: [...invoiceTags, 'Offline', 'Suppliers'],
   endpoints: (build) => ({
     version: build.query<UpdateInfo | null, string>({ queryFn: checkVersion }),
     login: build.mutation<Login, Credentials>({
@@ -262,7 +296,10 @@ export const api = createApi({
       }),
       invalidatesTags: itemTags,
     }),
-    addStock: build.mutation<Item, { id: string; addQuantity: number }>({
+    addStock: build.mutation<
+      Item,
+      { id: string; addQuantity: number; clientRequestId: string }
+    >({
       query: ({ id, ...body }) => ({
         url: 'inventory',
         method: 'PATCH',
@@ -279,6 +316,14 @@ export const api = createApi({
       query: (params) => ({ url: 'customers', params }),
       providesTags: queryTags('Customers'),
     }),
+    owingCustomers: build.infiniteQuery<
+      CustomerPage,
+      { search: string },
+      number
+    >(customerPages('due')),
+    allCustomers: build.infiniteQuery<CustomerPage, { search: string }, number>(
+      customerPages('all')
+    ),
     customer: build.query<CustomerDetails, string>({
       query: (id) => ({ url: 'customers', params: { id } }),
       providesTags: queryTags('Customers'),
@@ -309,6 +354,39 @@ export const api = createApi({
     deleteCustomer: build.mutation<void, string>({
       query: (id) => ({ url: 'customers', method: 'DELETE', params: { id } }),
       invalidatesTags: saleTags,
+    }),
+    suppliers: build.infiniteQuery<Suppliers, { search: string }, number>({
+      infiniteQueryOptions: {
+        initialPageParam: 1,
+        getNextPageParam: ({ currentPage, totalPages }) =>
+          currentPage < totalPages ? currentPage + 1 : undefined,
+      },
+      query: ({ queryArg, pageParam }) => ({
+        url: 'suppliers',
+        params: {
+          search: queryArg.search || undefined,
+          page: pageParam,
+          limit: 25,
+        },
+      }),
+      providesTags: ['Suppliers'],
+    }),
+    createSupplier: build.mutation<Supplier, SupplierInput>({
+      query: (body) => ({ url: 'suppliers', method: 'POST', body }),
+      invalidatesTags: ['Suppliers'],
+    }),
+    updateSupplier: build.mutation<Supplier, { id: string } & SupplierInput>({
+      query: ({ id, ...body }) => ({
+        url: 'suppliers',
+        method: 'PUT',
+        params: { id },
+        body,
+      }),
+      invalidatesTags: ['Suppliers'],
+    }),
+    deleteSupplier: build.mutation<void, string>({
+      query: (id) => ({ url: 'suppliers', method: 'DELETE', params: { id } }),
+      invalidatesTags: ['Suppliers'],
     }),
   }),
 });

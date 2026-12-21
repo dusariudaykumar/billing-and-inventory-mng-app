@@ -1,4 +1,5 @@
 import { configureStore, isFulfilled, type Middleware } from '@reduxjs/toolkit';
+import type { InfiniteData } from '@reduxjs/toolkit/query';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { Provider } from 'react-redux';
@@ -12,7 +13,18 @@ const cachedQueries = new Set([
   'billPages',
   'inventory',
   'customers',
+  'owingCustomers',
+  'allCustomers',
+  'suppliers',
 ]);
+
+/** Endless lists keep only their first page, as plain lists do. */
+function firstPage(value: unknown) {
+  if (!value || typeof value !== 'object' || !('pageParams' in value))
+    return value;
+  const { pages, pageParams } = value as InfiniteData<unknown, unknown>;
+  return { pages: pages.slice(0, 1), pageParams: pageParams.slice(0, 1) };
+}
 
 function createStore(session: Session | null) {
   const persist: Middleware =
@@ -37,9 +49,7 @@ function createStore(session: Session | null) {
           JSON.stringify({
             endpointName,
             arg: originalArgs,
-            value: api.endpoints.billPages.matchFulfilled(action)
-              ? { pages: [action.payload.pages[0]], pageParams: [1] }
-              : action.payload,
+            value: firstPage(action.payload),
           })
         );
       }

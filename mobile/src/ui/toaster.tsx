@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { Toaster as SonnerToaster, toast } from 'sonner-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useResolveClassNames } from 'uniwind';
+import { motion } from './motion';
 
-export function Toaster() {
+// Screens without the tab bar and FAB send toasts here, so they sit low and leave the screen's buttons free.
+export const stackToaster = 'stack';
+
+type ToastOptions = Parameters<typeof toast>[1];
+
+export function Toaster({ id }: { id?: typeof stackToaster }) {
+  const insets = useSafeAreaInsets();
   const toastStyle = useResolveClassNames('bg-foreground rounded-2xl min-h-[54px] px-4');
   const title = useResolveClassNames('font-body text-base text-white');
   const action = useResolveClassNames('bg-transparent');
@@ -11,8 +19,9 @@ export function Toaster() {
   const positioner = useResolveClassNames('h-16');
   return (
     <SonnerToaster
+      id={id}
       position='bottom-center'
-      offset={212}
+      offset={id ? insets.bottom + 16 : 212}
       icons={{ info: null }}
       positionerStyle={positioner}
       duration={5000}
@@ -27,14 +36,33 @@ export function Toaster() {
   );
 }
 
+// On list screens a bottom toast covers the rows the worker taps next.
+export const overHeader: ToastOptions = { position: 'top-center' };
+
 // On Android a toast created while a sheet's Modal window is up never becomes visible, so it waits for the sheet to close.
-export function useToastAfterSheet(open: boolean) {
-  const pending = useRef<string | null>(null);
+export function useToastAfterSheet(open: boolean, toasterId?: typeof stackToaster) {
+  const pending = useRef<{ message: string; options?: ToastOptions } | null>(null);
   useEffect(() => {
     if (open || !pending.current) return;
-    toast(pending.current);
+    toast(pending.current.message, { ...pending.current.options, toasterId });
     pending.current = null;
-  }, [open]);
+  }, [open, toasterId]);
+  return (message: string, options?: ToastOptions) => {
+    pending.current = { message, options };
+  };
+}
+
+// For a sheet that is its own route. Android gives no Modal dismiss callback, and a toast that animates while
+// the sheet's window is destroyed crashes the app in dispatchDraw, so the toast starts after the window is gone.
+export function useToastOnUnmount(toasterId?: typeof stackToaster) {
+  const pending = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      const message = pending.current;
+      if (message) setTimeout(() => toast(message, { toasterId }), motion.slide);
+    },
+    [toasterId]
+  );
   return (message: string) => {
     pending.current = message;
   };

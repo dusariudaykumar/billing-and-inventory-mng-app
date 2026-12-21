@@ -28,6 +28,7 @@ export const getDashboardData = async (
         totalDue: dashboardData.totalDue,
         totalCustomers: dashboardData.totalCustomers,
         totalItems: dashboardData.totalItems,
+        customersWithDuesCount: dashboardData.customersWithDuesCount,
       },
       customersWithDues: dashboardData.customersWithDues,
       monthlySalesData: dashboardData.monthlySalesData,
