@@ -27,15 +27,17 @@ function BillRow({
       accessibilityRole='button'
       onPress={() => router.push(`/bills/${id}`)}
       android_ripple={{ color: '#80808033' }}
-      className='min-h-[66px] flex-row items-center gap-3 px-4 py-3'
+      className='min-h-[66px] flex-row flex-wrap items-center gap-3 px-4 py-3'
     >
-      <View className='flex-1 gap-0.5'>
+      <View className='min-w-[50%] flex-1 gap-0.5'>
         <Text variant='label' numberOfLines={1}>
           {title}
         </Text>
-        <Text variant='hint'>{children}</Text>
+        <Text variant='hint' numberOfLines={1}>
+          {children}
+        </Text>
       </View>
-      {trailing}
+      <View className='ml-auto shrink-0'>{trailing}</View>
     </Pressable>
   );
 }
@@ -79,13 +81,13 @@ export function DueBills({
                   </Button>
                 }
               >
-                Bill {money(bill.totalAmount)} ·{' '}
                 <Text
                   variant='hint'
                   className={notPaid ? 'text-red' : 'text-orange'}
                 >
                   {notPaid ? 'not paid' : money(bill.dueAmount) + ' due'}
                 </Text>
+                {' · Bill ' + money(bill.totalAmount)}
               </BillRow>
             </View>
           );

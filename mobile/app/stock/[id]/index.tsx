@@ -92,18 +92,18 @@ function Details({ item, loadError }: ItemState) {
         </View>
         {loadError}
         {low && <LowBadge value={inStock} />}
-        <Text variant='title'>{name}</Text>
+        <Text variant='title' numberOfLines={2}>
+          {name}
+        </Text>
         <Card className='items-center gap-2 p-4'>
           <Text variant='hint' className='text-muted-foreground'>
             In stock
           </Text>
-          <View className='max-w-full flex-row items-baseline gap-2'>
+          <View className='max-w-full flex-row flex-wrap items-baseline justify-center gap-x-2'>
             <Text
               variant='title'
-              numberOfLines={1}
-              adjustsFontSizeToFit
               className={cn(
-                'shrink text-[60px] leading-[76px]',
+                'text-[60px] leading-[76px]',
                 inStock <= 0 ? 'text-destructive' : low && 'text-amber'
               )}
             >
@@ -116,9 +116,9 @@ function Details({ item, loadError }: ItemState) {
           <Text variant='hint' className='text-muted-foreground text-center'>
             Items below {lowThreshold} show on Home under Running low.
           </Text>
-          <View className='mt-2 flex-row gap-3'>
+          <View className='mt-2 flex-row flex-wrap gap-3'>
             <Button
-              className='flex-[1.3] px-2'
+              className='grow'
               onPress={() => router.push(path + '/adjust')}
             >
               <Icon as={Plus} size={20} className='text-primary-foreground' />
@@ -126,7 +126,7 @@ function Details({ item, loadError }: ItemState) {
             </Button>
             <Button
               variant='secondary'
-              className='flex-1 px-2'
+              className='grow'
               onPress={() => router.push(path + '/adjust?mode=remove')}
             >
               <Icon as={Minus} size={20} />

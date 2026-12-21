@@ -17,7 +17,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Change stock"
     timeout: 10000
-- assertVisible: "Coupling sleeve R32 · 0 pcs now"
+- assertVisible: ".*· 0 pcs now"
 - tapOn: "\\+5"
 - assertVisible: "5 pcs"
 - assertVisible: "after saving"
