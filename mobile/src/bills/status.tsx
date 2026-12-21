@@ -1,34 +1,22 @@
-import { Text } from 'react-native';
+import { Badge } from '@/components/ui/badge';
 import type { InvoiceStatus } from '@/data/types';
-import { color, ui } from '@/ui/theme';
+import { cn } from '@/lib/utils';
+import { PaymentStatus } from '@/ui/payment-status';
 
-const chips = {
-  Paid: { label: 'Paid', color: color.green, backgroundColor: color.mint },
-  'Partially Paid': {
-    label: 'Partly paid',
-    color: color.orange,
-    backgroundColor: color.peach,
-  },
-  Unpaid: { label: 'Not paid', color: color.red, backgroundColor: color.rose },
-};
+const badges = {
+  Paid: { variant: 'success', className: '', text: '' },
+  'Partially Paid': { variant: 'default', className: 'bg-peach', text: '' },
+  Unpaid: { variant: 'destructive', className: '', text: 'text-red' },
+} as const;
 
-export function BillStatus({ status }: { status: InvoiceStatus }) {
-  const { label, ...style } = chips[status];
+export function StatusBadge({ status }: { status: InvoiceStatus }) {
+  const { variant, className, text } = badges[status];
   return (
-    <Text
-      numberOfLines={1}
-      style={[
-        ui.label,
-        style,
-        {
-          fontSize: 13,
-          paddingVertical: 3,
-          paddingHorizontal: 9,
-          borderRadius: 16,
-        },
-      ]}
-    >
-      {label}
-    </Text>
+    <Badge variant={variant} className={cn('py-[3px]', className)}>
+      <PaymentStatus
+        status={status}
+        className={cn('font-label leading-[18px]', text)}
+      />
+    </Badge>
   );
 }
