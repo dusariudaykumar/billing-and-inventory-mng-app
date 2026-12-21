@@ -1,9 +1,10 @@
+import { sendErrorResponse } from '@/lib/api-error';
 import { InvoiceStatus } from '@/interfaces/response.interface';
+import { generateCustomerId } from '@/lib/generateCustomerId';
 import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import Sales from '@/models/sales/sales.modal';
 import { getUnpaidInvoicesByCustomerId } from '@/models/sales/sales.service';
-import logger from 'lib/logger';
 import _ from 'lodash';
 import {
   createCustomer,
@@ -56,11 +57,7 @@ export const getCustomersHandler = async (
     );
     return res.status(200).json({ success: true, data: customers });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -103,7 +100,17 @@ export const createCustomerHandler = async (
     );
 
     if (!isExist) {
-      const newCustomer = await createCustomer(storeObjectId, payload);
+      const customerID =
+        payload.customerID ||
+        (await generateCustomerId(
+          payload.name,
+          payload.contactDetails.phone ?? '',
+          payload.companyName
+        ));
+      const newCustomer = await createCustomer(storeObjectId, {
+        ...payload,
+        customerID,
+      });
       return res.status(201).send({ success: true, data: newCustomer });
     }
 
@@ -111,11 +118,7 @@ export const createCustomerHandler = async (
       .status(400)
       .send({ success: false, message: 'Customer already exists' });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -220,11 +223,7 @@ export const getCustomerDetailsHandler = async (
       data: customerData,
     });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -269,11 +268,7 @@ export const updateCustomerHandler = async (
     );
     return res.status(200).json({ success: true, data: updatedCustomer });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -315,11 +310,7 @@ export const deleteCustomerHandler = async (
       .status(200)
       .json({ success: true, message: 'Customer deleted successfully' });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };
 
@@ -372,10 +363,6 @@ export const getCustomerUnpaidInvoicesHandler = async (
       },
     });
   } catch (error) {
-    logger(error);
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Customers API Error:');
   }
 };

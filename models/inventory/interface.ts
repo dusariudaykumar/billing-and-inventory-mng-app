@@ -10,6 +10,8 @@ export interface Inventory {
   isActive: boolean;
 }
 
-export interface InventoryDoc extends Inventory, Document {}
+export interface InventoryDoc extends Inventory, Document {
+  stockRequestIds?: string[];
+}
 
 export type InventoryModel = Model<InventoryDoc>;

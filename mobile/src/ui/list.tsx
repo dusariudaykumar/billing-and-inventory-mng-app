@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { color, ui } from './theme';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
 
 export function ListRow({
   title,
@@ -20,24 +21,16 @@ export function ListRow({
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       onPress={onPress}
-      android_ripple={{ color: color.line }}
-      style={[
-        ui.row,
-        {
-          minHeight: 66,
-          paddingHorizontal: 16,
-          paddingVertical: 12,
-          backgroundColor: color.white,
-        },
-      ]}
+      android_ripple={{ color: '#80808033' }}
+      className='bg-card min-h-[66px] flex-row items-center gap-3 px-4 py-3'
     >
       {leading}
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={ui.label} numberOfLines={1}>
+      <View className='flex-1 gap-0.5'>
+        <Text variant='label' numberOfLines={1}>
           {title}
         </Text>
         {subtitle && (
-          <Text style={ui.hint} numberOfLines={1}>
+          <Text variant='hint' numberOfLines={1}>
             {subtitle}
           </Text>
         )}
@@ -47,6 +40,21 @@ export function ListRow({
   );
 }
 
-export function Divider() {
-  return <View style={{ height: 1, backgroundColor: color.line }} />;
+export function Tile({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <View
+      className={cn(
+        'bg-muted size-[42px] items-center justify-center rounded-xl',
+        className
+      )}
+    >
+      {children}
+    </View>
+  );
 }

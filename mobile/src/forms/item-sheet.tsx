@@ -1,41 +1,70 @@
-import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, Text, View } from 'react-native';
-import { money, toPaise } from '@/format';
-import { api, conflict } from '@/data/api';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Keyboard, View } from 'react-native';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { isKg, money, toPaise, unitLabel } from '@/format';
+import { api } from '@/data/api';
 import type { Item } from '@/data/types';
-import { quantityError, stockUnit } from '@/stock/quantity';
-import { Button, Field } from '@/ui/controls';
+import { isPieces, quantityError } from '@/stock/quantity';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Text } from '@/components/ui/text';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ErrorCard } from '@/ui/feedback';
+import { FormField } from '@/ui/form-field';
 import { Sheet } from '@/ui/sheet';
-import { color, ui } from '@/ui/theme';
 
-const initial = {
+const price = z
+  .string()
+  .trim()
+  .refine(
+    (value) =>
+      /^\d+(\.\d{1,2})?$/.test(value) &&
+      Number(value) > 0 &&
+      Number.isSafeInteger(toPaise(Number(value))),
+    'Enter a price above zero with up to two decimal places.'
+  );
+
+const schema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter an item name.'),
+    sellingPrice: price,
+    purchasePrice: price,
+    units: z.string(),
+    quantity: z.string().trim(),
+  })
+  .superRefine(({ quantity, units }, context) => {
+    const message = quantity && quantityError(quantity, units);
+    if (message) {
+      context.addIssue({ code: 'custom', path: ['quantity'], message });
+    }
+  });
+type ItemForm = z.input<typeof schema>;
+type SubmitValues = z.output<typeof schema>;
+
+const empty: ItemForm = {
   name: '',
   sellingPrice: '',
   purchasePrice: '',
   units: 'Piece',
   quantity: '',
 };
-const editDrafts = new WeakMap<Item, typeof initial>();
 
-function fieldsFor(item: Item) {
+// An old item sold by "L" or "can" keeps its unit as a third choice.
+function unitOption(units: string) {
+  if (isKg(units)) return 'KG';
+  return isPieces(units) ? 'Piece' : units;
+}
+
+function valuesOf(item: Item): ItemForm {
   return {
     name: item.name,
     sellingPrice: String(item.sellingPrice),
     purchasePrice: String(item.purchasePrice),
-    units: item.units,
+    units: unitOption(item.units),
     quantity: '',
   };
-}
-
-function priceError(value: string) {
-  if (
-    !/^\d+(\.\d{1,2})?$/.test(value) ||
-    Number(value) <= 0 ||
-    !Number.isSafeInteger(Math.round(Number(value) * 100))
-  ) {
-    return 'Enter a price above zero with up to two decimal places.';
-  }
 }
 
 export function ItemSheet({
@@ -51,81 +80,81 @@ export function ItemSheet({
   onSaved: (item: Item) => void;
   saveLabel?: string;
   item?: Item;
-  loadError?: React.ReactNode;
+  loadError?: ReactNode;
 }) {
   const saving = useRef(false);
   useEffect(() => {
     if (!open) saving.current = false;
   }, [open]);
-  const [fields, setFields] = useState(() =>
-    item ? editDrafts.get(item) ?? fieldsFor(item) : initial
-  );
-  const [loaded, setLoaded] = useState(item);
-  const [reloaded, setReloaded] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const form = useForm<ItemForm>({
+    resolver: zodResolver(schema),
+    defaultValues: item ? valuesOf(item) : empty,
+  });
   const [create, creating] = api.useCreateItemMutation();
   const [update, updating] = api.useUpdateItemMutation();
   const { isLoading, error, reset } = item ? updating : creating;
-  const stale = error?.message === conflict;
+  const [filledFrom, setFilledFrom] = useState(item);
+  // Set when a save was refused because another device changed the item first.
+  const [conflict, setConflict] = useState<{ from: string; message: string }>();
+  const reloaded =
+    conflict && item && item.updatedAt !== conflict.from ? item : undefined;
+  // The version the form shows; a save sends its updatedAt.
+  const loaded = reloaded ?? filledFrom;
   useEffect(() => {
-    if (item && stale && loaded?.updatedAt !== item.updatedAt) {
-      setFields(fieldsFor(item));
-      setLoaded(item);
-      setReloaded(true);
-      reset();
-      setSubmitted(false);
-    }
-  }, [item, stale, loaded, reset]);
-  const unit = stockUnit(fields.units);
-  const errors = {
-    name: fields.name.trim() ? '' : 'Enter an item name.',
-    sellingPrice: priceError(fields.sellingPrice),
-    purchasePrice: priceError(fields.purchasePrice),
-    quantity: fields.quantity
-      ? quantityError(fields.quantity, unit)
-      : undefined,
-  };
-
-  const price = toPaise(Number(fields.sellingPrice));
-  const profit = price - toPaise(Number(fields.purchasePrice));
-  function field(key: keyof typeof errors) {
-    return {
-      sheet: true,
-      value: fields[key],
-      error: submitted ? errors[key] : undefined,
-      onChangeText: (value: string) =>
-        setFields((previous) => ({ ...previous, [key]: value })),
-    };
+    if (reloaded) form.reset(valuesOf(reloaded));
+  }, [reloaded, form]);
+  const [sellingPrice, purchasePrice, units] = useWatch({
+    control: form.control,
+    name: ['sellingPrice', 'purchasePrice', 'units'],
+  });
+  const unitChoices = ['Piece', 'KG'];
+  if (loaded && !unitChoices.includes(unitOption(loaded.units))) {
+    unitChoices.push(loaded.units);
   }
+  const pricesValid =
+    price.safeParse(sellingPrice).success &&
+    price.safeParse(purchasePrice).success;
+  const selling = toPaise(Number(sellingPrice));
+  const profit = selling - toPaise(Number(purchasePrice));
 
-  async function save() {
-    Keyboard.dismiss();
-    setSubmitted(true);
-    if (saving.current || Object.values(errors).some(Boolean)) return;
+  async function submitValues(values: SubmitValues) {
+    if (saving.current) return;
     saving.current = true;
-    setReloaded(false);
+    setFilledFrom(loaded);
+    setConflict(undefined);
     const details = {
-      name: fields.name.trim(),
-      units: fields.units,
-      sellingPrice: Number(fields.sellingPrice),
-      purchasePrice: Number(fields.purchasePrice),
+      name: values.name.trim(),
+      sellingPrice: Number(values.sellingPrice),
+      purchasePrice: Number(values.purchasePrice),
     };
     const result = loaded
       ? await update({
           id: loaded._id,
           updatedAt: loaded.updatedAt,
           ...details,
+          ...(values.units !== unitOption(loaded.units) && {
+            units: values.units,
+          }),
         })
-      : await create({ ...details, quantity: Number(fields.quantity) });
+      : await create({
+          ...details,
+          units: values.units,
+          quantity: Number(values.quantity || 0),
+        });
     if (!result.data) {
+      if (loaded && 'status' in result.error && result.error.status === 409) {
+        setConflict({ from: loaded.updatedAt, message: result.error.message });
+        reset();
+      }
       saving.current = false;
       return;
     }
-    if (loaded) editDrafts.delete(loaded);
-    else setFields(initial);
-    setSubmitted(false);
+    if (!loaded) form.reset(empty);
     onSaved(result.data);
     onClose();
+  }
+  function save() {
+    void form.handleSubmit(submitValues)();
   }
 
   return (
@@ -133,97 +162,98 @@ export function ItemSheet({
       open={open}
       title={item ? 'Edit item' : 'New item'}
       busy={isLoading}
-      footer={<Button label={saveLabel} onPress={save} busy={isLoading} />}
+      footer={
+        <Button
+          busy={isLoading}
+          onPress={() => {
+            Keyboard.dismiss();
+            save();
+          }}
+        >
+          <Text>{saveLabel}</Text>
+        </Button>
+      }
       onClose={() => {
-        if (loaded) editDrafts.set(loaded, fields);
         reset();
         onClose();
       }}
     >
       {loadError}
-      {reloaded && (
-        <Text
-          style={[ui.body, { color: color.red }]}
-          accessibilityLiveRegion='polite'
-        >
-          {conflict}
+      {conflict && (
+        <Text accessibilityLiveRegion='polite' className='text-destructive'>
+          {conflict.message}
         </Text>
       )}
       {error && <ErrorCard error={error} retry={save} />}
-      <Field label='Item name' {...field('name')} />
-      <View style={[ui.row, { alignItems: 'flex-start' }]}>
-        <View style={{ flex: 1 }}>
-          <Field
+      <FormField control={form.control} name='name' label='Item name' sheet />
+      <View className='flex-row items-start gap-3'>
+        <View className='flex-1'>
+          <FormField
+            control={form.control}
+            name='sellingPrice'
             label='Selling price'
             prefix='₹'
             keyboardType='decimal-pad'
-            {...field('sellingPrice')}
+            sheet
           />
         </View>
-        <View style={{ flex: 1 }}>
-          <Field
+        <View className='flex-1'>
+          <FormField
+            control={form.control}
+            name='purchasePrice'
             label='Buying price'
             prefix='₹'
             keyboardType='decimal-pad'
-            {...field('purchasePrice')}
+            sheet
           />
         </View>
       </View>
-      {!errors.sellingPrice && !errors.purchasePrice ? (
+      {pricesValid ? (
         <Text
-          style={[ui.hint, { color: profit < 0 ? color.red : color.green }]}
+          variant='hint'
+          className={profit < 0 ? 'text-destructive' : 'text-green'}
         >
-          Profit {money(profit / 100)} per {unit === 'pcs' ? 'piece' : unit} (
-          {Math.round((profit * 100) / price)}%)
+          Profit {money(profit / 100)} per{' '}
+          {isPieces(units) ? 'piece' : unitLabel(units)} (
+          {Math.round((profit * 100) / selling)}%)
         </Text>
       ) : (
-        <Text style={ui.hint}>Buying price is not printed on bills.</Text>
+        <Text variant='hint'>Buying price is not printed on bills.</Text>
       )}
-      <Text style={ui.label}>Sold by</Text>
-      <View style={[ui.row, { gap: 6, flexWrap: 'wrap' }]}>
-        {['Piece', 'KG'].map((units) => {
-          const selected = unit === stockUnit(units);
-          return (
-            <Pressable
-              key={units}
-              accessibilityRole='radio'
-              accessibilityState={{ checked: selected }}
-              onPress={() => setFields({ ...fields, units })}
-              style={[
-                ui.card,
-                {
-                  backgroundColor: selected ? color.ink : color.white,
-                  minHeight: 44,
-                  borderRadius: 12,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  paddingHorizontal: 10,
-                  flexGrow: 1,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  ui.label,
-                  { fontSize: 14, color: selected ? color.white : color.ink },
-                ]}
-              >
-                {units}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      {item ? (
-        <Text style={ui.hint}>Old bills keep their names and prices.</Text>
-      ) : (
-        <Field
-          label={
-            fields.units === 'Piece' ? 'Pieces in stock now' : 'KG in stock now'
+      <Label className='text-foreground text-base'>Sold by</Label>
+      <ToggleGroup
+        type='single'
+        variant='outline'
+        value={units}
+        onValueChange={(value) => {
+          if (value) {
+            form.setValue('units', value);
+            if (form.formState.isSubmitted) void form.trigger('quantity');
           }
+        }}
+        className='gap-1.5'
+      >
+        {unitChoices.map((option) => (
+          <ToggleGroupItem
+            key={option}
+            value={option}
+            accessibilityLabel={option}
+            className='flex-1 rounded-xl border'
+          >
+            <Text>{option}</Text>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {item ? (
+        <Text variant='hint'>Old bills keep their names and prices.</Text>
+      ) : (
+        <FormField
+          control={form.control}
+          name='quantity'
+          label={units === 'KG' ? 'KG in stock now' : 'Pieces in stock now'}
           placeholder='0'
-          keyboardType={unit === 'pcs' ? 'number-pad' : 'decimal-pad'}
-          {...field('quantity')}
+          keyboardType={units === 'KG' ? 'decimal-pad' : 'number-pad'}
+          sheet
         />
       )}
     </Sheet>

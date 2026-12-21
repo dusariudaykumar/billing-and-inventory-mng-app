@@ -1,9 +1,17 @@
 import { type ReactNode } from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
+import { SafeAreaView as RNSafeAreaView } from 'react-native-safe-area-context';
+import { withUniwind } from 'uniwind';
 import Plus from 'lucide-react-native/icons/plus';
 import { router } from 'expo-router';
-import { Button } from './controls';
-import { ui } from './theme';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+
+export const SafeAreaView = withUniwind(RNSafeAreaView);
+
+// Room under the last row so its buttons sit above the floating action button.
+export const fabClearance = 'pb-28';
 
 export function newBill() {
   router.push('/bill/new');
@@ -19,15 +27,14 @@ export function TabScreen({
   onPress: () => void;
 }) {
   return (
-    <SafeAreaView edges={['top']} style={ui.screen}>
+    <SafeAreaView edges={['top']} className='bg-background flex-1'>
       {children}
-      <Button
-        icon={Plus}
-        label={label}
-        onPress={onPress}
-        variant='fab'
-        style={{ position: 'absolute', right: 16, bottom: 16 }}
-      />
+      <View className='absolute right-4 bottom-4'>
+        <Button size='fab' onPress={onPress}>
+          <Icon as={Plus} size={22} className='text-primary-foreground' />
+          <Text numberOfLines={1}>{label}</Text>
+        </Button>
+      </View>
     </SafeAreaView>
   );
 }

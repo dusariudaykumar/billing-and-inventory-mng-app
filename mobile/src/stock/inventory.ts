@@ -3,7 +3,6 @@ import { api } from '@/data/api';
 import type { Inventory, Item } from '@/data/types';
 
 const limit = 100;
-export const lowThreshold = 10;
 
 // Home only returns five low items. Inventory has no ID lookup or low-stock filter.
 const stockApi = api.injectEndpoints({
@@ -39,12 +38,19 @@ export function useStock() {
       byId.set(item._id, item);
     return Array.from(byId.values());
   }, [first.data, more, rest.data]);
+  const { refetch: refetchFirst } = first;
+  const { refetch: refetchRest } = rest;
   const refresh = useCallback(() => {
-    first.refetch();
-    if (more) rest.refetch();
-  }, [first.refetch, rest.refetch, more]);
+    refetchFirst();
+    if (more) refetchRest();
+  }, [refetchFirst, refetchRest, more]);
+  const fetchedAt = Math.min(
+    first.fulfilledTimeStamp ?? 0,
+    more ? (rest.fulfilledTimeStamp ?? 0) : Infinity
+  );
   return {
     items,
+    fetchedAt,
     loading: !first.data || (more && !rest.data),
     refreshing: first.isFetching || rest.isFetching,
     error: first.error ?? rest.error,

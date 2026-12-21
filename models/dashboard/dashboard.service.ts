@@ -3,6 +3,11 @@ import Customer from '@/models/customers/customer.model';
 import Inventory from '@/models/inventory/inventory.model';
 import { InvoiceStatus } from '@/models/sales/interface';
 import Sales from '@/models/sales/sales.modal';
+import {
+  INDIA_TIME_ZONE,
+  INDIA_UTC_OFFSET,
+  toIndiaDay,
+} from '@/models/sales/sales.service';
 import mongoose from 'mongoose';
 
 /**
@@ -22,7 +27,7 @@ export const fetchDashboardData = async (storeId: mongoose.Types.ObjectId) => {
     Customer.countDocuments({ isActive: true, storeId }),
     Inventory.countDocuments({ isActive: true, storeId }),
     getCustomersWithDues(storeId),
-    getMonthlySalesData(storeId, new Date().getFullYear()),
+    getMonthlySalesData(storeId, Number(toIndiaDay(new Date()).slice(0, 4))),
     getRecentSales(storeId),
     getLowStockItems(storeId),
   ]);
@@ -139,14 +144,18 @@ const getMonthlySalesData = async (
         isActive: true,
         storeId,
         invoiceDate: {
-          $gte: new Date(year, 0, 1),
-          $lt: new Date(year + 1, 0, 1),
+          $gte: new Date(`${year}-01-01T00:00:00${INDIA_UTC_OFFSET}`),
+          $lt: new Date(`${year + 1}-01-01T00:00:00${INDIA_UTC_OFFSET}`),
         },
       },
     },
     {
       $group: {
-        _id: { month: { $month: '$invoiceDate' } },
+        _id: {
+          month: {
+            $month: { date: '$invoiceDate', timezone: INDIA_TIME_ZONE },
+          },
+        },
         sales: { $sum: 1 },
         revenue: { $sum: '$totalAmount' },
       },
@@ -197,9 +206,11 @@ const getRecentSales = async (storeId: mongoose.Types.ObjectId) => {
     .sort(NEWEST_DATE_THEN_ENTRY_ORDER)
     .limit(5)
     .select('invoiceNumber totalAmount status invoiceDate customerId')
-    .populate<{ customerId: { name?: string } | null }>({
+    .populate<{
+      customerId: { name?: string; companyName?: string } | null;
+    }>({
       path: 'customerId',
-      select: 'name',
+      select: 'name companyName',
     })
     .lean();
 
@@ -207,6 +218,7 @@ const getRecentSales = async (storeId: mongoose.Types.ObjectId) => {
     _id: sale._id,
     customerInfo: {
       name: sale.customerId?.name || 'Unknown',
+      companyName: sale.customerId?.companyName || '',
     },
     invoiceNumber: sale.invoiceNumber,
     totalAmount: sale.totalAmount,

@@ -121,7 +121,7 @@ export type Dashboard = {
     '_id' | 'invoiceNumber' | 'totalAmount' | 'status'
   > & {
     date: string;
-    customerInfo: { name: string };
+    customerInfo: { name: string; companyName?: string };
   })[];
   lowStockItems: Item[];
   customersWithDues: {

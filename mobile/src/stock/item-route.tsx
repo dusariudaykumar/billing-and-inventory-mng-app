@@ -1,32 +1,55 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
-import { IconButton } from '@/ui/controls';
 import { ErrorCard, EmptyState, SkeletonRows } from '@/ui/feedback';
-import { ui } from '@/ui/theme';
+import { SafeAreaView } from '@/ui/tab-screen';
 import { useStock } from './inventory';
+
+export type ItemState = {
+  item: Item;
+  loadError: ReactNode;
+  // When the server last answered for this item; 0 until it has.
+  fetchedAt: number;
+  refresh: () => void;
+};
 
 export function ItemRoute({
   children,
 }: {
-  children: (item: Item, loadError: ReactNode) => ReactNode;
+  children: (state: ItemState) => ReactNode;
 }) {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { items, loading, error, refresh } = useStock();
+  const { items, loading, error, refresh, fetchedAt } = useStock();
   const home = api.endpoints.dashboard.useQueryState(undefined);
   const item =
     items.find((row) => row._id === id) ??
-    (loading && home.data?.lowStockItems.find((row) => row._id === id));
+    (loading ? home.data?.lowStockItems.find((row) => row._id === id) : undefined);
   const loadError = error && <ErrorCard error={error} retry={refresh} />;
-  if (item) return children(item, loadError);
+  if (item) {
+    const fresh = items.some((row) => row._id === id);
+    return children({
+      item,
+      loadError,
+      fetchedAt: fresh ? fetchedAt : 0,
+      refresh,
+    });
+  }
   return (
-    <SafeAreaView style={ui.screen}>
-      <View style={ui.content}>
-        <IconButton icon={ArrowLeft} label='Back' onPress={router.back} />
+    <SafeAreaView className='bg-background flex-1'>
+      <View className='gap-4 p-5'>
+        <Button
+          size='icon'
+          variant='outline'
+          accessibilityLabel='Back'
+          onPress={() => router.back()}
+        >
+          <Icon as={ArrowLeft} size={22} />
+        </Button>
         {loadError ??
           (loading ? (
             <SkeletonRows />

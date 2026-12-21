@@ -1,3 +1,4 @@
+import { sendErrorResponse } from '@/lib/api-error';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { NextApiRequest, NextApiResponse } from 'next';
 import {
@@ -42,10 +43,7 @@ export const handleCreatePurchase = async (
     const purchase = await createPurchase(storeObjectId, payload);
     return res.status(201).json({ success: true, data: purchase });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Purchases API Error:');
   }
 };
 
@@ -74,10 +72,7 @@ export const handleGetPurchases = async (
     );
     return res.status(200).json({ success: true, data: purchases });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Purchases API Error:');
   }
 };
 
@@ -113,10 +108,7 @@ export const handleGetPurchaseById = async (
 
     return res.status(200).json({ success: true, data: purchase });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Purchases API Error:');
   }
 };
 
@@ -157,10 +149,7 @@ export const handleUpdatePurchase = async (
 
     return res.status(200).json({ success: true, data: updatedPurchase });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Purchases API Error:');
   }
 };
 
@@ -198,9 +187,6 @@ export const handleDeletePurchase = async (
       .status(200)
       .json({ success: true, message: 'Purchase deleted successfully' });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Something went wrong. Please try again.',
-    });
+    return sendErrorResponse(res, error, 'Purchases API Error:');
   }
 };

@@ -1,42 +1,48 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
+import { withUniwind } from 'uniwind';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Search from 'lucide-react-native/icons/search';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
-import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import X from 'lucide-react-native/icons/x';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
+import { Text } from '@/components/ui/text';
 import type { Item } from '@/data/types';
 import { ItemSheet } from '@/forms/item-sheet';
-import { money } from '@/format';
-import { lowThreshold, useStock } from '@/stock/inventory';
-import { stockQuantity, stockUnit } from '@/stock/quantity';
+import { pricePer, quantity, unitLabel } from '@/format';
+import { cn } from '@/lib/utils';
+import { useStock } from '@/stock/inventory';
 import { LowBadge } from '@/stock/low-badge';
-import {
-  EmptyState,
-  ErrorCard,
-  SkeletonRows,
-  useSnackbar,
-} from '@/ui/feedback';
-import { Divider, ListRow } from '@/ui/list';
-import { TabScreen } from '@/ui/tab-screen';
-import { color, ui } from '@/ui/theme';
+import { lowThreshold, roundQuantity } from '@/stock/quantity';
+import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
+import { ListRow } from '@/ui/list';
+import { fabClearance, TabScreen } from '@/ui/tab-screen';
+import { useToastAfterSheet } from '@/ui/toaster';
+
+const List = withUniwind(FlashList) as typeof FlashList;
+
+function isLow(item: Item) {
+  return roundQuantity(item.quantity) < lowThreshold;
+}
 
 function StockRow({ item }: { item: Item }) {
-  const unit = stockUnit(item.units);
   return (
     <ListRow
       onPress={() => router.push('/stock/' + item._id)}
       title={item.name}
-      subtitle={
-        money(item.sellingPrice) + (unit === 'pcs' ? ' each' : ' / ' + unit)
-      }
+      subtitle={pricePer(item.sellingPrice, item.units)}
       trailing={
-        stockQuantity(item.quantity) < lowThreshold ? (
-          <LowBadge quantity={item.quantity} units={unit} />
+        isLow(item) ? (
+          <LowBadge value={item.quantity} units={item.units} />
         ) : (
-          <Text style={ui.amount}>
-            {stockQuantity(item.quantity)} <Text style={ui.hint}>{unit}</Text>
+          <Text variant='amount'>
+            {quantity(item.quantity)}{' '}
+            <Text variant='hint'>{unitLabel(item.units)}</Text>
           </Text>
         )
       }
@@ -46,23 +52,22 @@ function StockRow({ item }: { item: Item }) {
 
 export default function Stock() {
   const [open, setOpen] = useState(false);
+  const toastAfterSheet = useToastAfterSheet(open);
   const [search, setSearch] = useState('');
-  const [lowOnly, setLowOnly] = useState(false);
   const { filter } = useLocalSearchParams<{ filter?: string }>();
-  const notify = useSnackbar();
+  const lowOnly = filter === 'low';
+  function setLowOnly(next: boolean) {
+    router.setParams({ filter: next ? 'low' : 'all' });
+  }
+  // Home's "All stock" opens the low filter; a search typed earlier would hide its rows.
+  const [shownFilter, setShownFilter] = useState(filter);
+  if (filter !== shownFilter) {
+    setShownFilter(filter);
+    if (lowOnly) setSearch('');
+  }
   const { items, loading, refreshing, error, refresh } = useStock();
   useFocusEffect(refresh);
-  useEffect(() => {
-    if (filter === 'low') {
-      setLowOnly(true);
-      setSearch('');
-      router.setParams({ filter: '' });
-    }
-  }, [filter]);
-  const low = useMemo(
-    () => items.filter((item) => stockQuantity(item.quantity) < lowThreshold),
-    [items]
-  );
+  const low = useMemo(() => items.filter(isLow), [items]);
   const term = search.trim().toLowerCase();
   const rows = useMemo(() => {
     const list = lowOnly ? low : items;
@@ -80,68 +85,58 @@ export default function Stock() {
 
   return (
     <TabScreen label='Add item' onPress={addItem}>
-      <View style={[ui.content, { gap: 12, paddingBottom: 12 }]}>
-        <Text style={ui.title}>Stock</Text>
-        <View
-          style={[ui.card, ui.row, { paddingHorizontal: 14, borderRadius: 14 }]}
-        >
-          <Search size={20} color={color.subtle} />
-          <TextInput
+      <View className='gap-3 px-5 pt-5 pb-3'>
+        <Text variant='title'>Stock</Text>
+        <View className='border-input bg-card flex-row items-center gap-2 rounded-[14px] border pl-3.5'>
+          <Icon as={Search} size={20} className='text-muted-foreground' />
+          <Input
             accessibilityLabel='Search stock'
             placeholder='Search stock'
-            placeholderTextColor={color.subtle}
             value={search}
             onChangeText={setSearch}
             returnKeyType='search'
-            style={[ui.body, { flex: 1, minHeight: 48 }]}
+            className='min-h-12 flex-1 rounded-none border-0 bg-transparent px-0'
           />
           {!!search && (
-            <Pressable
-              accessibilityRole='button'
+            <Button
+              variant='ghost'
+              size='icon'
               accessibilityLabel='Clear search'
-              hitSlop={12}
+              className='border-0 bg-transparent'
               onPress={() => setSearch('')}
             >
-              <X color={color.ink} size={20} />
-            </Pressable>
+              <Icon as={X} size={20} />
+            </Button>
           )}
         </View>
         {(lowOnly || low.length > 0) && (
           <Pressable
             accessibilityRole='button'
             onPress={() => setLowOnly(!lowOnly)}
-            style={[
-              ui.row,
-              {
-                gap: 8,
-                paddingHorizontal: 12,
-                backgroundColor: color.cream,
-                borderRadius: 14,
-                minHeight: 46,
-              },
-            ]}
+            className='bg-cream min-h-[46px] flex-row items-center gap-2 rounded-[14px] px-3'
           >
-            <TriangleAlert size={18} color={color.amber} />
+            <Icon as={TriangleAlert} size={18} className='text-amber' />
             <Text
+              variant='hint'
               numberOfLines={1}
               adjustsFontSizeToFit
-              style={[ui.hint, { flex: 1, color: color.amber }]}
+              className='text-amber flex-1'
             >
               {loading
                 ? 'Running low'
                 : low.length === 1
-                ? '1 item is running low'
-                : low.length + ' items are running low'}
+                  ? '1 item is running low'
+                  : low.length + ' items are running low'}
             </Text>
-            <Text style={[ui.label, { fontSize: 14, color: color.amber }]}>
+            <Text variant='label' className='text-amber text-sm'>
               {lowOnly ? 'Show all' : 'Show'}
             </Text>
-            <ChevronRight size={16} color={color.amber} />
+            <Icon as={ChevronRight} size={16} className='text-amber' />
           </Pressable>
         )}
         {error && <ErrorCard error={error} retry={refresh} />}
       </View>
-      <FlashList
+      <List
         key={JSON.stringify([lowOnly, term])}
         data={rows}
         keyboardShouldPersistTaps='handled'
@@ -150,7 +145,7 @@ export default function Stock() {
         keyExtractor={(item) => item._id}
         onRefresh={refresh}
         refreshing={refreshing && !loading}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
+        contentContainerClassName={'px-5 ' + fabClearance}
         ListFooterComponent={loading && !error ? <SkeletonRows /> : null}
         ListEmptyComponent={
           !loading && !error ? (
@@ -159,30 +154,28 @@ export default function Stock() {
                 term
                   ? 'No matching items.'
                   : lowOnly
-                  ? 'No items are running low.'
-                  : 'No items in stock yet.'
+                    ? 'No items are running low.'
+                    : 'No items in stock yet.'
               }
               label={term ? 'Clear search' : lowOnly ? 'Show all' : 'Add item'}
               onPress={
                 term
                   ? () => setSearch('')
                   : lowOnly
-                  ? () => setLowOnly(false)
-                  : addItem
+                    ? () => setLowOnly(false)
+                    : addItem
               }
             />
           ) : null
         }
-        ItemSeparatorComponent={Divider}
+        ItemSeparatorComponent={Separator}
         renderItem={({ item, index }) => (
           <View
-            style={{
-              overflow: 'hidden',
-              borderTopLeftRadius: index === 0 ? 18 : 0,
-              borderTopRightRadius: index === 0 ? 18 : 0,
-              borderBottomLeftRadius: index === rows.length - 1 ? 18 : 0,
-              borderBottomRightRadius: index === rows.length - 1 ? 18 : 0,
-            }}
+            className={cn(
+              'overflow-hidden',
+              index === 0 && 'rounded-t-[18px]',
+              index === rows.length - 1 && 'rounded-b-[18px]'
+            )}
           >
             <StockRow item={item} />
           </View>
@@ -191,7 +184,7 @@ export default function Stock() {
       <ItemSheet
         open={open}
         onClose={() => setOpen(false)}
-        onSaved={(item) => notify({ message: item.name + ' saved.' })}
+        onSaved={() => toastAfterSheet('Item saved.')}
       />
     </TabScreen>
   );
