@@ -257,7 +257,7 @@ export default function TakePayment() {
         ref={scroll}
         onLayout={(event) => setScrollHeight(event.nativeEvent.layout.height)}
         keyboardShouldPersistTaps='handled'
-        contentContainerClassName='gap-3 px-5 py-4'
+        contentContainerClassName='gap-3 px-5 pb-4 pt-2'
       >
         {invoice.error && !data && (
           <ErrorCard error={invoice.error} retry={invoice.refetch} />
@@ -395,7 +395,7 @@ export default function TakePayment() {
                         value={value}
                         accessibilityLabel={label}
                         className={cn(
-                          'border-input flex-1 flex-col gap-1.5 rounded-[14px] border py-3 active:scale-[0.96]',
+                          'border-input flex-1 flex-col gap-1.5 rounded-[14px] border py-2.5 active:scale-[0.96]',
                           value === shownMethod && 'border-foreground'
                         )}
                       >
