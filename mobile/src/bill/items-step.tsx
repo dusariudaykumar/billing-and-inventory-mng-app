@@ -359,7 +359,9 @@ export function ItemsStep({
           onPress={openNewItem}
         >
           <Icon as={Plus} size={22} />
-          <Text numberOfLines={1}>New item to stock</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit>
+            New item to stock
+          </Text>
         </Button>
         <Button
           variant='secondary'
@@ -367,7 +369,9 @@ export function ItemsStep({
           onPress={openService}
         >
           <Icon as={Wrench} size={22} />
-          <Text numberOfLines={1}>Service</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit>
+            Service
+          </Text>
         </Button>
       </View>
       {/* Keyed blocks move instead of mounting again, so the lines do not replay their added-line flash. */}

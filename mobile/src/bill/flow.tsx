@@ -219,9 +219,7 @@ export function BillFlow({
   function finishRemove(target: Line) {
     update((current) => ({
       ...current,
-      lines: current.lines.filter(
-        (candidate) => candidate.key !== target.key
-      ),
+      lines: current.lines.filter((candidate) => candidate.key !== target.key),
     }));
     setLeaving((current) => {
       const next = new Set(current);
@@ -466,7 +464,7 @@ export function BillFlow({
               disabled={count === 0}
               onPress={() => go(editing ? 2 : 1)}
             >
-              <Text numberOfLines={1}>
+              <Text numberOfLines={1} adjustsFontSizeToFit>
                 {editing ? 'Done' : 'Next: customer'}
               </Text>
             </Button>
@@ -477,7 +475,7 @@ export function BillFlow({
         <BottomBar>
           <Button busy={busy} onPress={submit}>
             <Icon as={FileText} size={22} />
-            <Text numberOfLines={1}>
+            <Text numberOfLines={1} adjustsFontSizeToFit>
               {(editing ? 'Save changes · ' : 'Generate invoice · ') + amount}
             </Text>
           </Button>

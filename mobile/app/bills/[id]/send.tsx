@@ -82,7 +82,9 @@ export default function SendInvoice() {
             onPress={() => send.run('whatsapp')}
           >
             <Icon as={MessageCircle} size={22} />
-            <Text numberOfLines={1}>Send on WhatsApp</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit>
+              Send on WhatsApp
+            </Text>
           </Button>
           <Button
             variant='secondary'
