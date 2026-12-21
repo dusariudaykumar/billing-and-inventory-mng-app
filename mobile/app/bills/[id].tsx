@@ -1,8 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { toast } from 'sonner-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import Banknote from 'lucide-react-native/icons/banknote';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
@@ -12,13 +12,16 @@ import Printer from 'lucide-react-native/icons/printer';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import Truck from 'lucide-react-native/icons/truck';
 import { BillSummary } from '@/bills/summary';
+import { DeleteBillDialog } from '@/bills/delete-dialog';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Separator } from '@/components/ui/separator';
+import { Text } from '@/components/ui/text';
 import { api, invoiceTags } from '@/data/api';
-import { money } from '@/format';
-import { Button, IconButton } from '@/ui/controls';
-import { ErrorCard, SkeletonRows, useSnackbar } from '@/ui/feedback';
-import { Divider, ListRow } from '@/ui/list';
-import { Sheet } from '@/ui/sheet';
-import { color, ui } from '@/ui/theme';
+import { ErrorCard, SkeletonRows } from '@/ui/feedback';
+import { ListRow, Tile } from '@/ui/list';
+import { SafeAreaView } from '@/ui/tab-screen';
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -35,7 +38,8 @@ export default function BillDetail() {
   } = api.useInvoiceQuery(id);
   const [confirm, setConfirm] = useState(false);
   const [remove, deletion] = api.useDeleteInvoiceMutation();
-  const notify = useSnackbar();
+  // Two fast taps on Delete bill must send one request.
+  const deleting = useRef(false);
   const dispatch = useDispatch();
   const missing = error && 'status' in error && error.status === 404;
   const alreadyDeleted =
@@ -49,150 +53,129 @@ export default function BillDetail() {
   useFocusEffect(
     useCallback(() => {
       if (deleted) {
-        notify({
-          message: deletion.isSuccess
+        toast(
+          deletion.isSuccess
             ? 'Bill deleted. Stock updated.'
-            : 'This bill was deleted.',
-        });
+            : 'This bill was deleted.'
+        );
         goBack();
         if (deletion.isUninitialized)
           dispatch(api.util.invalidateTags([...invoiceTags]));
       }
-    }, [
-      deleted,
-      deletion.isSuccess,
-      deletion.isUninitialized,
-      dispatch,
-      notify,
-    ])
+    }, [deleted, deletion.isSuccess, deletion.isUninitialized, dispatch])
   );
 
-  function closeSheet() {
+  function closeDialog() {
     setConfirm(false);
     deletion.reset();
   }
 
-  function deleteBill() {
-    if (!deletion.isLoading) remove(id);
+  async function deleteBill() {
+    if (deleting.current) return;
+    deleting.current = true;
+    const result = await remove(id);
+    if (result.error) deleting.current = false;
   }
 
   return (
-    <SafeAreaView style={ui.screen}>
-      <View style={[ui.row, { paddingHorizontal: 20, paddingTop: 12 }]}>
-        <IconButton icon={ArrowLeft} label='Back' onPress={goBack} />
-        <Text
-          numberOfLines={1}
-          style={[ui.label, { flex: 1, textAlign: 'center' }]}
+    <SafeAreaView className='bg-background flex-1'>
+      <View className='flex-row items-center gap-3 px-5 pt-3'>
+        <Button
+          size='icon'
+          variant='outline'
+          accessibilityLabel='Back'
+          onPress={goBack}
         >
+          <Icon as={ArrowLeft} size={22} />
+        </Button>
+        <Text variant='label' numberOfLines={1} className='flex-1 text-center'>
           {bill ? 'Bill #' + bill.invoiceNumber : 'Bill'}
         </Text>
         {bill && (
-          <IconButton icon={Printer} label='Print or view PDF' onPress={send} />
+          <Button
+            size='icon'
+            variant='outline'
+            accessibilityLabel='Print or view PDF'
+            onPress={send}
+          >
+            <Icon as={Printer} size={22} />
+          </Button>
         )}
       </View>
-      <ScrollView contentContainerStyle={[ui.content, { gap: 12 }]}>
+      <ScrollView contentContainerClassName='gap-3 p-5'>
         {isLoading && <SkeletonRows count={5} />}
         {error && !missing && <ErrorCard error={error} retry={refetch} />}
         {bill && (
           <>
             <BillSummary bill={bill} />
-            <View style={ui.card}>
+            <Card>
               {!!bill.vehicleNumber && (
                 <>
                   <ListRow
                     title={bill.vehicleNumber}
                     subtitle='Vehicle number'
                     leading={
-                      <View style={ui.tile}>
-                        <Truck size={22} color={color.text} />
-                      </View>
+                      <Tile>
+                        <Icon as={Truck} size={22} className='text-body' />
+                      </Tile>
                     }
                   />
-                  <Divider />
+                  <Separator />
                 </>
               )}
               <ListRow
                 title='Edit bill'
                 subtitle='Change items, prices or customer'
                 leading={
-                  <View style={ui.tile}>
-                    <Pencil size={22} color={color.text} />
-                  </View>
+                  <Tile>
+                    <Icon as={Pencil} size={22} className='text-body' />
+                  </Tile>
                 }
-                trailing={<ChevronRight size={20} color={color.subtle} />}
+                trailing={
+                  <Icon as={ChevronRight} className='text-muted-foreground' />
+                }
                 onPress={() => router.push(`/bills/${id}/edit`)}
               />
-              <Divider />
+              <Separator />
               <ListRow
                 title='Delete bill'
                 subtitle='Stock for its items goes back'
                 leading={
-                  <View style={[ui.tile, { backgroundColor: color.rose }]}>
-                    <Trash2 size={22} color={color.red} />
-                  </View>
+                  <Tile className='bg-rose'>
+                    <Icon as={Trash2} size={22} className='text-red' />
+                  </Tile>
                 }
                 onPress={() => setConfirm(true)}
               />
-            </View>
+            </Card>
           </>
         )}
       </ScrollView>
       {bill && (
         <>
-          <View
-            style={[
-              ui.row,
-              {
-                backgroundColor: color.white,
-                paddingHorizontal: 20,
-                paddingVertical: 12,
-              },
-            ]}
-          >
-            <Button
-              icon={MessageCircle}
-              label='Send'
-              onPress={send}
-              style={{ flex: 1, backgroundColor: color.whatsapp }}
-            />
+          <View className='bg-card flex-row items-center gap-3 px-5 py-3'>
+            <Button onPress={send} className='bg-whatsapp flex-1'>
+              <Icon as={MessageCircle} size={20} />
+              <Text>Send</Text>
+            </Button>
             {bill.status !== 'Paid' && (
               <Button
-                icon={Banknote}
-                label='Take payment'
                 onPress={() => router.push(`/bills/${id}/pay`)}
-                style={{ flex: 2 }}
-              />
+                className='flex-2'
+              >
+                <Icon as={Banknote} size={20} />
+                <Text>Take payment</Text>
+              </Button>
             )}
           </View>
-          <Sheet
+          <DeleteBillDialog
+            bill={bill}
             open={confirm}
-            title='Delete bill?'
             busy={deletion.isLoading}
-            onClose={closeSheet}
-          >
-            <Text style={ui.label}>
-              Bill #{bill.invoiceNumber} · {money(bill.totalAmount)}
-            </Text>
-            <Text style={ui.body}>
-              The items on this bill go back into stock. Services do not change
-              stock. You cannot undo this.
-            </Text>
-            {deletion.error && (
-              <ErrorCard error={deletion.error} retry={deleteBill} />
-            )}
-            <Button
-              label='Delete bill'
-              variant='danger'
-              busy={deletion.isLoading}
-              onPress={deleteBill}
-            />
-            <Button
-              label='Cancel'
-              variant='secondary'
-              disabled={deletion.isLoading}
-              onPress={closeSheet}
-            />
-          </Sheet>
+            error={deletion.error}
+            onConfirm={deleteBill}
+            onClose={closeDialog}
+          />
         </>
       )}
     </SafeAreaView>

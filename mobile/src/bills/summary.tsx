@@ -1,15 +1,19 @@
 import { Fragment } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Separator } from '@/components/ui/separator';
+import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import type { Invoice, InvoiceLine, UnpaidInvoices } from '@/data/types';
-import { money, toPaise } from '@/format';
+import { initials, money, toPaise } from '@/format';
+import { cn } from '@/lib/utils';
 import { ErrorCard } from '@/ui/feedback';
-import { Divider, ListRow } from '@/ui/list';
-import { color, ui } from '@/ui/theme';
+import { ListRow, Tile } from '@/ui/list';
 import { billDate } from './days';
-import { BillStatus } from './status';
+import { StatusBadge } from './status';
 
 function otherDues(data: UnpaidInvoices, id: string) {
   const others = data.invoices.filter((invoice) => invoice.id !== id);
@@ -41,59 +45,50 @@ function CustomerBalance({ bill }: { bill: Invoice }) {
     customer?._id ?? '',
     { skip: !customer }
   );
-  if (!customer) return <Text style={ui.body}>Customer unavailable.</Text>;
+  if (!customer) return <Text>Customer unavailable.</Text>;
   const name = customer.companyName || customer.name;
   return (
-    <View style={ui.card}>
+    <Card>
       <ListRow
         title={name}
         subtitle={currentData && otherDues(currentData, bill._id)}
         leading={
-          <View style={[ui.tile, { borderRadius: 21 }]}>
-            <Text style={ui.label}>
-              {name
-                .split(' ')
-                .map((word) => word[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase()}
-            </Text>
-          </View>
+          <Tile className='rounded-full'>
+            <Text variant='label'>{initials(name)}</Text>
+          </Tile>
         }
-        trailing={<ChevronRight color={color.subtle} size={20} />}
+        trailing={<Icon as={ChevronRight} className='text-muted-foreground' />}
         onPress={() => router.push(`/customers/${customer._id}`)}
       />
       {error && <ErrorCard error={error} retry={refetch} />}
-    </View>
+    </Card>
   );
 }
 
 function Amount({
   label,
-  amount,
+  value,
   strong,
-  tint,
+  className,
 }: {
   label: string;
-  amount: number;
+  value: string;
   strong?: boolean;
-  tint?: string;
+  className?: string;
 }) {
-  const style = [
-    strong ? ui.label : ui.body,
-    tint ? { color: tint } : undefined,
-  ];
+  const variant = strong ? 'label' : 'default';
   return (
-    <View style={ui.spread}>
-      <Text style={style} numberOfLines={1}>
+    <View className='flex-row items-center justify-between gap-2'>
+      <Text variant={variant} className={className} numberOfLines={1}>
         {label}
       </Text>
       <Text
+        variant={variant}
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={[style, { flexShrink: 1 }]}
+        className={cn('shrink', className)}
       >
-        {money(amount)}
+        {value}
       </Text>
     </View>
   );
@@ -105,67 +100,77 @@ export function BillSummary({ bill }: { bill: Invoice }) {
     (sum, line) => sum + toPaise(line.amount),
     0
   );
-  const balanceColor = bill.status === 'Paid' ? color.green : color.orange;
+  const balance = bill.status === 'Paid' ? 'text-green' : 'text-orange';
   return (
     <>
-      <View style={{ alignItems: 'center', gap: 5 }}>
-        <BillStatus status={bill.status} />
+      <View className='items-center gap-[5px]'>
+        <StatusBadge status={bill.status} />
         <Text
-          style={[ui.title, { fontSize: 44 }]}
+          variant='title'
           numberOfLines={1}
           adjustsFontSizeToFit
+          className='text-[44px] leading-[65px]'
         >
           {money(bill.totalAmount)}
         </Text>
-        {bill.dueAmount > 0 && (
-          <Text style={[ui.label, { color: balanceColor }]}>
-            {money(bill.dueAmount)} due
+        <View className='flex-row flex-wrap justify-center'>
+          {bill.dueAmount > 0 && (
+            <>
+              <Text variant='label' className={balance}>
+                {money(bill.dueAmount)} due
+              </Text>
+              <Text variant='hint' className='leading-6'>
+                {' · '}
+              </Text>
+            </>
+          )}
+          <Text variant='hint' className='leading-6'>
+            {billDate(bill.invoiceDate)}
           </Text>
-        )}
-        <Text style={ui.hint}>{billDate(bill.invoiceDate)}</Text>
+        </View>
       </View>
       <CustomerBalance bill={bill} />
-      <View style={ui.card}>
+      <Card>
         {bill.items.map((line, index) => (
           <Fragment key={index}>
-            {index > 0 && <Divider />}
-            <View
-              style={[ui.row, { paddingHorizontal: 16, paddingVertical: 12 }]}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={ui.label}>{line.name}</Text>
-                <Text style={ui.hint}>{describeLine(line)}</Text>
+            {index > 0 && <Separator />}
+            <View className='flex-row items-center gap-3 px-4 py-3'>
+              <View className='flex-1 gap-0.5'>
+                <Text variant='label'>{line.name}</Text>
+                <Text variant='hint'>{describeLine(line)}</Text>
               </View>
-              <Text style={ui.amount}>{money(line.amount)}</Text>
+              <Text variant='amount'>{money(line.amount)}</Text>
             </View>
           </Fragment>
         ))}
-      </View>
-      <View style={[ui.card, { padding: 16, gap: 10 }]}>
-        <Amount label='Subtotal' amount={subtotal / 100} />
-        <Amount label='Discount' amount={-discount} />
-        <Amount label='Total' amount={bill.totalAmount} strong />
-        <Divider />
+      </Card>
+      <Card className='gap-2.5 p-4'>
+        <Amount label='Subtotal' value={money(subtotal / 100)} />
+        {discount > 0 && (
+          <Amount label='Discount' value={'− ' + money(discount)} />
+        )}
+        <Amount label='Total' value={money(bill.totalAmount)} strong />
+        <Separator />
         <Amount
           label={
             bill.customerPaid && bill.paymentMethod
               ? 'Paid (' + bill.paymentMethod + ')'
               : 'Paid'
           }
-          amount={bill.customerPaid}
+          value={money(bill.customerPaid)}
         />
         <Amount
           label='Balance due'
-          amount={bill.dueAmount}
+          value={money(bill.dueAmount)}
           strong
-          tint={balanceColor}
+          className={balance}
         />
-      </View>
+      </Card>
       {!!bill.notes && (
-        <View style={[ui.card, { padding: 16, gap: 4 }]}>
-          <Text style={ui.label}>Note</Text>
-          <Text style={ui.body}>{bill.notes}</Text>
-        </View>
+        <Card className='gap-1 p-4'>
+          <Text variant='label'>Note</Text>
+          <Text>{bill.notes}</Text>
+        </Card>
       )}
     </>
   );

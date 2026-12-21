@@ -1,32 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { router } from 'expo-router';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { withUniwind } from 'uniwind';
 import Search from 'lucide-react-native/icons/search';
 import X from 'lucide-react-native/icons/x';
 import { dayLabel, groupBills, type BillRow } from '@/bills/days';
-import { BillStatus } from '@/bills/status';
+import { StatusBadge } from '@/bills/status';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
+import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import { money } from '@/format';
+import { cn } from '@/lib/utils';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow } from '@/ui/list';
-import { newBill, TabScreen } from '@/ui/tab-screen';
-import { color, ui } from '@/ui/theme';
+import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
+
+const List = withUniwind(FlashList) as typeof FlashList;
 
 function Row({ item, searching }: { item: BillRow; searching: boolean }) {
   if (item.type === 'day') {
     return (
-      <View style={[ui.spread, { paddingTop: 20, paddingBottom: 10 }]}>
-        <Text numberOfLines={1} style={[ui.label, { flexShrink: 1 }]}>
+      <View className='flex-row items-center justify-between gap-2 pb-2.5 pt-5'>
+        <Text variant='label' numberOfLines={1} className='shrink'>
           {dayLabel(item.id)}
         </Text>
-        <Text style={ui.hint} numberOfLines={1}>
+        <Text variant='hint' numberOfLines={1}>
           {searching ? 'Day total ' : ''}
           {money(item.day.totalAmount)}
         </Text>
@@ -36,16 +38,11 @@ function Row({ item, searching }: { item: BillRow; searching: boolean }) {
   const { bill, first, last } = item;
   const count = bill.items.length;
   return (
-    <View
-      style={[
-        ui.card,
-        !first && { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-        !last && {
-          borderBottomLeftRadius: 0,
-          borderBottomRightRadius: 0,
-          borderBottomWidth: 0,
-        },
-      ]}
+    <Card
+      className={cn(
+        !first && 'rounded-t-none',
+        !last && 'rounded-b-none border-b-0'
+      )}
     >
       <ListRow
         title={
@@ -54,23 +51,35 @@ function Row({ item, searching }: { item: BillRow; searching: boolean }) {
           'Customer unavailable'
         }
         subtitle={
-          '#' +
-          bill.invoiceNumber +
-          ' · ' +
-          count +
-          (count === 1 ? ' item' : ' items')
+          <View className='flex-row'>
+            <Text variant='hint' numberOfLines={1} className='shrink'>
+              {'#' +
+                bill.invoiceNumber +
+                ' · ' +
+                count +
+                (count === 1 ? ' item' : ' items')}
+            </Text>
+            {bill.status === 'Partially Paid' && (
+              <>
+                <Text variant='hint'>{' · '}</Text>
+                <Text variant='hint' numberOfLines={1} className='text-orange'>
+                  {money(bill.dueAmount) + ' due'}
+                </Text>
+              </>
+            )}
+          </View>
         }
         onPress={() => router.push(`/bills/${bill._id}`)}
         trailing={
-          <View style={{ alignItems: 'flex-end', gap: 4, maxWidth: '48%' }}>
-            <Text style={ui.amount} numberOfLines={1} adjustsFontSizeToFit>
+          <View className='max-w-[48%] items-end gap-1'>
+            <Text variant='amount' numberOfLines={1} adjustsFontSizeToFit>
               {money(bill.totalAmount)}
             </Text>
-            <BillStatus status={bill.status} />
+            <StatusBadge status={bill.status} />
           </View>
         }
       />
-    </View>
+    </Card>
   );
 }
 
@@ -114,39 +123,37 @@ export default function Bills() {
 
   return (
     <TabScreen label='New bill' onPress={newBill}>
-      <View style={[ui.content, { paddingBottom: 0 }]}>
-        <Text style={ui.title}>Bills</Text>
-        <View
-          style={[ui.row, ui.card, { borderRadius: 14, paddingHorizontal: 14 }]}
-        >
-          <Search color={color.subtle} size={22} />
-          <TextInput
+      <View className='gap-4 p-5 pb-0'>
+        <Text variant='title'>Bills</Text>
+        <Card className='flex-row items-center gap-3 rounded-[14px] px-3.5'>
+          <Icon as={Search} size={22} className='text-muted-foreground' />
+          <Input
             accessibilityLabel='Search bills'
             placeholder='Bill number, name or phone'
-            placeholderTextColor={color.subtle}
             value={text}
             onChangeText={setText}
             returnKeyType='search'
             autoCorrect={false}
-            style={[ui.body, { flex: 1, minHeight: 50, color: color.ink }]}
+            className='min-h-[50px] w-auto flex-1 border-0 bg-transparent px-1 text-base'
           />
-          {pending && <ActivityIndicator color={color.ink} />}
+          {pending && <ActivityIndicator colorClassName='accent-foreground' />}
           {!!text && (
-            <Pressable
-              accessibilityRole='button'
+            <Button
+              variant='ghost'
               accessibilityLabel='Clear search'
               onPress={clear}
               hitSlop={10}
+              className='min-h-0 px-0'
             >
-              <X size={22} color={color.text} />
-            </Pressable>
+              <Icon as={X} size={22} className='text-body' />
+            </Button>
           )}
-        </View>
+        </Card>
         {error && !query.isFetchNextPageError && (
           <ErrorCard error={error} retry={refetch} />
         )}
       </View>
-      <FlashList
+      <List
         ref={list}
         data={error && !currentData ? [] : rows}
         keyExtractor={(row) => row.id}
@@ -154,14 +161,14 @@ export default function Bills() {
         maintainVisibleContentPosition={{ disabled: true }}
         keyboardDismissMode='on-drag'
         keyboardShouldPersistTaps='handled'
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
+        contentContainerClassName={'px-5 ' + fabClearance}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         onRefresh={refetch}
         refreshing={!!currentData && isFetching && !isFetchingNextPage}
         renderItem={({ item }) => <Row item={item} searching={!!search} />}
         ListEmptyComponent={
-          <View style={{ paddingTop: 16 }}>
+          <View className='pt-4'>
             {pending || query.isLoading ? (
               <SkeletonRows />
             ) : (
@@ -178,7 +185,7 @@ export default function Bills() {
           </View>
         }
         ListFooterComponent={
-          <View style={{ paddingTop: 12 }}>
+          <View className='pt-3'>
             {isFetchingNextPage && <SkeletonRows count={1} />}
             {error && query.isFetchNextPageError && (
               <ErrorCard error={error} retry={fetchNextPage} />

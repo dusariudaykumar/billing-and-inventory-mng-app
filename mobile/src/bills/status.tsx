@@ -12,11 +12,8 @@ const badges = {
 export function StatusBadge({ status }: { status: InvoiceStatus }) {
   const { variant, className, text } = badges[status];
   return (
-    <Badge variant={variant} className={cn('py-[3px]', className)}>
-      <PaymentStatus
-        status={status}
-        className={cn('font-label leading-[18px]', text)}
-      />
+    <Badge variant={variant} className={cn('self-auto py-[3px]', className)}>
+      <PaymentStatus status={status} className={cn('font-label', text)} />
     </Badge>
   );
 }
