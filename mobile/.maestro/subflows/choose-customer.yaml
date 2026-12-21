@@ -1,7 +1,7 @@
 # From step 1: goes to step 2, searches QUERY, picks CUSTOMER and lands on step 3.
 appId: ${APP_ID}
 ---
-- tapOn: "Next: customer"
+- tapOn: "Next"
 - extendedWaitUntil:
     visible: "Name or phone number"
     timeout: 10000

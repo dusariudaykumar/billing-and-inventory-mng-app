@@ -19,6 +19,7 @@ import {
   changeLine,
   lineAmount,
   newKey,
+  type CustomLine,
   type Line,
   type StockSnapshot,
 } from './draft';
@@ -38,16 +39,27 @@ const wholePattern = /^\d+$/;
 const bigInput =
   'min-h-[50px] flex-1 rounded-none border-0 bg-transparent px-0 text-[26px]';
 
-export function blankService(): Line {
-  return {
-    kind: 'service',
-    key: newKey(),
-    name: '',
-    units: 'Piece',
-    price: 0,
-    quantity: 1,
-  };
+// Units and quantity as the web saves them: a Custom item counts Pieces, a Service has no quantity.
+export function blankCustomLine(kind: CustomLine['kind']): CustomLine {
+  return kind === 'service'
+    ? { kind, key: newKey(), name: '', units: '', price: 0, quantity: 0 }
+    : { kind, key: newKey(), name: '', units: 'Piece', price: 0, quantity: 1 };
 }
+
+const customCopy = {
+  custom: {
+    title: 'Custom item',
+    nameLabel: 'Name',
+    placeholder: 'Item name',
+    nameMissing: 'Enter the item name.',
+  },
+  service: {
+    title: 'Service',
+    nameLabel: 'Service name',
+    placeholder: 'Bit grinding',
+    nameMissing: 'Enter what the service is.',
+  },
+};
 
 // Lines from a saved bill carry no stock record; look the item up by ID when its sheet opens.
 function useStock(line: Line) {
@@ -63,20 +75,21 @@ function useStock(line: Line) {
     lookup: lookup.isFetching
       ? 'loading'
       : lookup.error
-      ? lookup.error
-      : found
-      ? null
-      : listCut
-      ? { message: `The store has more than ${items.length} items.` }
-      : 'missing',
+        ? lookup.error
+        : found
+          ? null
+          : listCut
+            ? { message: `The store has more than ${items.length} items.` }
+            : 'missing',
   } as const;
 }
 
-function lineSchema(service: boolean, kg: boolean) {
+function lineSchema(kind: Line['kind'], kg: boolean) {
   return z.object({
-    name: service
-      ? z.string().trim().min(1, 'Enter what the service is.')
-      : z.string(),
+    name:
+      kind === 'stock'
+        ? z.string()
+        : z.string().trim().min(1, customCopy[kind].nameMissing),
     price: z
       .string()
       .refine(
@@ -87,8 +100,9 @@ function lineSchema(service: boolean, kg: boolean) {
       .string()
       .refine(
         (value) =>
-          (kg ? quantityPattern : wholePattern).test(value.trim()) &&
-          Number(value) > 0,
+          kind === 'service' ||
+          ((kg ? quantityPattern : wholePattern).test(value.trim()) &&
+            Number(value) > 0),
         kg
           ? 'Enter a quantity above zero, with up to three decimal places.'
           : 'Enter a whole number above zero.'
@@ -116,9 +130,10 @@ function LineEditor({
   onSave,
   onRemove,
 }: LineSheetProps & { line: Line }) {
+  const custom = line.kind === 'stock' ? null : customCopy[line.kind];
   const service = line.kind === 'service';
   const kg = isKg(line.units);
-  const schema = useMemo(() => lineSchema(service, kg), [service, kg]);
+  const schema = useMemo(() => lineSchema(line.kind, kg), [line.kind, kg]);
   const form = useForm<LineForm>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -137,21 +152,23 @@ function LineEditor({
   const { stock, lookup } = useStock(line);
 
   const pricePaise = parseRupees(price);
-  const count = schema.shape.quantity.safeParse(quantity).success
-    ? Number(quantity)
-    : null;
+  const count = service
+    ? 0
+    : schema.shape.quantity.safeParse(quantity).success
+      ? Number(quantity)
+      : null;
   const usual = stock ? Math.round(stock.sellingPrice * 100) : null;
   const preview =
-    pricePaise !== null && count
+    pricePaise !== null && count !== null
       ? lineAmount(changeLine(line, { price: pricePaise, quantity: count }))
       : null;
 
   function submitValues(values: LineForm) {
     const paise = parseRupees(values.price)!;
     const changed = changeLine(line, {
-      name: service ? values.name.trim() : line.name,
+      name: custom ? values.name.trim() : line.name,
       price: paise,
-      quantity: Number(values.quantity),
+      quantity: service ? 0 : Number(values.quantity),
     });
     onSave(
       changed.kind === 'stock'
@@ -165,7 +182,11 @@ function LineEditor({
     void form.handleSubmit(submitValues)();
   }
 
-  const title = service ? (isNew ? 'Service' : name || 'Service') : line.name;
+  const title = custom
+    ? isNew
+      ? custom.title
+      : name || custom.title
+    : line.name;
   return (
     <Sheet
       open
@@ -198,10 +219,10 @@ function LineEditor({
                 stock.sellingPrice
               )}`
             : lookup === 'loading'
-            ? 'Loading the stock count…'
-            : lookup === 'missing'
-            ? 'This item is no longer in stock.'
-            : ''}
+              ? 'Loading the stock count…'
+              : lookup === 'missing'
+                ? 'This item is no longer in stock.'
+                : ''}
         </Text>
       )}
       {lookup && typeof lookup === 'object' && (
@@ -209,20 +230,20 @@ function LineEditor({
           Could not load this item from stock: {lookup.message}
         </Text>
       )}
-      {service && (
+      {custom && (
         <FormField
           sheet
           control={form.control}
           name='name'
-          label='Service name'
-          placeholder='Bit grinding'
+          label={custom.nameLabel}
+          placeholder={custom.placeholder}
         />
       )}
       <FormField
         sheet
         control={form.control}
         name='price'
-        label={service ? 'Price' : 'Price on this bill'}
+        label={custom ? 'Price' : 'Price on this bill'}
         prefix='₹'
         keyboardType='decimal-pad'
         selectTextOnFocus
@@ -241,14 +262,16 @@ function LineEditor({
           <Text>{'Back to usual ' + money(usual / 100)}</Text>
         </Button>
       )}
-      <FormField
-        sheet
-        control={form.control}
-        name='quantity'
-        label={kg ? 'How many KG' : 'How many'}
-        keyboardType={kg ? 'decimal-pad' : 'number-pad'}
-        selectTextOnFocus
-      />
+      {!service && (
+        <FormField
+          sheet
+          control={form.control}
+          name='quantity'
+          label={kg ? 'How many KG' : 'How many'}
+          keyboardType={kg ? 'decimal-pad' : 'number-pad'}
+          selectTextOnFocus
+        />
+      )}
       {line.kind === 'stock' &&
         usual !== null &&
         pricePaise !== null &&
@@ -475,13 +498,13 @@ function DatePicker({ value, onClose, onSave }: Omit<DateSheetProps, 'open'>) {
                   onPress={() => pick(day)}
                   className={cn(
                     'flex-1 items-center justify-center rounded-[22px]',
-                    chosen && 'bg-foreground',
+                    chosen && 'bg-primary',
                     sameDay(day, today) && !chosen && 'border-input border'
                   )}
                 >
                   <Text
                     variant='label'
-                    className={chosen ? 'text-white' : undefined}
+                    className={chosen ? 'text-primary-foreground' : undefined}
                   >
                     {day.getDate()}
                   </Text>

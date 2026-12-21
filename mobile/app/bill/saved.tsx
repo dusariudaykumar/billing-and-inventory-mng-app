@@ -41,10 +41,10 @@ function StockCard({ invoiceId }: { invoiceId: string }) {
           key={change.itemId}
           className='flex-row items-center justify-between gap-2'
         >
-          <Text className='flex-1' numberOfLines={1}>
+          <Text className='flex-1' numberOfLines={2}>
             {change.name}
           </Text>
-          <Text className='tabular-nums'>
+          <Text className='shrink-0 tabular-nums'>
             {change.after === undefined
               ? countText(-change.sold)
               : `${countText(change.after + change.sold)} → ${countText(
@@ -61,10 +61,10 @@ function StockCard({ invoiceId }: { invoiceId: string }) {
       {after.prices.map((change) => (
         <Fragment key={'price' + change.itemId}>
           <View className='flex-row items-center justify-between gap-2'>
-            <Text className='flex-1' numberOfLines={1}>
+            <Text className='flex-1' numberOfLines={2}>
               {change.name} price
             </Text>
-            <Text>
+            <Text className='shrink-0'>
               {change.state === 'saving'
                 ? 'Saving…'
                 : `${money(change.from / 100)} → ${money(change.to / 100)}`}
@@ -117,22 +117,24 @@ export default function BillSaved() {
             entering={ZoomIn.duration(motion.check)}
             className='bg-mint size-[76px] items-center justify-center rounded-full'
           >
-            <Icon as={Check} size={36} strokeWidth={2.5} className='text-green' />
+            <Icon
+              as={Check}
+              size={36}
+              strokeWidth={2.5}
+              className='text-green'
+            />
           </Animated.View>
           {data ? (
             <>
-              <Text
-                variant='title'
-                className='text-center'
-                adjustsFontSizeToFit
-                numberOfLines={1}
-              >
+              <Text variant='title' className='text-center'>
                 Invoice #{data.invoiceNumber} is ready
               </Text>
-              <Text>
-                {customer ? customerTitle(customer) : 'Customer'} ·{' '}
-                {money(data.totalAmount)}
-              </Text>
+              <View className='max-w-full flex-row items-center gap-1'>
+                <Text numberOfLines={1} className='shrink'>
+                  {customer ? customerTitle(customer) : 'Customer'}
+                </Text>
+                <Text className='shrink-0'>· {money(data.totalAmount)}</Text>
+              </View>
               {data.status === 'Unpaid' ? (
                 <Badge variant='destructive' className='self-center'>
                   <Text>Not paid yet</Text>
@@ -171,18 +173,23 @@ export default function BillSaved() {
               busy={send.busy === 'whatsapp'}
               onPress={() => send.run('whatsapp')}
             >
-              <Icon as={MessageCircle} size={22} />
-              <Text>Send on WhatsApp</Text>
+              <Icon
+                as={MessageCircle}
+                size={22}
+                className='text-whatsapp-foreground'
+              />
+              <Text className='text-whatsapp-foreground'>Send on WhatsApp</Text>
             </Button>
             <Text variant='hint' className='text-center'>
               {phone
-                ? 'Sends the invoice PDF to ' + formatPhone(phone)
+                ? 'Sends the invoice PDF to ' +
+                  formatPhone(phone).replace(/ /g, '\u00a0')
                 : 'This customer has no phone number. WhatsApp asks who to send to.'}
             </Text>
-            <View className='flex-row items-center gap-2'>
+            <View className='flex-row flex-wrap gap-2'>
               <Button
                 variant='secondary'
-                className='flex-1'
+                className='grow'
                 busy={send.busy === 'print'}
                 onPress={() => send.run('print')}
               >
@@ -191,7 +198,7 @@ export default function BillSaved() {
               </Button>
               <Button
                 variant='secondary'
-                className='flex-1'
+                className='grow'
                 busy={send.busy === 'share'}
                 onPress={() => send.run('share')}
               >

@@ -45,9 +45,9 @@ import {
   type Line,
 } from './draft';
 import { ItemsStep } from './items-step';
-import { BottomBar, RollingText, StepBar } from './parts';
+import { BottomBar, LabelWithAmount, RollingText, StepBar } from './parts';
 import {
-  blankService,
+  blankCustomLine,
   DateSheet,
   LineSheet,
   parseRupees,
@@ -387,8 +387,8 @@ export function BillFlow({
                 {shownNumber
                   ? '#' + shownNumber
                   : invoiceNumber.loading
-                  ? '#…'
-                  : 'No.'}
+                    ? '#…'
+                    : 'No.'}
               </Text>
               {step === 2 && <Icon as={Pencil} size={16} />}
             </Pressable>
@@ -411,7 +411,9 @@ export function BillFlow({
               removeLine={removeLine}
               finishRemove={finishRemove}
               openLine={(target) => setLine({ line: target })}
-              openService={() => setLine({ line: blankService(), isNew: true })}
+              openCustom={(kind) =>
+                setLine({ line: blankCustomLine(kind), isNew: true })
+              }
               openNewItem={() => setItemSheet(true)}
             />
           )}
@@ -457,6 +459,7 @@ export function BillFlow({
                 value={amount}
                 variant='title'
                 className='text-2xl leading-9'
+                fit
               />
             </View>
             <Button
@@ -464,9 +467,7 @@ export function BillFlow({
               disabled={count === 0}
               onPress={() => go(editing || draft.customer ? 2 : 1)}
             >
-              <Text numberOfLines={1} adjustsFontSizeToFit>
-                {editing ? 'Done' : 'Next: customer'}
-              </Text>
+              <Text>{editing ? 'Done' : 'Next'}</Text>
             </Button>
           </View>
         </BottomBar>
@@ -475,9 +476,10 @@ export function BillFlow({
         <BottomBar>
           <Button busy={busy} onPress={submit}>
             <Icon as={FileText} size={22} />
-            <Text numberOfLines={1} adjustsFontSizeToFit>
-              {(editing ? 'Save changes · ' : 'Generate invoice · ') + amount}
-            </Text>
+            <LabelWithAmount
+              words={editing ? 'Save changes' : 'Generate invoice'}
+              amount={amount}
+            />
           </Button>
           <Text variant='hint' className='text-center text-[13px]'>
             {editing
@@ -521,8 +523,8 @@ export function BillFlow({
           invoiceNumber.last
             ? `The last bill was #${invoiceNumber.last}.`
             : invoiceNumber.error
-            ? `Could not load the last bill number: ${invoiceNumber.error.message}`
-            : undefined
+              ? `Could not load the last bill number: ${invoiceNumber.error.message}`
+              : undefined
         }
         validate={(value) =>
           value.trim() ? undefined : 'Enter an invoice number.'

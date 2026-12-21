@@ -14,7 +14,7 @@ onFlowStart:
     env:
       QUERY: "Drill rod 6"
       ITEM: "Drill rod 6 ft"
-- tapOn: "Next: customer"
+- tapOn: "Next"
 - extendedWaitUntil:
     visible: "1 line on this bill"
     timeout: 10000
