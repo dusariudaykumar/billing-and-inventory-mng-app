@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { isKg, money, unitLabel } from '@/format';
-import { readPaise, readQuantity } from '@/numbers';
+import { groupIndian, readPaise, readQuantity, rupeesText } from '@/numbers';
 import { api } from '@/data/api';
 import type { Item } from '@/data/types';
 import { isPieces } from '@/stock/quantity';
@@ -61,8 +61,10 @@ function unitOption(units: string) {
 function valuesOf(item: Item): ItemForm {
   return {
     name: item.name,
-    sellingPrice: String(item.sellingPrice),
-    purchasePrice: String(item.purchasePrice),
+    sellingPrice: groupIndian(rupeesText(Math.round(item.sellingPrice * 100))),
+    purchasePrice: groupIndian(
+      rupeesText(Math.round(item.purchasePrice * 100)),
+    ),
     units: unitOption(item.units),
     quantity: '',
   };
@@ -110,6 +112,16 @@ export function ItemSheet({
     control: form.control,
     name: ['sellingPrice', 'purchasePrice', 'units'],
   });
+  // Typed rupees show Indian grouping as they are typed; readPaise ignores the commas.
+  useEffect(() => {
+    for (const [name, text] of [
+      ['sellingPrice', sellingPrice],
+      ['purchasePrice', purchasePrice],
+    ] as const) {
+      const grouped = groupIndian(text);
+      if (grouped !== text) form.setValue(name, grouped, { shouldDirty: true });
+    }
+  }, [form, sellingPrice, purchasePrice]);
   const unitChoices = ['Piece', 'KG'];
   if (loaded && !unitChoices.includes(unitOption(loaded.units))) {
     unitChoices.push(loaded.units);
@@ -150,7 +162,10 @@ export function ItemSheet({
         setConflictFrom(loaded.updatedAt);
       }
       if (result.error.code === itemNameTaken) {
-        form.setError('name', { type: 'server', message: result.error.message });
+        form.setError('name', {
+          type: 'server',
+          message: result.error.message,
+        });
       }
       saving.current = false;
       return;
