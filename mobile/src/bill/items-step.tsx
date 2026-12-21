@@ -43,7 +43,7 @@ import {
 import {
   CollapsingRow,
   countText,
-  LineChip,
+  LineName,
   rateText,
   Stepper,
   useDebounced,
@@ -118,12 +118,7 @@ function LineRow({
           className='flex-row items-start gap-3 p-4'
         >
           <View className='flex-1 gap-1'>
-            <View className='flex-row flex-wrap items-center gap-x-2 gap-y-1'>
-              <Text variant='label' numberOfLines={2} className='max-w-full'>
-                {line.name}
-              </Text>
-              <LineChip line={line} />
-            </View>
+            <LineName line={line} />
             <View className='flex-row items-center gap-1.5'>
               <Text variant='hint' className='shrink'>
                 {line.kind !== 'service' && rateText(line) + ' = '}

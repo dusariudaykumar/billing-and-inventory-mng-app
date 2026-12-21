@@ -254,9 +254,37 @@ export function StatusChip({
 
 const customLineChips = { custom: 'Custom item', service: 'Service' };
 
-export function LineChip({ line }: { line: Line }) {
-  return line.kind === 'stock' ? null : (
-    <Chip label={customLineChips[line.kind]} />
+// The chip sits beside a one-line name and moves under a longer one, so the name keeps the full width.
+export function LineName({ line }: { line: Line }) {
+  return <NameWithChip key={line.name} line={line} />;
+}
+
+function NameWithChip({ line }: { line: Line }) {
+  const [stacked, setStacked] = useState(false);
+  const name = (
+    <Text
+      variant='label'
+      numberOfLines={2}
+      className={stacked ? undefined : 'shrink'}
+      onTextLayout={(event) => {
+        if (event.nativeEvent.lines.length > 1) setStacked(true);
+      }}
+    >
+      {line.name}
+    </Text>
+  );
+  if (line.kind === 'stock') return name;
+  const chip = <Chip label={customLineChips[line.kind]} />;
+  return stacked ? (
+    <View className='items-start gap-1'>
+      {name}
+      {chip}
+    </View>
+  ) : (
+    <View className='flex-row items-center gap-2'>
+      {name}
+      {chip}
+    </View>
   );
 }
 

@@ -25,7 +25,7 @@ import {
   type Line,
 } from './draft';
 import {
-  LineChip,
+  LineName,
   CollapsingRow,
   formatPhone,
   Initials,
@@ -126,12 +126,7 @@ function ItemLine({ line, onPress }: { line: Line; onPress: () => void }) {
       className='flex-row items-center gap-3 py-3.5'
     >
       <View className='flex-1 gap-1'>
-        <View className='flex-row flex-wrap items-center gap-x-2 gap-y-1'>
-          <Text variant='label' numberOfLines={2} className='max-w-full'>
-            {line.name}
-          </Text>
-          <LineChip line={line} />
-        </View>
+        <LineName line={line} />
         {line.kind !== 'service' && (
           <Text variant='hint'>
             {rateText(line)}
