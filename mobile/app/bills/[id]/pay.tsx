@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Keyboard,
-  Pressable,
   ScrollView,
-  Text,
-  TextInput,
   View,
   type ScrollViewInstance,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { toast } from 'sonner-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -20,9 +17,19 @@ import type { LucideIcon } from 'lucide-react-native';
 import { api } from '@/data/api';
 import type { Invoice, InvoiceStatus, PaymentMethod } from '@/data/types';
 import { money, toPaise } from '@/format';
-import { Button, IconButton } from '@/ui/controls';
-import { ErrorCard, SkeletonRows, useSnackbar } from '@/ui/feedback';
-import { color, font, ui } from '@/ui/theme';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
+import { Text } from '@/components/ui/text';
+import {
+  ToggleGroup,
+  ToggleGroupIcon,
+  ToggleGroupItem,
+} from '@/components/ui/toggle-group';
+import { ErrorCard, SkeletonRows } from '@/ui/feedback';
+import { SafeAreaView } from '@/ui/tab-screen';
 import { customerTitle, newKey } from '@/bill/draft';
 import { BottomBar, StatusChip } from '@/bill/parts';
 import { parseRupees, rupeesText } from '@/bill/sheets';
@@ -75,7 +82,6 @@ export default function TakePayment() {
     ...fresh,
   });
   const [pay, payment] = api.useAddPaymentMutation();
-  const notify = useSnackbar();
   const [amount, setAmount] = useState<string>();
   const [method, setMethod] = useState<PaymentMethod>('Cash');
   const [problem, setProblem] = useState<string>();
@@ -86,10 +92,7 @@ export default function TakePayment() {
     requestAnimationFrame(() => scroll.current?.scrollToEnd());
 
   const due = data ? toPaise(data.dueAmount) : 0;
-  useEffect(() => {
-    if (data && amount === undefined)
-      setAmount(rupeesText(toPaise(data.dueAmount)));
-  }, [data, amount]);
+  if (data && amount === undefined) setAmount(rupeesText(due));
 
   const paise = attempt
     ? toPaise(attempt.request.amount)
@@ -177,30 +180,40 @@ export default function TakePayment() {
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    notify({
-      message: outcome.data.dueAmount
+    toast(
+      outcome.data.dueAmount
         ? 'Payment saved.'
-        : 'Payment saved. This bill is paid.',
-    });
+        : 'Payment saved. This bill is paid.'
+    );
     if (from === 'home') router.dismissTo('/');
     else router.back();
   }
 
+  const shownMethod = attempt?.request.paymentMethod ?? method;
+  const warning =
+    problem ??
+    (tooMuch ? `That is more than the ${money(due / 100)} due.` : null);
+
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={ui.screen}>
-      <View style={[ui.spread, { paddingHorizontal: 20, paddingTop: 8 }]}>
-        <IconButton
-          label='Back'
-          icon={ArrowLeft}
+    <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
+      <View className='flex-row items-center justify-between gap-2 px-5 pt-2'>
+        <Button
+          size='icon'
+          variant='outline'
+          accessibilityLabel='Back'
           onPress={() => router.back()}
-        />
-        <Text style={[ui.label, { fontSize: 18 }]}>Take payment</Text>
-        <View style={{ width: 46 }} />
+        >
+          <Icon as={ArrowLeft} size={22} />
+        </Button>
+        <Text variant='label' className='text-lg'>
+          Take payment
+        </Text>
+        <View className='w-[46px]' />
       </View>
       <ScrollView
         ref={scroll}
         keyboardShouldPersistTaps='handled'
-        contentContainerStyle={ui.content}
+        contentContainerClassName='gap-4 p-5'
       >
         {invoice.error && !data && (
           <ErrorCard error={invoice.error} retry={invoice.refetch} />
@@ -208,57 +221,46 @@ export default function TakePayment() {
         {!data && !invoice.error && <SkeletonRows count={3} />}
         {data && (
           <>
-            <View style={{ alignItems: 'center', gap: 4 }}>
-              <Text style={[ui.body, { color: color.subtle }]}>
+            <View className='items-center gap-1'>
+              <Text className='text-muted-foreground'>
                 Invoice #{data.invoiceNumber} · {name}
               </Text>
               {data.customerPaid > 0 ? (
-                <View style={[ui.row, { gap: 6 }]}>
-                  <Text style={ui.body}>Still due</Text>
-                  <Text style={[ui.label, { color: color.orange }]}>
+                <View className='flex-row items-center gap-1.5'>
+                  <Text>Still due</Text>
+                  <Text variant='label' className='text-orange'>
                     {money(data.dueAmount)}
                   </Text>
-                  <Text style={ui.body}>of {money(data.totalAmount)}</Text>
+                  <Text>of {money(data.totalAmount)}</Text>
                 </View>
               ) : (
-                <View style={[ui.row, { gap: 6 }]}>
-                  <Text style={ui.body}>To pay</Text>
-                  <Text style={ui.label}>{money(data.totalAmount)}</Text>
+                <View className='flex-row items-center gap-1.5'>
+                  <Text>To pay</Text>
+                  <Text variant='label'>{money(data.totalAmount)}</Text>
                 </View>
               )}
             </View>
             {due === 0 ? (
-              <View
-                style={[ui.card, { padding: 16, gap: 8, alignItems: 'center' }]}
-              >
-                <StatusChip status='Paid' />
-                <Text style={ui.body}>
-                  This bill is fully paid. Nothing is left to collect.
-                </Text>
-              </View>
+              <Card className='items-center gap-2 p-4'>
+                <StatusChip status='Paid' className='self-center' />
+                <Text>This bill is fully paid. Nothing is left to collect.</Text>
+              </Card>
             ) : (
               <>
-                <View style={{ alignItems: 'center', gap: 10 }}>
-                  <Text style={[ui.label, { color: color.text, fontSize: 15 }]}>
+                <View className='items-center gap-2.5'>
+                  <Text variant='label' className='text-body text-[15px]'>
                     Received now
                   </Text>
                   <View
-                    style={[
-                      ui.row,
-                      {
-                        borderBottomWidth: 2,
-                        borderBottomColor: problem ? color.red : color.ink,
-                        paddingHorizontal: 12,
-                        gap: 8,
-                      },
-                    ]}
+                    className={cn(
+                      'flex-row items-center gap-2 border-b-2 px-3',
+                      problem ? 'border-red' : 'border-foreground'
+                    )}
                   >
-                    <Text
-                      style={[ui.title, { color: color.subtle, fontSize: 30 }]}
-                    >
+                    <Text variant='title' className='text-muted-foreground'>
                       ₹
                     </Text>
-                    <TextInput
+                    <Input
                       accessibilityLabel='Received now'
                       testID='input-received-now'
                       editable={!attempt}
@@ -269,115 +271,76 @@ export default function TakePayment() {
                       }}
                       keyboardType='decimal-pad'
                       selectTextOnFocus
-                      selectionColor={color.yellow}
-                      style={{
-                        fontFamily: font.display,
-                        fontSize: 48,
-                        color: color.ink,
-                        minWidth: 140,
-                        textAlign: 'center',
-                        padding: 0,
-                      }}
+                      className='font-display h-auto min-h-0 w-auto min-w-[140px] rounded-none border-0 bg-transparent p-0 text-center text-5xl leading-[64px]'
                     />
                   </View>
                   <Button
                     variant='secondary'
-                    label={'Full ' + money(due / 100)}
+                    size='sm'
                     disabled={!!attempt}
                     onPress={() => {
                       setAmount(rupeesText(due));
                       setProblem(undefined);
                     }}
-                    style={{ minHeight: 44 }}
-                  />
-                  {(problem ??
-                    (tooMuch
-                      ? `That is more than the ${money(due / 100)} due.`
-                      : null)) && (
-                    <Text
-                      style={[
-                        ui.body,
-                        { color: color.red, textAlign: 'center' },
-                      ]}
-                    >
-                      {problem ??
-                        `That is more than the ${money(due / 100)} due.`}
-                    </Text>
+                  >
+                    <Text>{'Full ' + money(due / 100)}</Text>
+                  </Button>
+                  {warning && (
+                    <Text className='text-red text-center'>{warning}</Text>
                   )}
                 </View>
-                <Text style={[ui.label, { fontSize: 15 }]}>
+                <Text variant='label' className='text-[15px]'>
                   How did they pay?
                 </Text>
-                <View style={[ui.row, { gap: 8 }]}>
-                  {methods.map(({ method: value, label, icon: Icon }) => {
-                    const chosen =
-                      value === (attempt?.request.paymentMethod ?? method);
-                    return (
-                      <Pressable
-                        key={value}
-                        accessibilityRole='radio'
-                        accessibilityState={{
-                          checked: chosen,
-                          disabled: !!attempt,
-                        }}
-                        disabled={!!attempt}
-                        accessibilityLabel={label}
-                        onPress={() => {
-                          setMethod(value);
-                          showResult();
-                          void Haptics.selectionAsync();
-                        }}
-                        style={({ pressed }) => [
-                          ui.card,
-                          {
-                            flex: 1,
-                            alignItems: 'center',
-                            gap: 6,
-                            paddingVertical: 14,
-                            borderRadius: 14,
-                            backgroundColor: chosen ? color.ink : color.white,
-                            borderColor: chosen ? color.ink : color.border,
-                            transform: [{ scale: pressed ? 0.96 : 1 }],
-                          },
-                        ]}
-                      >
-                        <Icon
-                          size={22}
-                          color={chosen ? color.white : color.ink}
-                        />
-                        <Text
-                          style={[
-                            ui.label,
-                            { color: chosen ? color.white : color.ink },
-                          ]}
-                        >
-                          {label}
-                        </Text>
-                      </Pressable>
+                <ToggleGroup
+                  type='single'
+                  variant='outline'
+                  value={shownMethod}
+                  disabled={!!attempt}
+                  onValueChange={(value) => {
+                    const chosen = methods.find(
+                      (option) => option.method === value
                     );
-                  })}
-                </View>
-                <View
-                  style={{
-                    padding: 16,
-                    gap: 6,
-                    borderRadius: 18,
-                    borderWidth: 1,
-                    backgroundColor:
-                      result === 'Paid' ? color.mint : color.peach,
-                    borderColor: result === 'Paid' ? '#B7DFC3' : '#F6CDB3',
+                    if (!chosen) return;
+                    setMethod(chosen.method);
+                    showResult();
+                    void Haptics.selectionAsync();
                   }}
+                  className='gap-2'
                 >
-                  <View style={ui.spread}>
-                    <Text style={ui.label}>This invoice will be</Text>
+                  {methods.map(({ method: value, label, icon }) => (
+                    <ToggleGroupItem
+                      key={value}
+                      value={value}
+                      accessibilityLabel={label}
+                      className={cn(
+                        'border-input flex-1 flex-col gap-1.5 rounded-[14px] border py-3.5 active:scale-[0.96]',
+                        value === shownMethod && 'border-foreground'
+                      )}
+                    >
+                      <ToggleGroupIcon as={icon} className='size-[22px]' />
+                      <Text className='font-label text-base'>{label}</Text>
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+                <View
+                  className={cn(
+                    'gap-1.5 rounded-[18px] border p-4',
+                    result === 'Paid'
+                      ? 'bg-mint border-green/25'
+                      : 'bg-peach border-orange/25'
+                  )}
+                >
+                  <View className='flex-row items-center justify-between gap-2'>
+                    <Text variant='label'>This invoice will be</Text>
                     <StatusChip status={result} />
                   </View>
                   {result !== 'Paid' && (
-                    <Text style={[ui.title, { color: color.orange }]}>
+                    <Text variant='title' className='text-orange'>
                       {money(left / 100)} still due
                     </Text>
                   )}
-                  <Text style={ui.body}>{owesText()}</Text>
+                  <Text>{owesText()}</Text>
                 </View>
               </>
             )}
@@ -386,12 +349,12 @@ export default function TakePayment() {
       </ScrollView>
       {data && due > 0 && (
         <BottomBar>
-          <Button
-            label={attempt && !payment.isLoading ? 'Try again' : 'Save payment'}
-            busy={payment.isLoading}
-            onPress={save}
-          />
-          <Text style={[ui.hint, { textAlign: 'center', fontSize: 13 }]}>
+          <Button busy={payment.isLoading} onPress={save}>
+            <Text>
+              {attempt && !payment.isLoading ? 'Try again' : 'Save payment'}
+            </Text>
+          </Button>
+          <Text variant='hint' className='text-center text-[13px]'>
             The invoice updates. Send it again so they get the new copy.
           </Text>
         </BottomBar>

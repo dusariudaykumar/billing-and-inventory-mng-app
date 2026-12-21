@@ -79,10 +79,6 @@ export function emptyDraft(): Draft {
   };
 }
 
-export function isKg(units: string) {
-  return units.trim().toLowerCase() === 'kg';
-}
-
 // Whole paise times whole grams (or thousandths of a piece), so ₹399 × 0.205 is ₹81.80, not ₹81.79.
 export function lineAmount(line: Line) {
   if (line.saved) return toPaise(line.saved.amount);

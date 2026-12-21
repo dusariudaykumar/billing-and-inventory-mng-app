@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { useForm, useWatch } from 'react-hook-form';
 import Search from 'lucide-react-native/icons/search';
 import Plus from 'lucide-react-native/icons/plus';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
@@ -7,10 +7,13 @@ import Check from 'lucide-react-native/icons/check';
 import { api } from '@/data/api';
 import type { Sales } from '@/data/types';
 import { money } from '@/format';
-import { Field } from '@/ui/controls';
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Separator } from '@/components/ui/separator';
+import { Text } from '@/components/ui/text';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { Divider, ListRow } from '@/ui/list';
-import { color, ui } from '@/ui/theme';
+import { FormField } from '@/ui/form-field';
+import { ListRow, Tile } from '@/ui/list';
 import {
   customerFromRecord,
   customerTitle,
@@ -31,7 +34,8 @@ export function CustomerStep({
   onNewCustomer: () => void;
   onShowItems: () => void;
 }) {
-  const [search, setSearch] = useState('');
+  const form = useForm({ defaultValues: { search: '' } });
+  const search = useWatch({ control: form.control, name: 'search' });
   const query = useDebounced(search.trim());
   const found = api.useCustomersQuery(
     { page: 1, limit: 20, search: query },
@@ -45,51 +49,46 @@ export function CustomerStep({
   const count = draft.lines.length;
 
   return (
-    <View style={{ gap: 14 }}>
+    <View className='gap-3.5'>
       <Pressable
         accessibilityRole='button'
         onPress={onShowItems}
-        style={[
-          ui.spread,
-          ui.card,
-          { padding: 16, backgroundColor: color.tile },
-        ]}
+        className='border-border bg-muted flex-row items-center justify-between gap-2 overflow-hidden rounded-[18px] border p-4'
       >
-        <Text style={ui.body}>
+        <Text>
           {count} {count === 1 ? 'line' : 'lines'} on this bill
         </Text>
-        <View style={[ui.row, { gap: 6 }]}>
-          <Text style={ui.amount}>{money(total(draft) / 100)}</Text>
-          <ChevronRight size={18} color={color.text} />
+        <View className='flex-row items-center gap-1.5'>
+          <Text variant='amount'>{money(total(draft) / 100)}</Text>
+          <Icon as={ChevronRight} size={18} className='text-body' />
         </View>
       </Pressable>
-      <Field
+      <FormField
+        control={form.control}
+        name='search'
         label='Find a customer'
         placeholder='Name or phone number'
-        value={search}
-        onChangeText={setSearch}
         autoCorrect={false}
-        suffix={<Search size={20} color={color.subtle} />}
+        suffix={
+          <Icon as={Search} size={20} className='text-muted-foreground' />
+        }
       />
-      <View style={ui.card}>
+      <Card>
         <ListRow
           title='New customer'
           subtitle='Add them and use them on this bill'
           onPress={onNewCustomer}
           leading={
-            <View
-              style={[
-                ui.tile,
-                { borderRadius: 21, backgroundColor: color.ink },
-              ]}
-            >
-              <Plus size={22} color={color.white} />
-            </View>
+            <Tile className='bg-foreground rounded-full'>
+              <Icon as={Plus} size={22} className='text-white' />
+            </Tile>
           }
-          trailing={<ChevronRight size={20} color={color.text} />}
+          trailing={
+            <Icon as={ChevronRight} size={20} className='text-body' />
+          }
         />
-      </View>
-      <Text style={ui.label}>
+      </Card>
+      <Text variant='label'>
         {query ? 'Customers matching “' + query + '”' : 'Recent customers'}
       </Text>
       {list.error && <ErrorCard error={list.error} retry={list.refetch} />}
@@ -106,10 +105,10 @@ export function CustomerStep({
         />
       )}
       {rows.length > 0 && (
-        <View style={ui.card}>
+        <Card>
           {rows.map((customer, index) => (
             <View key={customer.id}>
-              {index > 0 && <Divider />}
+              {index > 0 && <Separator />}
               <CustomerRow
                 customer={customer}
                 chosen={draft.customer?.id === customer.id}
@@ -117,7 +116,7 @@ export function CustomerStep({
               />
             </View>
           ))}
-        </View>
+        </Card>
       )}
     </View>
   );
@@ -161,7 +160,11 @@ function CustomerRow({
       title={customerTitle(customer)}
       subtitle={[formatPhone(customer.phone), dues].filter(Boolean).join(' · ')}
       leading={<Initials name={customerTitle(customer)} />}
-      trailing={chosen ? <Check size={22} color={color.green} /> : undefined}
+      trailing={
+        chosen ? (
+          <Icon as={Check} size={22} className='text-green' />
+        ) : undefined
+      }
       onPress={() => onPick(customer)}
     />
   );

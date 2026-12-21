@@ -1,17 +1,22 @@
-import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, Switch, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Keyboard, Pressable, Switch, View } from 'react-native';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { api } from '@/data/api';
-import { allItemsQuery } from './after-save';
-import { money } from '@/format';
-import { Button, Field, IconButton } from '@/ui/controls';
+import { isKg, money } from '@/format';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { FormField } from '@/ui/form-field';
 import { Sheet } from '@/ui/sheet';
-import { color, ui } from '@/ui/theme';
+import { allItemsQuery } from './after-save';
 import {
   changeLine,
-  isKg,
   lineAmount,
   newKey,
   type Line,
@@ -29,6 +34,9 @@ export function rupeesText(paise: number) {
 }
 const quantityPattern = /^\d+(\.\d{1,3})?$/;
 const wholePattern = /^\d+$/;
+// FormField passes className straight to the input, so a bigger font must repeat its input classes.
+const bigInput =
+  'min-h-[50px] flex-1 rounded-none border-0 bg-transparent px-0 text-[26px]';
 
 export function blankService(): Line {
   return {
@@ -42,10 +50,10 @@ export function blankService(): Line {
 }
 
 // Lines from a saved bill carry no stock record; look the item up by ID when its sheet opens.
-function useStock(line: Line | null) {
-  const itemId = line?.kind === 'stock' && !line.stock ? line.itemId : null;
+function useStock(line: Line) {
+  const itemId = line.kind === 'stock' && !line.stock ? line.itemId : null;
   const lookup = api.useInventoryQuery(allItemsQuery, { skip: !itemId });
-  if (line?.kind !== 'stock') return { stock: undefined, lookup: null };
+  if (line.kind !== 'stock') return { stock: undefined, lookup: null };
   if (line.stock) return { stock: line.stock, lookup: null };
   const items = lookup.data?.items ?? [];
   const found = items.find((item) => item._id === itemId);
@@ -64,82 +72,127 @@ function useStock(line: Line | null) {
   } as const;
 }
 
-export function LineSheet({
-  line,
-  isNew,
-  onClose,
-  onSave,
-  onRemove,
-}: {
+function lineSchema(service: boolean, kg: boolean) {
+  return z.object({
+    name: service
+      ? z.string().trim().min(1, 'Enter what the service is.')
+      : z.string(),
+    price: z
+      .string()
+      .refine(
+        (value) => parseRupees(value) !== null,
+        'Enter a price with up to two decimal places.'
+      ),
+    quantity: z
+      .string()
+      .refine(
+        (value) =>
+          (kg ? quantityPattern : wholePattern).test(value.trim()) &&
+          Number(value) > 0,
+        kg
+          ? 'Enter a quantity above zero, with up to three decimal places.'
+          : 'Enter a whole number above zero.'
+      ),
+  });
+}
+type LineForm = z.input<ReturnType<typeof lineSchema>>;
+
+type LineSheetProps = {
   line: Line | null;
   isNew?: boolean;
   onClose: () => void;
   onSave: (line: Line) => void;
   onRemove: (line: Line) => void;
-}) {
-  const [name, setName] = useState('');
-  const [price, setPrice] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [makeUsual, setMakeUsual] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const { stock, lookup } = useStock(line);
-  useEffect(() => {
-    if (!line) return;
-    setName(line.name);
-    setPrice(line.price || line.kind === 'stock' ? rupeesText(line.price) : '');
-    setQuantity(countText(line.quantity));
-    setMakeUsual(line.kind === 'stock' && line.makeUsual);
-    setSubmitted(false);
-  }, [line]);
+};
 
-  const service = line?.kind === 'service';
+export function LineSheet({ line, ...props }: LineSheetProps) {
+  return line ? <LineEditor key={line.key} line={line} {...props} /> : null;
+}
+
+function LineEditor({
+  line,
+  isNew,
+  onClose,
+  onSave,
+  onRemove,
+}: LineSheetProps & { line: Line }) {
+  const service = line.kind === 'service';
+  const kg = isKg(line.units);
+  const schema = useMemo(() => lineSchema(service, kg), [service, kg]);
+  const form = useForm<LineForm>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: line.name,
+      price: line.price || line.kind === 'stock' ? rupeesText(line.price) : '',
+      quantity: countText(line.quantity),
+    },
+  });
+  const [name, price, quantity] = useWatch({
+    control: form.control,
+    name: ['name', 'price', 'quantity'],
+  });
+  const [makeUsual, setMakeUsual] = useState(
+    line.kind === 'stock' && line.makeUsual
+  );
+  const { stock, lookup } = useStock(line);
+
   const pricePaise = parseRupees(price);
-  const kg = isKg(line?.units ?? '');
-  const count = (kg ? quantityPattern : wholePattern).test(quantity.trim())
+  const count = schema.shape.quantity.safeParse(quantity).success
     ? Number(quantity)
     : null;
   const usual = stock ? Math.round(stock.sellingPrice * 100) : null;
-  const errors = {
-    name: service && !name.trim() ? 'Enter what the service is.' : '',
-    price:
-      pricePaise === null ? 'Enter a price with up to two decimal places.' : '',
-    quantity: count
-      ? ''
-      : kg
-      ? 'Enter a quantity above zero, with up to three decimal places.'
-      : 'Enter a whole number above zero.',
-  };
   const preview =
-    line && pricePaise !== null && count
+    pricePaise !== null && count
       ? lineAmount(changeLine(line, { price: pricePaise, quantity: count }))
       : null;
 
-  function save() {
-    Keyboard.dismiss();
-    setSubmitted(true);
-    if (!line || Object.values(errors).some(Boolean)) return;
+  function submitValues(values: LineForm) {
+    const paise = parseRupees(values.price)!;
     const changed = changeLine(line, {
-      name: service ? name.trim() : line.name,
-      price: pricePaise!,
-      quantity: count!,
+      name: service ? values.name.trim() : line.name,
+      price: paise,
+      quantity: Number(values.quantity),
     });
     onSave(
       changed.kind === 'stock'
-        ? { ...changed, stock, makeUsual: makeUsual && usual !== pricePaise }
+        ? { ...changed, stock, makeUsual: makeUsual && usual !== paise }
         : changed
     );
     onClose();
   }
+  function save() {
+    Keyboard.dismiss();
+    void form.handleSubmit(submitValues)();
+  }
 
-  const title = service
-    ? isNew
-      ? 'Service'
-      : name || 'Service'
-    : line?.name ?? '';
+  const title = service ? (isNew ? 'Service' : name || 'Service') : line.name;
   return (
-    <Sheet open={!!line} title={title} onClose={onClose}>
-      {line?.kind === 'stock' && (
-        <Text style={[ui.hint, { marginTop: -12 }]}>
+    <Sheet
+      open
+      title={title}
+      onClose={onClose}
+      footer={
+        <View className='gap-2.5'>
+          <Button onPress={save}>
+            <Text>{isNew ? 'Add to bill' : 'Update line'}</Text>
+          </Button>
+          {!isNew && (
+            <Button
+              variant='destructive'
+              onPress={() => {
+                onRemove(line);
+                onClose();
+              }}
+            >
+              <Icon as={Trash2} size={22} />
+              <Text>Remove from bill</Text>
+            </Button>
+          )}
+        </View>
+      }
+    >
+      {line.kind === 'stock' && (
+        <Text variant='hint' className='-mt-3'>
           {stock
             ? `${countText(stock.quantity)} in stock · usual price ${money(
                 stock.sellingPrice
@@ -152,52 +205,51 @@ export function LineSheet({
         </Text>
       )}
       {lookup && typeof lookup === 'object' && (
-        <Text style={[ui.hint, { color: color.red }]}>
+        <Text variant='hint' className='text-red'>
           Could not load this item from stock: {lookup.message}
         </Text>
       )}
       {service && (
-        <Field
+        <FormField
           sheet
+          control={form.control}
+          name='name'
           label='Service name'
           placeholder='Bit grinding'
-          value={name}
-          onChangeText={setName}
-          error={submitted ? errors.name : undefined}
         />
       )}
-      <Field
+      <FormField
         sheet
+        control={form.control}
+        name='price'
         label={service ? 'Price' : 'Price on this bill'}
         prefix='₹'
         keyboardType='decimal-pad'
         selectTextOnFocus
-        value={price}
-        onChangeText={setPrice}
-        error={submitted ? errors.price : undefined}
-        style={{ fontSize: 26 }}
+        className={bigInput}
       />
       {usual !== null && pricePaise !== usual && (
         <Button
           variant='secondary'
-          label={'Back to usual ' + money(usual / 100)}
+          size='sm'
+          className='self-start'
           onPress={() => {
-            setPrice(rupeesText(usual));
+            form.setValue('price', rupeesText(usual));
             setMakeUsual(false);
           }}
-          style={{ alignSelf: 'flex-start', minHeight: 44 }}
-        />
+        >
+          <Text>{'Back to usual ' + money(usual / 100)}</Text>
+        </Button>
       )}
-      <Field
+      <FormField
         sheet
+        control={form.control}
+        name='quantity'
         label={kg ? 'How many KG' : 'How many'}
         keyboardType={kg ? 'decimal-pad' : 'number-pad'}
         selectTextOnFocus
-        value={quantity}
-        onChangeText={setQuantity}
-        error={submitted ? errors.quantity : undefined}
       />
-      {line?.kind === 'stock' &&
+      {line.kind === 'stock' &&
         usual !== null &&
         pricePaise !== null &&
         pricePaise !== usual && (
@@ -205,29 +257,23 @@ export function LineSheet({
             accessibilityRole='switch'
             accessibilityState={{ checked: makeUsual }}
             onPress={() => setMakeUsual(!makeUsual)}
-            style={[
-              ui.row,
-              {
-                alignItems: 'flex-start',
-                padding: 16,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: makeUsual ? '#B7DFC3' : color.line,
-                backgroundColor: makeUsual ? color.mint : color.white,
-              },
-            ]}
+            className={cn(
+              'flex-row items-start gap-3 rounded-2xl border p-4',
+              makeUsual ? 'bg-mint border-green/25' : 'bg-card border-border'
+            )}
           >
             <Switch
               value={makeUsual}
               onValueChange={setMakeUsual}
-              trackColor={{ true: color.green, false: color.border }}
-              thumbColor={color.white}
+              trackColorOnClassName='accent-green'
+              trackColorOffClassName='accent-input'
+              thumbColorClassName='accent-white'
             />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={ui.label}>
+            <View className='flex-1 gap-1'>
+              <Text variant='label'>
                 Make {money(pricePaise / 100)} the usual price
               </Text>
-              <Text style={ui.hint}>
+              <Text variant='hint'>
                 Stock price changes from {money(usual / 100)} to{' '}
                 {money(pricePaise / 100)} when the invoice is made. Leave this
                 off for a one-time price.
@@ -235,40 +281,17 @@ export function LineSheet({
             </View>
           </Pressable>
         )}
-      <View style={ui.spread}>
-        <Text style={ui.body}>Line total</Text>
-        <Text style={[ui.amount, { fontSize: 21 }]}>
+      <View className='flex-row items-center justify-between gap-2'>
+        <Text>Line total</Text>
+        <Text variant='amount' className='text-[21px] leading-[31px]'>
           {preview === null ? '—' : money(preview / 100)}
         </Text>
       </View>
-      <Button label={isNew ? 'Add to bill' : 'Update line'} onPress={save} />
-      {!isNew && line && (
-        <Button
-          variant='danger'
-          icon={Trash2}
-          label='Remove from bill'
-          onPress={() => {
-            onRemove(line);
-            onClose();
-          }}
-        />
-      )}
     </Sheet>
   );
 }
 
-export function TextSheet({
-  open,
-  title,
-  label,
-  initial,
-  help,
-  keyboard = 'default',
-  multiline,
-  validate,
-  onClose,
-  onSave,
-}: {
+type TextSheetProps = {
   open: boolean;
   title: string;
   label: string;
@@ -279,45 +302,73 @@ export function TextSheet({
   validate?: (value: string) => string | undefined;
   onClose: () => void;
   onSave: (value: string) => void;
-}) {
-  const [value, setValue] = useState(initial);
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    if (open) {
-      setValue(initial);
-      setError(undefined);
-    }
-  }, [open, initial]);
+};
+
+export function TextSheet({ open, ...props }: TextSheetProps) {
+  return open ? <TextEditor {...props} /> : null;
+}
+
+function TextEditor({
+  title,
+  label,
+  initial,
+  help,
+  keyboard = 'default',
+  multiline,
+  validate,
+  onClose,
+  onSave,
+}: Omit<TextSheetProps, 'open'>) {
+  const schema = useMemo(
+    () =>
+      z.object({
+        value: z.string().superRefine((value, context) => {
+          const problem = validate?.(value);
+          if (problem) context.addIssue({ code: 'custom', message: problem });
+        }),
+      }),
+    [validate]
+  );
+  const form = useForm<{ value: string }>({
+    resolver: zodResolver(schema),
+    defaultValues: { value: initial },
+  });
   function save() {
-    const problem = validate?.(value);
-    setError(problem);
-    if (problem) return;
-    Keyboard.dismiss();
-    onSave(value);
-    onClose();
+    void form.handleSubmit(({ value }) => {
+      Keyboard.dismiss();
+      onSave(value);
+      onClose();
+    })();
   }
   return (
-    <Sheet open={open} title={title} onClose={onClose}>
-      <Field
+    <Sheet
+      open
+      title={title}
+      onClose={onClose}
+      footer={
+        <Button onPress={save}>
+          <Text>Done</Text>
+        </Button>
+      }
+    >
+      <FormField
         sheet
         autoFocus
+        control={form.control}
+        name='value'
         label={label}
         help={help}
-        error={error}
-        value={value}
-        onChangeText={setValue}
         keyboardType={keyboard}
         prefix={keyboard === 'decimal-pad' ? '₹' : undefined}
         autoCapitalize={multiline ? 'sentences' : 'characters'}
         multiline={multiline}
         selectTextOnFocus
-        style={
+        className={
           multiline
-            ? { minHeight: 96, textAlignVertical: 'top', paddingTop: 14 }
+            ? 'min-h-24 flex-1 rounded-none border-0 bg-transparent px-0 pt-3.5 align-top'
             : undefined
         }
       />
-      <Button label='Done' onPress={save} />
     </Sheet>
   );
 }
@@ -327,25 +378,26 @@ function sameDay(a: Date, b: Date) {
   return a.toDateString() === b.toDateString();
 }
 
-export function DateSheet({
-  open,
-  value,
-  onClose,
-  onSave,
-}: {
+type DateSheetProps = {
   open: boolean;
   value: string;
   onClose: () => void;
   onSave: (iso: string) => void;
-}) {
+};
+
+export function DateSheet({ open, ...props }: DateSheetProps) {
+  return open ? <DatePicker {...props} /> : null;
+}
+
+function DatePicker({
+  value,
+  onClose,
+  onSave,
+}: Omit<DateSheetProps, 'open'>) {
   const selected = new Date(value);
   const [month, setMonth] = useState(
     () => new Date(selected.getFullYear(), selected.getMonth(), 1)
   );
-  useEffect(() => {
-    if (open)
-      setMonth(new Date(selected.getFullYear(), selected.getMonth(), 1));
-  }, [open]);
   const first = month.getDay();
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells = Array.from({ length: first + days }, (_, index) =>
@@ -363,80 +415,78 @@ export function DateSheet({
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   return (
-    <Sheet open={open} title='Invoice date' onClose={onClose}>
-      <View style={[ui.row, { gap: 8 }]}>
+    <Sheet open title='Invoice date' onClose={onClose}>
+      <View className='flex-row items-center gap-2'>
         <Button
           variant='secondary'
-          label='Today'
+          size='sm'
+          className='flex-1'
           onPress={() => pick(today)}
-          style={{ flex: 1, minHeight: 44 }}
-        />
+        >
+          <Text>Today</Text>
+        </Button>
         <Button
           variant='secondary'
-          label='Yesterday'
+          size='sm'
+          className='flex-1'
           onPress={() => pick(yesterday)}
-          style={{ flex: 1, minHeight: 44 }}
-        />
+        >
+          <Text>Yesterday</Text>
+        </Button>
       </View>
-      <View style={ui.spread}>
-        <IconButton
-          label='Previous month'
-          icon={ChevronLeft}
+      <View className='flex-row items-center justify-between gap-2'>
+        <Button
+          size='icon'
+          variant='outline'
+          accessibilityLabel='Previous month'
           onPress={() =>
             setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
           }
-        />
-        <Text style={ui.label}>
+        >
+          <Icon as={ChevronLeft} size={22} />
+        </Button>
+        <Text variant='label'>
           {month.toLocaleDateString('en-IN', {
             month: 'long',
             year: 'numeric',
           })}
         </Text>
-        <IconButton
-          label='Next month'
-          icon={ChevronRight}
+        <Button
+          size='icon'
+          variant='outline'
+          accessibilityLabel='Next month'
           onPress={() =>
             setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
           }
-        />
+        >
+          <Icon as={ChevronRight} size={22} />
+        </Button>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+      <View className='flex-row flex-wrap'>
         {weekdays.map((day, index) => (
-          <Text
-            key={index}
-            style={[ui.hint, { width: '14.28%', textAlign: 'center' }]}
-          >
+          <Text key={index} variant='hint' className='w-[14.28%] text-center'>
             {day}
           </Text>
         ))}
         {cells.map((day, index) => {
-          const chosen = day && sameDay(day, selected);
+          const chosen = !!day && sameDay(day, selected);
           return (
-            <View
-              key={index}
-              style={{ width: '14.28%', aspectRatio: 1, padding: 2 }}
-            >
+            <View key={index} className='aspect-square w-[14.28%] p-0.5'>
               {day && (
                 <Pressable
                   accessibilityRole='button'
                   accessibilityLabel={day.toDateString()}
-                  accessibilityState={{ selected: !!chosen }}
+                  accessibilityState={{ selected: chosen }}
                   onPress={() => pick(day)}
-                  style={{
-                    flex: 1,
-                    borderRadius: 22,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: chosen ? color.ink : 'transparent',
-                    borderWidth: sameDay(day, today) && !chosen ? 1 : 0,
-                    borderColor: color.border,
-                  }}
+                  className={cn(
+                    'flex-1 items-center justify-center rounded-[22px]',
+                    chosen && 'bg-foreground',
+                    sameDay(day, today) && !chosen && 'border-input border'
+                  )}
                 >
                   <Text
-                    style={[
-                      ui.label,
-                      { color: chosen ? color.white : color.ink },
-                    ]}
+                    variant='label'
+                    className={chosen ? 'text-white' : undefined}
                   >
                     {day.getDate()}
                   </Text>

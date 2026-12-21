@@ -1,18 +1,32 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { Pressable, View } from 'react-native';
 import Animated, {
   FadeInDown,
-  FadeOutUp,
   useAnimatedStyle,
+  useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import * as Haptics from 'expo-haptics';
 import Minus from 'lucide-react-native/icons/minus';
 import Plus from 'lucide-react-native/icons/plus';
 import type { InvoiceStatus } from '@/data/types';
 import { money } from '@/format';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { PaymentStatus } from '@/ui/payment-status';
+import { motion } from '@/ui/motion';
+import { Tile } from '@/ui/list';
 import { exactQuantity, type Line } from './draft';
-import { color, font, motion, ui } from '@/ui/theme';
 
 export const steps = ['1. Items', '2. Customer', '3. Invoice'];
 
@@ -29,29 +43,17 @@ function StepSegment({
     width: withTiming(filled ? '100%' : '0%', { duration: motion.progress }),
   }));
   return (
-    <View style={{ flex: 1, gap: 6 }}>
-      <View
-        style={{
-          height: 4,
-          borderRadius: 2,
-          backgroundColor: color.line,
-          overflow: 'hidden',
-        }}
-      >
-        <Animated.View
-          style={[{ height: 4, backgroundColor: color.ink }, fill]}
-        />
+    <View className='flex-1 gap-1.5'>
+      <View className='bg-border h-1 overflow-hidden rounded-sm'>
+        <Animated.View className='bg-foreground h-1' style={fill} />
       </View>
       <Text
         numberOfLines={1}
-        style={[
-          ui.hint,
-          {
-            fontSize: 13,
-            fontFamily: current ? font.bold : font.regular,
-            color: current ? color.ink : color.subtle,
-          },
-        ]}
+        variant='hint'
+        className={cn(
+          'text-[13px]',
+          current && 'font-label text-foreground'
+        )}
       >
         {label}
       </Text>
@@ -61,7 +63,7 @@ function StepSegment({
 
 export function StepBar({ step }: { step: number }) {
   return (
-    <View style={[ui.row, { gap: 6 }]}>
+    <View className='flex-row items-center gap-1.5'>
       {steps.map((label, index) => (
         <StepSegment
           key={label}
@@ -74,25 +76,80 @@ export function StepBar({ step }: { step: number }) {
   );
 }
 
+// No exiting animation: a view kept alive after React removes it crashed the list on Android.
 export function RollingText({
   value,
-  style,
+  className,
+  variant,
 }: {
   value: string;
-  style?: object;
+  className?: string;
+  variant?: 'title' | 'label';
 }) {
   return (
-    <View style={{ overflow: 'hidden' }}>
-      <Animated.Text
-        key={value}
-        entering={FadeInDown.duration(motion.roll)}
-        exiting={FadeOutUp.duration(motion.step)}
-        style={style}
-      >
-        {value}
-      </Animated.Text>
+    <View className='overflow-hidden'>
+      <Animated.View key={value} entering={FadeInDown.duration(motion.roll)}>
+        <Text variant={variant} className={className}>
+          {value}
+        </Text>
+      </Animated.View>
     </View>
   );
+}
+
+// Shrinks the row to nothing, then reports it gone, so the line leaves state only after the rows below have slid up.
+export function CollapsingRow({
+  leaving,
+  onGone,
+  children,
+}: {
+  leaving: boolean;
+  onGone: () => void;
+  children: ReactNode;
+}) {
+  const height = useSharedValue(0);
+  const progress = useSharedValue(1);
+  const gone = useLatest(onGone);
+  const finish = useCallback(() => gone.current(), [gone]);
+  useEffect(() => {
+    if (!leaving) return;
+    progress.value = withTiming(
+      0,
+      { duration: motion.collapse },
+      (finished) => {
+        if (finished) scheduleOnRN(finish);
+      }
+    );
+  }, [leaving, progress, finish]);
+  const collapse = useAnimatedStyle(() =>
+    progress.value < 1
+      ? { height: height.value * progress.value, opacity: progress.value }
+      : {}
+  );
+  return (
+    <Animated.View
+      className='overflow-hidden'
+      style={collapse}
+      pointerEvents={leaving ? 'none' : 'auto'}
+    >
+      <View
+        onLayout={(event) => {
+          if (!leaving) height.value = event.nativeEvent.layout.height;
+        }}
+      >
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
+// Hold-to-repeat and animation callbacks fire later, so they read the newest value, not the one from their render.
+function useLatest<T>(value: T) {
+  const latest = useRef(value);
+  useLayoutEffect(() => {
+    latest.current = value;
+  });
+  return latest;
 }
 
 function HoldButton({
@@ -105,8 +162,7 @@ function HoldButton({
   onStep: () => void;
 }) {
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
-  const latest = useRef(onStep);
-  latest.current = onStep;
+  const latest = useLatest(onStep);
   useEffect(() => () => clearInterval(timer.current), []);
   return (
     <Pressable
@@ -121,13 +177,7 @@ function HoldButton({
         timer.current = setInterval(() => latest.current(), 90);
       }}
       onPressOut={() => clearInterval(timer.current)}
-      style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        alignItems: 'center',
-        justifyContent: 'center',
-        transform: [{ scale: pressed ? 0.9 : 1 }],
-      })}
+      className='size-11 items-center justify-center active:scale-90'
     >
       {icon}
     </Pressable>
@@ -145,90 +195,71 @@ export function Stepper({
   min?: number;
   label: string;
 }) {
-  const latest = useRef(value);
-  latest.current = value;
+  const latest = useLatest(value);
   return (
-    <View
-      style={[
-        ui.row,
-        ui.card,
-        { gap: 0, borderRadius: 14, borderColor: color.border },
-      ]}
-    >
+    <View className='border-input bg-card flex-row items-center overflow-hidden rounded-[14px] border'>
       <HoldButton
         label={'Fewer ' + label}
-        icon={<Minus size={20} color={color.ink} />}
+        icon={<Icon as={Minus} />}
         onStep={() => {
           if (latest.current > min) onChange(latest.current - 1);
         }}
       />
-      <View style={{ minWidth: 34, alignItems: 'center' }}>
+      <View className='min-w-[34px] items-center'>
         <RollingText
           value={String(value)}
-          style={[ui.label, { fontVariant: ['tabular-nums'] }]}
+          variant='label'
+          className='tabular-nums'
         />
       </View>
       <HoldButton
         label={'More ' + label}
-        icon={<Plus size={20} color={color.ink} />}
+        icon={<Icon as={Plus} />}
         onStep={() => onChange(latest.current + 1)}
       />
     </View>
   );
 }
 
-const statusStyle: Record<
-  InvoiceStatus,
-  { label: string; ink: string; fill: string }
-> = {
-  Paid: { label: 'Paid', ink: color.green, fill: color.mint },
-  'Partially Paid': {
-    label: 'Partly paid',
-    ink: color.orange,
-    fill: color.peach,
-  },
-  Unpaid: { label: 'Not paid yet', ink: color.red, fill: color.rose },
-};
+const statusBadge = {
+  Paid: { variant: 'success', text: 'text-green' },
+  'Partially Paid': { variant: 'warning', text: 'text-orange' },
+  Unpaid: { variant: 'destructive', text: 'text-red' },
+} as const;
 
-export function StatusChip({ status }: { status: InvoiceStatus }) {
-  const { label, ink, fill } = statusStyle[status];
-  return <Chip label={label} ink={ink} fill={fill} />;
+export function StatusChip({
+  status,
+  className,
+}: {
+  status: InvoiceStatus;
+  className?: string;
+}) {
+  const { variant, text } = statusBadge[status];
+  return (
+    <Badge
+      variant={variant}
+      className={cn(status === 'Partially Paid' && 'bg-peach', className)}
+    >
+      <PaymentStatus
+        status={status}
+        className={cn('font-label text-[13px] leading-[18px]', text)}
+      />
+    </Badge>
+  );
 }
 
-export function Chip({
-  label,
-  ink = color.text,
-  fill = color.tile,
-}: {
-  label: string;
-  ink?: string;
-  fill?: string;
-}) {
+export function Chip({ label }: { label: string }) {
   return (
-    <Text
-      style={[
-        ui.label,
-        {
-          fontSize: 13,
-          color: ink,
-          backgroundColor: fill,
-          paddingVertical: 3,
-          paddingHorizontal: 9,
-          borderRadius: 14,
-          overflow: 'hidden',
-          alignSelf: 'flex-start',
-        },
-      ]}
-    >
-      {label}
-    </Text>
+    <Badge className='bg-muted'>
+      <Text className='font-label text-body text-[13px]'>{label}</Text>
+    </Badge>
   );
 }
 
 export function Initials({ name }: { name: string }) {
   return (
-    <View style={[ui.tile, { borderRadius: 21 }]}>
-      <Text style={ui.label}>
+    <Tile className='rounded-full'>
+      <Text variant='label'>
         {name
           .split(/\s+/)
           .filter(Boolean)
@@ -237,7 +268,7 @@ export function Initials({ name }: { name: string }) {
           .slice(0, 2)
           .toUpperCase()}
       </Text>
-    </View>
+    </Tile>
   );
 }
 
@@ -249,16 +280,7 @@ export function formatPhone(phone: string) {
 
 export function BottomBar({ children }: { children: ReactNode }) {
   return (
-    <View
-      style={{
-        padding: 16,
-        paddingBottom: 12,
-        gap: 8,
-        backgroundColor: color.white,
-        borderTopWidth: 1,
-        borderTopColor: color.line,
-      }}
-    >
+    <View className='border-border bg-card gap-2 border-t p-4 pb-3'>
       {children}
     </View>
   );

@@ -3,12 +3,11 @@ import {
   BackHandler,
   Pressable,
   ScrollView,
-  Text,
   View,
   type ScrollViewInstance,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
+import { toast } from 'sonner-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import X from 'lucide-react-native/icons/x';
@@ -22,9 +21,13 @@ import type { Sale } from '@/data/types';
 import { money } from '@/format';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { ItemSheet } from '@/forms/item-sheet';
-import { Button, IconButton } from '@/ui/controls';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { motion } from '@/ui/motion';
 import { Sheet } from '@/ui/sheet';
-import { color, motion, ui } from '@/ui/theme';
+import { SafeAreaView } from '@/ui/tab-screen';
+import { Tile } from '@/ui/list';
 import { priceChanges, type PriceChangeInput } from './after-save';
 import { CheckStep, type DetailSheet } from './check-step';
 import { CustomerStep } from './customer-step';
@@ -127,6 +130,7 @@ export function BillFlow({
   const [customerSheet, setCustomerSheet] = useState(false);
   const [detail, setDetail] = useState<DetailSheet | null>(null);
   const [problem, setProblem] = useState<string>();
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [failure, setFailure] = useState<Failure | undefined>(
     attempt ? pendingFailure : undefined
   );
@@ -206,6 +210,41 @@ export function BillFlow({
             )
           : [...current.lines, changed],
       };
+    });
+  }
+
+  function removeLine(target: Line) {
+    setLeaving((current) => new Set(current).add(target.key));
+  }
+
+  function finishRemove(target: Line) {
+    let index = -1;
+    update((current) => {
+      index = current.lines.findIndex(
+        (candidate) => candidate.key === target.key
+      );
+      return {
+        ...current,
+        lines: current.lines.filter(
+          (candidate) => candidate.key !== target.key
+        ),
+      };
+    });
+    setLeaving((current) => {
+      const next = new Set(current);
+      next.delete(target.key);
+      return next;
+    });
+    toast('Removed ' + target.name, {
+      action: {
+        label: 'Undo',
+        onClick: () =>
+          update((current) => {
+            const lines = [...current.lines];
+            lines.splice(Math.min(index, lines.length), 0, target);
+            return { ...current, lines };
+          }),
+      },
     });
   }
 
@@ -341,44 +380,37 @@ export function BillFlow({
   const Entering = direction > 0 ? SlideInRight : SlideInLeft;
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={ui.screen}>
-      <View style={{ paddingHorizontal: 20, paddingTop: 8, gap: 14 }}>
-        <View style={ui.spread}>
-          <IconButton
-            label={leftIcon === X ? 'Close' : 'Back'}
-            icon={leftIcon}
+    <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
+      <View className='gap-3.5 px-5 pt-2'>
+        <View className='flex-row items-center justify-between gap-2'>
+          <Button
+            size='icon'
+            variant='outline'
+            accessibilityLabel={leftIcon === X ? 'Close' : 'Back'}
             onPress={leave}
-          />
-          <Text style={[ui.label, { fontSize: 18 }]}>
+          >
+            <Icon as={leftIcon} size={22} />
+          </Button>
+          <Text variant='label' className='text-lg'>
             {editing ? `Edit bill #${shownNumber}` : 'New bill'}
           </Text>
           {editing ? (
-            <View style={{ width: 46 }} />
+            <View className='w-[46px]' />
           ) : (
             <Pressable
               accessibilityRole='button'
               accessibilityLabel='Change invoice number'
               onPress={unlessLocked(() => setDetail('number'))}
-              style={[
-                ui.row,
-                ui.card,
-                {
-                  gap: 6,
-                  paddingHorizontal: 12,
-                  minHeight: 46,
-                  borderRadius: 14,
-                  borderColor: color.border,
-                },
-              ]}
+              className='border-input bg-card min-h-[46px] flex-row items-center gap-1.5 rounded-[14px] border px-3'
             >
-              <Text style={[ui.label, { fontVariant: ['tabular-nums'] }]}>
+              <Text variant='label' className='tabular-nums'>
                 {shownNumber
                   ? '#' + shownNumber
                   : invoiceNumber.loading
                   ? '#…'
                   : 'No.'}
               </Text>
-              {step === 2 && <Pencil size={16} color={color.ink} />}
+              {step === 2 && <Icon as={Pencil} size={16} />}
             </Pressable>
           )}
         </View>
@@ -387,7 +419,7 @@ export function BillFlow({
       <ScrollView
         ref={scroll}
         keyboardShouldPersistTaps='handled'
-        contentContainerStyle={[ui.content, { paddingBottom: 32 }]}
+        contentContainerClassName='gap-4 p-5 pb-8'
       >
         <Animated.View key={step} entering={Entering.duration(motion.progress)}>
           {step === 0 && (
@@ -395,6 +427,9 @@ export function BillFlow({
               draft={draft}
               mode={mode}
               update={update}
+              leaving={leaving}
+              removeLine={removeLine}
+              finishRemove={finishRemove}
               openLine={(target) => setLine({ line: target })}
               openService={() => setLine({ line: blankService(), isNew: true })}
               openNewItem={() => setItemSheet(true)}
@@ -415,22 +450,17 @@ export function BillFlow({
               onCustomer={() => go(1)}
               onItems={() => go(0)}
               onLine={unlessLocked((target: Line) => setLine({ line: target }))}
+              leaving={leaving}
+              finishRemove={finishRemove}
               onDetail={unlessLocked(setDetail)}
               invoiceNumber={shownNumber}
             />
           )}
         </Animated.View>
         {problem && (
-          <View style={[ui.row, { gap: 8, alignItems: 'flex-start' }]}>
-            <TriangleAlert
-              size={18}
-              color={color.red}
-              style={{ marginTop: 2 }}
-            />
-            <Text
-              accessibilityLiveRegion='polite'
-              style={[ui.body, { color: color.red, flex: 1 }]}
-            >
+          <View className='flex-row items-start gap-2'>
+            <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
+            <Text accessibilityLiveRegion='polite' className='text-red flex-1'>
               {problem}
             </Text>
           </View>
@@ -438,36 +468,38 @@ export function BillFlow({
       </ScrollView>
       {step === 0 && (
         <BottomBar>
-          <View style={[ui.row, { gap: 16 }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={ui.hint}>
+          <View className='flex-row items-center gap-4'>
+            <View className='flex-1'>
+              <Text variant='hint'>
                 {count} {count === 1 ? 'line' : 'lines'}
               </Text>
               <RollingText
                 value={amount}
-                style={[ui.title, { fontSize: 24 }]}
+                variant='title'
+                className='text-2xl leading-9'
               />
             </View>
             <Button
-              label={editing ? 'Done' : 'Next: customer'}
+              className='flex-[1.3]'
               disabled={count === 0}
               onPress={() => go(editing ? 2 : 1)}
-              style={{ flex: 1.3 }}
-            />
+            >
+              <Text numberOfLines={1}>
+                {editing ? 'Done' : 'Next: customer'}
+              </Text>
+            </Button>
           </View>
         </BottomBar>
       )}
       {step === 2 && (
         <BottomBar>
-          <Button
-            icon={FileText}
-            busy={busy}
-            label={
-              (editing ? 'Save changes · ' : 'Generate invoice · ') + amount
-            }
-            onPress={submit}
-          />
-          <Text style={[ui.hint, { textAlign: 'center', fontSize: 13 }]}>
+          <Button busy={busy} onPress={submit}>
+            <Icon as={FileText} size={22} />
+            <Text numberOfLines={1}>
+              {(editing ? 'Save changes · ' : 'Generate invoice · ') + amount}
+            </Text>
+          </Button>
+          <Text variant='hint' className='text-center text-[13px]'>
             {editing
               ? 'Stock moves only if you changed the items.'
               : 'Stock goes down now. You can take payment next, or later.'}
@@ -480,14 +512,7 @@ export function BillFlow({
         isNew={line?.isNew}
         onClose={() => setLine(null)}
         onSave={saveLine}
-        onRemove={(target) =>
-          update((current) => ({
-            ...current,
-            lines: current.lines.filter(
-              (candidate) => candidate.key !== target.key
-            ),
-          }))
-        }
+        onRemove={removeLine}
       />
       <ItemSheet
         open={itemSheet}
@@ -584,26 +609,22 @@ export function BillFlow({
         open={!!failure}
         title={failure?.title ?? ''}
         onClose={() => setFailure(undefined)}
+        footer={
+          <View className='gap-2.5'>
+            <Button busy={busy} onPress={submit}>
+              <Icon as={RotateCw} size={22} />
+              <Text>Try again</Text>
+            </Button>
+            <Button variant='secondary' onPress={() => setFailure(undefined)}>
+              <Text>Back to bill</Text>
+            </Button>
+          </View>
+        }
       >
-        <View
-          style={[ui.tile, { backgroundColor: color.rose, borderRadius: 21 }]}
-        >
-          <TriangleAlert size={22} color={color.red} />
-        </View>
-        <Text accessibilityLiveRegion='polite' style={ui.body}>
-          {failure?.message}
-        </Text>
-        <Button
-          icon={RotateCw}
-          label='Try again'
-          busy={busy}
-          onPress={submit}
-        />
-        <Button
-          variant='secondary'
-          label='Back to bill'
-          onPress={() => setFailure(undefined)}
-        />
+        <Tile className='bg-rose rounded-full'>
+          <Icon as={TriangleAlert} size={22} className='text-red' />
+        </Tile>
+        <Text accessibilityLiveRegion='polite'>{failure?.message}</Text>
       </Sheet>
     </SafeAreaView>
   );

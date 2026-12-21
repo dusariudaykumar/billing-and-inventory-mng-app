@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
-import { Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { router, useLocalSearchParams } from 'expo-router';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -9,13 +8,13 @@ import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Printer from 'lucide-react-native/icons/printer';
 import Share2 from 'lucide-react-native/icons/share-2';
 import { api } from '@/data/api';
-import { Button, IconButton } from '@/ui/controls';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { color, ui } from '@/ui/theme';
+import { SafeAreaView } from '@/ui/tab-screen';
 import { invoiceHtml } from '@/bill/invoice-html';
 import { useSendInvoice } from '@/bill/send';
-
-const dark = '#2A2D33';
 
 export default function SendInvoice() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -25,26 +24,29 @@ export default function SendInvoice() {
   const html = useMemo(() => data && invoiceHtml(data), [data]);
 
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[ui.screen, { backgroundColor: dark }]}
-    >
-      <View style={[ui.spread, { padding: 16 }]}>
-        <IconButton
-          label='Back'
-          icon={ArrowLeft}
+    <SafeAreaView edges={['top', 'bottom']} className='bg-foreground flex-1'>
+      <View className='flex-row items-center justify-between gap-2 p-4'>
+        <Button
+          size='icon'
+          variant='outline'
+          accessibilityLabel='Back'
           onPress={() => router.back()}
-        />
-        <Text style={[ui.label, { color: color.white, fontSize: 18 }]}>
+        >
+          <Icon as={ArrowLeft} size={22} />
+        </Button>
+        <Text variant='label' className='text-lg text-white'>
           Send invoice {data ? '#' + data.invoiceNumber : ''}
         </Text>
-        <IconButton
-          label='Save PDF'
-          icon={Download}
+        <Button
+          size='icon'
+          variant='outline'
+          accessibilityLabel='Save PDF'
           onPress={() => send.run('save')}
-        />
+        >
+          <Icon as={Download} size={22} />
+        </Button>
       </View>
-      <View style={{ flex: 1, paddingHorizontal: 16, gap: 12 }}>
+      <View className='flex-1 gap-3 px-4'>
         {invoice.error && (
           <ErrorCard error={invoice.error} retry={invoice.refetch} />
         )}
@@ -58,13 +60,11 @@ export default function SendInvoice() {
             style={{ flex: 1, borderRadius: 8 }}
           />
         )}
-        <Text style={[ui.hint, { color: '#C9CDD3', textAlign: 'center' }]}>
-          Same layout as today's invoice. Pinch to zoom.
+        <Text variant='hint' className='text-center text-white/75'>
+          {"Same layout as today's invoice. Pinch to zoom."}
         </Text>
         {send.notice && (
-          <Text style={[ui.body, { color: color.mint, textAlign: 'center' }]}>
-            {send.notice}
-          </Text>
+          <Text className='text-mint text-center'>{send.notice}</Text>
         )}
         {send.error && (
           <ErrorCard
@@ -73,41 +73,37 @@ export default function SendInvoice() {
           />
         )}
       </View>
-      <View
-        style={{
-          padding: 16,
-          gap: 8,
-          borderTopWidth: 1,
-          borderTopColor: '#3A3E45',
-        }}
-      >
-        <View style={[ui.row, { gap: 8 }]}>
+      <View className='gap-2 border-t border-white/15 p-4'>
+        <View className='flex-row items-center gap-2'>
           <Button
-            icon={MessageCircle}
-            label='Send on WhatsApp'
+            className='bg-whatsapp flex-1'
             busy={send.busy === 'whatsapp'}
             disabled={!data}
             onPress={() => send.run('whatsapp')}
-            style={{ flex: 1, backgroundColor: color.whatsapp }}
-          />
+          >
+            <Icon as={MessageCircle} size={22} />
+            <Text numberOfLines={1}>Send on WhatsApp</Text>
+          </Button>
           <Button
             variant='secondary'
-            icon={Printer}
-            label='Print'
+            className='flex-1'
             busy={send.busy === 'print'}
             disabled={!data}
             onPress={() => send.run('print')}
-            style={{ flex: 1 }}
-          />
+          >
+            <Icon as={Printer} size={22} />
+            <Text>Print</Text>
+          </Button>
         </View>
         <Button
           variant='secondary'
-          icon={Share2}
-          label='Other apps'
           busy={send.busy === 'share'}
           disabled={!data}
           onPress={() => send.run('share')}
-        />
+        >
+          <Icon as={Share2} size={22} />
+          <Text>Other apps</Text>
+        </Button>
       </View>
     </SafeAreaView>
   );

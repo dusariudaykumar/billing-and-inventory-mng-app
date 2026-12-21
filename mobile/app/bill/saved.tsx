@@ -1,6 +1,5 @@
 import { Fragment } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDispatch } from 'react-redux';
@@ -13,9 +12,14 @@ import Box from 'lucide-react-native/icons/box';
 import Plus from 'lucide-react-native/icons/plus';
 import { api } from '@/data/api';
 import { money } from '@/format';
-import { Button } from '@/ui/controls';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { color, motion, ui } from '@/ui/theme';
+import { motion } from '@/ui/motion';
+import { SafeAreaView } from '@/ui/tab-screen';
 import { retryPrice, useAfterSave } from '@/bill/after-save';
 import { customerTitle } from '@/bill/draft';
 import { countText, formatPhone, StatusChip } from '@/bill/parts';
@@ -27,19 +31,20 @@ function StockCard({ invoiceId }: { invoiceId: string }) {
   if (!after || (after.stock.length === 0 && after.prices.length === 0))
     return null;
   return (
-    <View
-      style={[ui.card, { padding: 16, gap: 8, backgroundColor: color.tile }]}
-    >
-      <View style={[ui.row, { gap: 8 }]}>
-        <Box size={18} color={color.ink} />
-        <Text style={ui.label}>Stock updated</Text>
+    <Card className='bg-muted gap-2 p-4'>
+      <View className='flex-row items-center gap-2'>
+        <Icon as={Box} size={18} />
+        <Text variant='label'>Stock updated</Text>
       </View>
       {after.stock.map((change) => (
-        <View key={change.itemId} style={ui.spread}>
-          <Text style={[ui.body, { flex: 1 }]} numberOfLines={1}>
+        <View
+          key={change.itemId}
+          className='flex-row items-center justify-between gap-2'
+        >
+          <Text className='flex-1' numberOfLines={1}>
             {change.name}
           </Text>
-          <Text style={[ui.body, { fontVariant: ['tabular-nums'] }]}>
+          <Text className='tabular-nums'>
             {change.after === undefined
               ? countText(-change.sold)
               : `${countText(change.after + change.sold)} → ${countText(
@@ -49,28 +54,31 @@ function StockCard({ invoiceId }: { invoiceId: string }) {
         </View>
       ))}
       {after.stockError && (
-        <Text style={[ui.hint, { color: color.red }]}>{after.stockError}</Text>
+        <Text variant='hint' className='text-red'>
+          {after.stockError}
+        </Text>
       )}
       {after.prices.map((change) => (
         <Fragment key={'price' + change.itemId}>
-          <View style={ui.spread}>
-            <Text style={[ui.body, { flex: 1 }]} numberOfLines={1}>
+          <View className='flex-row items-center justify-between gap-2'>
+            <Text className='flex-1' numberOfLines={1}>
               {change.name} price
             </Text>
-            <Text style={ui.body}>
+            <Text>
               {change.state === 'saving'
                 ? 'Saving…'
                 : `${money(change.from / 100)} → ${money(change.to / 100)}`}
             </Text>
           </View>
           {typeof change.state === 'object' && (
-            <View style={[ui.row, { alignItems: 'flex-start' }]}>
-              <Text style={[ui.hint, { color: color.red, flex: 1 }]}>
+            <View className='flex-row items-start gap-3'>
+              <Text variant='hint' className='text-red flex-1'>
                 The usual price did not change. {change.state.error}
               </Text>
               <Text
                 accessibilityRole='button'
-                style={[ui.link, { paddingVertical: 4 }]}
+                variant='link'
+                className='py-1'
                 onPress={() =>
                   void retryPrice(dispatch, invoiceId, change.itemId)
                 }
@@ -81,7 +89,7 @@ function StockCard({ invoiceId }: { invoiceId: string }) {
           )}
         </Fragment>
       ))}
-    </View>
+    </Card>
   );
 }
 
@@ -94,45 +102,47 @@ export default function BillSaved() {
   const phone = customer?.contactDetails?.phone;
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={ui.screen}>
-      <ScrollView contentContainerStyle={[ui.content, { flexGrow: 1 }]}>
+    <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
+      <ScrollView contentContainerClassName='grow gap-4 p-5'>
         <Button
           variant='secondary'
-          label='Done'
+          size='sm'
+          className='self-end'
           onPress={() => router.back()}
-          style={{ alignSelf: 'flex-end', minHeight: 44 }}
-        />
-        <View style={{ alignItems: 'center', gap: 8 }}>
+        >
+          <Text>Done</Text>
+        </Button>
+        <View className='items-center gap-2'>
           <Animated.View
             entering={ZoomIn.duration(motion.check)}
-            style={{
-              width: 76,
-              height: 76,
-              borderRadius: 38,
-              backgroundColor: color.mint,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            className='bg-mint size-[76px] items-center justify-center rounded-full'
           >
-            <Check size={36} color={color.green} strokeWidth={2.5} />
+            <Icon as={Check} size={36} strokeWidth={2.5} className='text-green' />
           </Animated.View>
           {data ? (
             <>
               <Text
-                style={[ui.title, { textAlign: 'center' }]}
+                variant='title'
+                className='text-center'
                 adjustsFontSizeToFit
                 numberOfLines={1}
               >
                 Invoice #{data.invoiceNumber} is ready
               </Text>
-              <Text style={ui.body}>
+              <Text>
                 {customer ? customerTitle(customer) : 'Customer'} ·{' '}
                 {money(data.totalAmount)}
               </Text>
-              <StatusChip status={data.status} />
+              {data.status === 'Unpaid' ? (
+                <Badge variant='destructive' className='self-center'>
+                  <Text>Not paid yet</Text>
+                </Badge>
+              ) : (
+                <StatusChip status={data.status} className='self-center' />
+              )}
             </>
           ) : (
-            <Text style={ui.title}>Invoice is ready</Text>
+            <Text variant='title'>Invoice is ready</Text>
           )}
         </View>
         {invoice.error && (
@@ -140,57 +150,54 @@ export default function BillSaved() {
         )}
         {!data && !invoice.error && <SkeletonRows count={2} />}
         {data && data.status !== 'Paid' && (
-          <View
-            style={[
-              ui.card,
-              { padding: 16, gap: 14, borderWidth: 2, borderColor: color.ink },
-            ]}
-          >
-            <View style={{ gap: 4 }}>
-              <Text style={ui.label}>Getting paid now?</Text>
-              <Text style={ui.hint}>
+          <Card className='border-foreground gap-3.5 border-2 p-4'>
+            <View className='gap-1'>
+              <Text variant='label'>Getting paid now?</Text>
+              <Text variant='hint'>
                 Optional. Take it before you send, so the invoice shows the
                 payment.
               </Text>
             </View>
-            <Button
-              icon={Banknote}
-              label='Take payment'
-              onPress={() => router.push(`/bills/${id}/pay`)}
-            />
-          </View>
+            <Button onPress={() => router.push(`/bills/${id}/pay`)}>
+              <Icon as={Banknote} size={22} />
+              <Text>Take payment</Text>
+            </Button>
+          </Card>
         )}
         {data && (
-          <View style={{ gap: 8 }}>
+          <View className='gap-2'>
             <Button
-              icon={MessageCircle}
-              label='Send on WhatsApp'
+              className='bg-whatsapp'
               busy={send.busy === 'whatsapp'}
               onPress={() => send.run('whatsapp')}
-              style={{ backgroundColor: color.whatsapp }}
-            />
-            <Text style={[ui.hint, { textAlign: 'center' }]}>
+            >
+              <Icon as={MessageCircle} size={22} />
+              <Text>Send on WhatsApp</Text>
+            </Button>
+            <Text variant='hint' className='text-center'>
               {phone
                 ? 'Sends the invoice PDF to ' + formatPhone(phone)
                 : 'This customer has no phone number. WhatsApp asks who to send to.'}
             </Text>
-            <View style={[ui.row, { gap: 8 }]}>
+            <View className='flex-row items-center gap-2'>
               <Button
                 variant='secondary'
-                icon={Printer}
-                label='Print'
+                className='flex-1'
                 busy={send.busy === 'print'}
                 onPress={() => send.run('print')}
-                style={{ flex: 1 }}
-              />
+              >
+                <Icon as={Printer} size={22} />
+                <Text>Print</Text>
+              </Button>
               <Button
                 variant='secondary'
-                icon={Share2}
-                label='Other apps'
+                className='flex-1'
                 busy={send.busy === 'share'}
                 onPress={() => send.run('share')}
-                style={{ flex: 1 }}
-              />
+              >
+                <Icon as={Share2} size={22} />
+                <Text>Other apps</Text>
+              </Button>
             </View>
             {send.error && (
               <ErrorCard
@@ -203,11 +210,12 @@ export default function BillSaved() {
         <StockCard invoiceId={id} />
         <Button
           variant='secondary'
-          icon={Plus}
-          label='Start next bill'
+          className='mt-auto'
           onPress={() => router.replace('/bill/new')}
-          style={{ marginTop: 'auto' }}
-        />
+        >
+          <Icon as={Plus} size={22} />
+          <Text>Start next bill</Text>
+        </Button>
       </ScrollView>
     </SafeAreaView>
   );

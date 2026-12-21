@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useDispatch } from 'react-redux';
 import { api } from '@/data/api';
 import { useSession } from '@/data/session';
-import { useSnackbar } from '@/ui/feedback';
+import { toast } from 'sonner-native';
 import { runAfterSave } from '@/bill/after-save';
 import {
   clearNewBill,
@@ -21,7 +21,6 @@ export default function NewBill() {
   const storeId = useSession()!.store!._id;
   const { customerId } = useLocalSearchParams<{ customerId?: string }>();
   const bill = useNewBill(storeId);
-  const notify = useSnackbar();
   const dispatch = useDispatch();
   const preset = api.useCustomerQuery(customerId ?? '', { skip: !customerId });
   const opened = useRef(false);
@@ -33,11 +32,10 @@ export default function NewBill() {
       if (!bill) startNewBill(storeId);
       return;
     }
-    notify({
-      message: 'Your unsaved bill is still here.',
-      action: { label: 'Start over', onPress: () => startNewBill(storeId) },
+    toast('Your unsaved bill is still here.', {
+      action: { label: 'Start over', onClick: () => startNewBill(storeId) },
     });
-  }, [bill, notify, storeId]);
+  }, [bill, storeId]);
 
   const sending = bill?.attempt != null;
   useEffect(() => {
@@ -52,10 +50,8 @@ export default function NewBill() {
 
   useEffect(() => {
     if (preset.error)
-      notify({
-        message: 'Could not load that customer: ' + preset.error.message,
-      });
-  }, [preset.error, notify]);
+      toast('Could not load that customer: ' + preset.error.message);
+  }, [preset.error]);
 
   if (!bill) return null;
   return (
