@@ -28,7 +28,7 @@ export function useSendReminder(
       ).unwrap();
     } catch (failure) {
       throw new Error(
-        `Could not fetch bill #${invoiceNumber}, so nothing was sent. ${messageOf(failure)}`,
+        `Could not load bill #${invoiceNumber}, so nothing was sent. ${messageOf(failure)}`,
       );
     }
   }

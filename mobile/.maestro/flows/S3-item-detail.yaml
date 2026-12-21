@@ -77,10 +77,10 @@ onFlowStart:
     element: "Delete item"
 - tapOn: "Delete item"
 - extendedWaitUntil:
-    visible: "Delete Grinding cup\\?"
+    visible: "Delete item\\?"
     timeout: 5000
 - assertVisible: "Old bills keep their lines."
-- tapOn: "Keep item"
+- tapOn: "Cancel"
 - assertVisible: "In stock"
 - tapOn: "Delete item"
 - tapOn:

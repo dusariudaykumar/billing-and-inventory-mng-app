@@ -21,7 +21,7 @@ export function ErrorCard({
   return (
     <View className='bg-rose flex-row items-center gap-3 rounded-2xl p-3.5'>
       <Text accessibilityLiveRegion='polite' className='text-destructive flex-1'>
-        {error.message || 'The request failed. Please try again.'}
+        {error.message || 'Could not finish this. Try again.'}
       </Text>
       {retry && error.message !== conflict && (
         <Button variant='secondary' size='sm' onPress={retry}>

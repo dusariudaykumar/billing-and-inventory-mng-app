@@ -65,8 +65,8 @@ export default function EditBill() {
         if (fresh.data) load(fresh.data);
         else
           toast(
-            'Could not load the newer bill: ' +
-              (fresh.error?.message ?? 'no reply.')
+            'Could not load the newer bill. ' +
+              (fresh.error?.message ?? 'Close the bill and open it again.')
           );
       }}
       onEdited={async (_saved, changes) => {

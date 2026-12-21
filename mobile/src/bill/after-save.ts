@@ -59,7 +59,7 @@ async function findItem(dispatch: Dispatch, itemId: string, name: string) {
   if (item) return item;
   if (inventory.totalResults > inventory.items.length)
     throw new Error(
-      `Could not find ${name}: the store has more than ${inventory.items.length} items.`
+      `Could not find ${name} because the store has more than ${inventory.items.length} items.`
     );
   throw new Error(`${name} is no longer in stock.`);
 }

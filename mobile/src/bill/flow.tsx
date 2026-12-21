@@ -65,7 +65,7 @@ function isResultUnknown(error: ApiError) {
 function toApiError(error: { status?: unknown; message?: string }): ApiError {
   return {
     status: 'status' in error ? error.status : 'CUSTOM_ERROR',
-    message: error.message ?? 'The request failed.',
+    message: error.message ?? 'The bill was not saved. Try again.',
   };
 }
 

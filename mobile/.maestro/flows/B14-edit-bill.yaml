@@ -85,7 +85,7 @@ onFlowStart:
 - tapOn: "Done"
 - tapOn: "Save changes · ₹1,290"
 - extendedWaitUntil:
-    visible: "Changed on another device. Reload."
+    visible: "This was changed on another device. Check the newer details and save again."
     timeout: 15000
 - takeScreenshot: B14-conflict
 - scrollUntilVisible:

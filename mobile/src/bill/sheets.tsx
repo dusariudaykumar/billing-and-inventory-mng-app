@@ -72,7 +72,9 @@ function useStock(line: Line) {
         : found
           ? null
           : listCut
-            ? { message: `The store has more than ${items.length} items.` }
+            ? {
+                message: `The store has more than ${items.length} items, so this item was not found.`,
+              }
             : 'missing',
   } as const;
 }
@@ -213,7 +215,7 @@ function LineEditor({
       )}
       {lookup && typeof lookup === 'object' && (
         <Text variant='hint' className='text-red'>
-          Could not load this item from stock: {lookup.message}
+          Could not load this item from stock. {lookup.message}
         </Text>
       )}
       {custom && (

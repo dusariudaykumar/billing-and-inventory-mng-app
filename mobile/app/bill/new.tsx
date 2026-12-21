@@ -50,7 +50,7 @@ export default function NewBill() {
 
   useEffect(() => {
     if (preset.error)
-      toast('Could not load that customer: ' + preset.error.message);
+      toast('Could not load that customer. ' + preset.error.message);
   }, [preset.error]);
 
   if (!bill) return null;

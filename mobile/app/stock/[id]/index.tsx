@@ -7,15 +7,6 @@ import Minus from 'lucide-react-native/icons/minus';
 import Pencil from 'lucide-react-native/icons/pencil';
 import Plus from 'lucide-react-native/icons/plus';
 import Trash from 'lucide-react-native/icons/trash-2';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -27,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { ItemRoute, type ItemState } from '@/stock/item-route';
 import { LowBadge } from '@/stock/low-badge';
 import { lowThreshold, roundQuantity } from '@/stock/quantity';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
@@ -165,33 +157,19 @@ function Details({ item, loadError }: ItemState) {
         </Card>
         {error && <ErrorCard error={error} retry={deleteItem} />}
       </ScrollView>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className='font-display text-[21px] font-normal'>
-              {'Delete ' + name + '?'}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Old bills keep their lines.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>
-              <Text>Keep item</Text>
-            </AlertDialogCancel>
-            <Button
-              variant='destructive'
-              testID='confirm-delete-item'
-              onPress={() => {
-                setConfirming(false);
-                deleteItem();
-              }}
-            >
-              <Text>Delete item</Text>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming}
+        title='Delete item?'
+        body='Old bills keep their lines.'
+        action='Delete'
+        destructive
+        testID='confirm-delete-item'
+        onConfirm={() => {
+          setConfirming(false);
+          deleteItem();
+        }}
+        onCancel={() => setConfirming(false)}
+      />
     </SafeAreaView>
   );
 }
