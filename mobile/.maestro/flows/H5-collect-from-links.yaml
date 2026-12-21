@@ -21,6 +21,6 @@ onFlowStart:
     direction: UP
 - tapOn: "All dues"
 - extendedWaitUntil:
-    visible: "Owe money · 8"
+    visible: "Owe money, 8"
     timeout: 15000
 - assertVisible: "₹57,880"

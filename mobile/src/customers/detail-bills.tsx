@@ -30,20 +30,16 @@ function BillRow({
       className='min-h-[66px] flex-row flex-wrap items-center gap-3 px-4 py-3'
     >
       <View className='min-w-[50%] flex-1 gap-0.5'>
-        <Text variant='label' numberOfLines={1}>
+        <Text variant='label'>
           {title}
         </Text>
-        <Text variant='hint' numberOfLines={1}>
+        <Text variant='hint'>
           {children}
         </Text>
       </View>
       <View className='ml-auto shrink-0'>{trailing}</View>
     </Pressable>
   );
-}
-
-function billTitle(invoiceNumber: string, date: string) {
-  return '#' + invoiceNumber + ' · ' + shortDate(date);
 }
 
 export function takePayment(billId: string) {
@@ -60,15 +56,16 @@ function DueBillRow({ bill }: { bill: UnpaidInvoices['invoices'][number] }) {
       android_ripple={{ color: '#80808033' }}
       className='gap-1 px-4 py-3'
     >
-      {/* The bill number keeps its natural width; at a large font Take payment moves under it. */}
-      <View className='flex-row flex-wrap items-center gap-x-3 gap-y-1'>
-        <Text variant='label'>
-          {billTitle(bill.invoiceNumber, bill.date)}
-        </Text>
+      {/* Take payment stays beside the bill number at every font size; the date goes under the number when they do not fit on one line. */}
+      <View className='flex-row items-center gap-3'>
+        <View className='min-w-0 flex-1 flex-row flex-wrap items-baseline gap-x-1.5'>
+          <Text variant='label'>{'#' + bill.invoiceNumber}</Text>
+          <Text variant='hint'>{shortDate(bill.date)}</Text>
+        </View>
         <Button
           variant='secondary'
           size='sm'
-          className='ml-auto min-h-12 px-3.5'
+          className='min-h-12 shrink-0 px-3.5'
           onPress={() => takePayment(bill.id)}
         >
           <Text>Take payment</Text>
@@ -110,14 +107,22 @@ export function DueBills({
   );
 }
 
-export function PaidBills({ bills }: { bills: CustomerDetails['paidSales'] }) {
+export function PaidBills({
+  bills,
+  paidCount,
+}: {
+  bills: CustomerDetails['paidSales'];
+  paidCount: number;
+}) {
   return (
     <>
       <View className='flex-row items-center justify-between'>
         <Text variant='heading' className='text-lg'>
           Paid bills
         </Text>
-        {bills.length > 0 && <Text variant='hint'>Last 10 shown</Text>}
+        {paidCount > bills.length && (
+          <Text variant='hint'>{'Last ' + bills.length + ' shown'}</Text>
+        )}
       </View>
       <Card>
         {!bills.length && <ListRow title='No paid bills yet.' />}
@@ -126,7 +131,7 @@ export function PaidBills({ bills }: { bills: CustomerDetails['paidSales'] }) {
             {index > 0 && <Separator />}
             <BillRow
               id={bill.id}
-              title={billTitle(bill.invoiceNumber, bill.date)}
+              title={'#' + bill.invoiceNumber}
               trailing={
                 <View className='items-end gap-1'>
                   <Text variant='amount'>{money(bill.amount)}</Text>
@@ -136,7 +141,10 @@ export function PaidBills({ bills }: { bills: CustomerDetails['paidSales'] }) {
                 </View>
               }
             >
-              {bill.itemCount + (bill.itemCount === 1 ? ' item' : ' items')}
+              {shortDate(bill.date) +
+                ' · ' +
+                bill.itemCount +
+                (bill.itemCount === 1 ? ' item' : ' items')}
             </BillRow>
           </View>
         ))}

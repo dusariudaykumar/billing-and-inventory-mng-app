@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { peekGap } from '@/bill/peek';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { actionGap } from './action-gap';
 
-// The screen padding the row cancels, so it runs to the screen edges (-mx-5, pl-5).
+// The screen padding the row cancels, so it runs to the screen edges (-mx-5, px-5).
 const inset = 20;
 
 export type Action = {
@@ -21,7 +21,7 @@ export function ActionRow({ actions }: { actions: Action[] }) {
   const [viewport, setViewport] = useState(0);
   const [widths, setWidths] = useState<number[]>(() => actions.map(() => 0));
   const measured = viewport > 0 && widths.every(Boolean);
-  const gap = measured ? peekGap(widths, viewport, { inset, gap: 8 }) : 8;
+  const gap = measured ? actionGap(widths, viewport, { inset, gap: 8 }) : 8;
   const measure = (index: number, width: number) =>
     setWidths((current) =>
       current[index] === width
@@ -34,7 +34,7 @@ export function ActionRow({ actions }: { actions: Action[] }) {
       showsHorizontalScrollIndicator={false}
       onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
       className='-mx-5'
-      contentContainerClassName='pl-5 pr-4'
+      contentContainerClassName='px-5'
       contentContainerStyle={{ gap }}
     >
       {actions.map(({ label, icon, disabled, onPress }, index) => (

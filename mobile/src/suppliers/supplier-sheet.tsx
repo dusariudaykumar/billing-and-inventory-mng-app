@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,8 +16,12 @@ import {
   type ContactForm,
   type ContactValues,
 } from '@/forms/contact-form';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard } from '@/ui/feedback';
 import { Sheet } from '@/ui/sheet';
+
+// The Sheet's own portal host: a dialog there shows above the sheet, and Cancel returns to it.
+const sheetPortalHost = 'sheet';
 
 /** Adds a supplier, or edits the one given. Mount it again for each supplier. */
 export function SupplierSheet({
@@ -32,8 +36,11 @@ export function SupplierSheet({
   onClose: () => void;
 }) {
   const saving = useRef(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const form = useForm<ContactForm, unknown, ContactValues>({
     resolver: zodResolver(contactSchema),
+    // Focus would open the keyboard on a field under the sheet header; the red fields show what to fix.
+    shouldFocusError: false,
     defaultValues: toContactForm(supplier),
   });
   const [create, created] = api.useCreateSupplierMutation();
@@ -85,11 +92,27 @@ export function SupplierSheet({
           // Room below the last action so the fixed Save footer never covers it.
           className='mt-2 mb-3'
           disabled={isLoading}
-          onPress={() => onDelete(supplier)}
+          onPress={() => setConfirmingDelete(true)}
         >
           <Icon as={Trash2} className='text-destructive' />
           <Text>Delete supplier</Text>
         </Button>
+      )}
+      {supplier && (
+        <ConfirmDialog
+          open={confirmingDelete}
+          title='Delete supplier?'
+          body='This supplier leaves the Suppliers list. You cannot undo this.'
+          action='Delete'
+          destructive
+          testID='confirm-delete-supplier'
+          portalHost={sheetPortalHost}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() => {
+            setConfirmingDelete(false);
+            onDelete(supplier);
+          }}
+        />
       )}
     </Sheet>
   );

@@ -38,6 +38,8 @@ export function CustomerSheet({
   }, [open]);
   const form = useForm<ContactForm, unknown, ContactValues>({
     resolver: zodResolver(contactSchema),
+    // Focus would open the keyboard on a field under the sheet header; the red fields show what to fix.
+    shouldFocusError: false,
     defaultValues: toContactForm(customer),
   });
   const [create, created] = api.useCreateCustomerMutation();

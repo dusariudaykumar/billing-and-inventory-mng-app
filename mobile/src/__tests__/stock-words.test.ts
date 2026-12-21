@@ -4,6 +4,7 @@ import {
   removeLimitText,
   runningLowText,
   stockBadgeText,
+  stockNowText,
   stockStateText,
 } from '../stock/stock-words.ts';
 
@@ -15,7 +16,7 @@ test('negative stock says how much is short, with the unit', () => {
 test('zero stock is Out and positive low stock says what is left', () => {
   assert.equal(stockBadgeText(0, 'Piece'), 'Out');
   assert.equal(stockBadgeText(-0.0001, 'KG'), 'Out');
-  assert.equal(stockBadgeText(4, 'Piece'), '4 left');
+  assert.equal(stockBadgeText(4, 'Piece'), '4 pcs left');
   assert.equal(stockBadgeText(2.5, 'KG'), '2.5 KG left');
 });
 
@@ -35,4 +36,10 @@ test('running low count names the search scope', () => {
   assert.equal(runningLowText(7), '7 items are running\u00A0low');
   assert.equal(runningLowText(1), '1 item is running\u00A0low');
   assert.equal(runningLowText(7, 1), '1 of 7 running\u00A0low');
+});
+
+test('the Change stock line names the stock now, and says short below zero', () => {
+  assert.equal(stockNowText(6, 'Piece'), '6 pcs in stock now');
+  assert.equal(stockNowText(-6.375, 'Piece'), '6.375 pcs short now');
+  assert.equal(stockNowText(2.5, 'KG'), '2.5 KG in stock now');
 });

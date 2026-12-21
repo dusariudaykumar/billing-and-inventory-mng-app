@@ -14,7 +14,7 @@ onFlowStart:
     timeout: 15000
 - assertVisible: "Air filter element"
 - assertVisible: "₹1,650 each"
-- assertVisible: "8 left"
+- assertVisible: "8 pcs left"
 - assertVisible: "Drill grease"
 - assertVisible: "29 KG"
 - takeScreenshot: S1-stock
