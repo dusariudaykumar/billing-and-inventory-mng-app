@@ -46,6 +46,7 @@ import {
   type Line,
 } from './draft';
 import { ItemsStep } from './items-step';
+import { restoreLine, type RemovedLine } from './line-edits';
 import {
   BottomBar,
   LabelWithAmount,
@@ -56,7 +57,6 @@ import {
 import { blankCustomLine, DateSheet, LineSheet, TextSheet } from './sheets';
 
 type Step = 0 | 1 | 2;
-type RemovedLine = { line: Line; index: number };
 const undoMilliseconds = 5000;
 type Failure = { title: string; message: string };
 type ApiError = { status: unknown; message: string };
@@ -276,21 +276,11 @@ export function BillFlow({
 
   function undoRemove() {
     if (!removed) return;
-    const { line: restored, index } = removed;
     setRemoved(null);
-    update((current) => {
-      const isBack = current.lines.some(
-        (candidate) =>
-          candidate.key === restored.key ||
-          (restored.kind === 'stock' &&
-            candidate.kind === 'stock' &&
-            candidate.itemId === restored.itemId)
-      );
-      if (isBack) return current;
-      const lines = [...current.lines];
-      lines.splice(Math.min(index, lines.length), 0, restored);
-      return { ...current, lines };
-    });
+    update((current) => ({
+      ...current,
+      lines: restoreLine(current.lines, removed),
+    }));
   }
 
   function check(): string | undefined {

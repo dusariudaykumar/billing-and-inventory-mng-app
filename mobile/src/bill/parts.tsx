@@ -27,6 +27,7 @@ import { PaymentStatus } from '@/ui/payment-status';
 import { motion } from '@/ui/motion';
 import { Tile } from '@/ui/list';
 import { exactQuantity, type Line } from './draft';
+import { withUnit } from './line-edits';
 
 export const steps = ['1. Items', '2. Customer', '3. Invoice'];
 
@@ -398,11 +399,7 @@ export function countText(count: number) {
 
 /** Price times quantity; a measured quantity keeps its unit, joined so it never wraps apart. */
 export function rateText(line: Line) {
-  const unit = unitLabel(line.units);
-  const quantity =
-    unit && unit !== 'pcs'
-      ? countText(line.quantity) + '\u00a0' + unit
-      : countText(line.quantity);
+  const quantity = withUnit(countText(line.quantity), unitLabel(line.units));
   return `${money(line.price / 100)} × ${quantity}`;
 }
 

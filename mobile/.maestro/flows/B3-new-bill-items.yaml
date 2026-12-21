@@ -11,7 +11,7 @@ onFlowStart:
 - runFlow: ../subflows/new-bill.yaml
 - assertVisible: "New item to stock"
 - assertVisible: "Service"
-- tapOn: "Search stock, or type a new item"
+- tapOn: "Find or add an item"
 - inputText: "R32"
 - extendedWaitUntil:
     visible: "Shank adaptor R32"
