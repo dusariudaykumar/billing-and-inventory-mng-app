@@ -216,6 +216,7 @@ export default function Home() {
                     title={
                       bill.customerInfo.companyName || bill.customerInfo.name
                     }
+                    onPress={() => router.push(`/bills/${bill._id}`)}
                     subtitle={
                       '#' + bill.invoiceNumber + ' · ' + formatDate(bill.date)
                     }
