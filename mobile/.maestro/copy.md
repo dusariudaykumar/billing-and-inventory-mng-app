@@ -173,7 +173,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - Buttons `Send on WhatsApp`, `Print`, `Save PDF`, `Other apps`.
 - Totals follow the web template: `SUB TOTAL:` is the bill before discount, `DISCOUNT:` `- ₹400.00`, a paid row `- ₹3,200.00`, and `TOTAL:` is the amount still due (`dueAmount`). For #0011: `₹8,500.00`, `- ₹400.00`, `- ₹3,200.00`, `₹4,900.00`. The bill total after discount (₹8,100) is not printed.
 - `Save PDF` opens the Android folder picker; the user opens a folder (Documents: Android does not let an app use the root of Download), taps `Use this folder` and `Allow`; the app then shows a notice that starts with `Saved` **(decided)**: `Saved SRD_INVOICE_0011.pdf in the folder you chose.`
-- Upload failure: `The invoice could not be uploaded for WhatsApp. It is still saved. Try again or use Other apps.` **(decided)**
+- `Send on WhatsApp` attaches the PDF and adds no text. Neither WhatsApp nor WhatsApp Business installed: `WhatsApp is not installed on this phone. Use Other apps to send the PDF.` Both installed: a choice of `WhatsApp` and `WhatsApp Business`.
 
 ## Edit bill (decided: opens at the check step)
 
@@ -223,7 +223,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - `Details` card, one row per fact that has a value, label above value: `Business name`, `Contact person`, `Phone`, `Email`, `Address`, `Customer since` (`<Month YYYY>`).
 - Buttons `New bill` (opens a bill with this customer chosen), `Call`, `WhatsApp`.
 - `Owes you` `₹9,170`, `on 3 bills · oldest from 24 Aug`.
-- `Send reminder on WhatsApp`; message shown under it: `Namaste. ₹9,170 is pending on 3 bills at SRD Pedda Amberpet. Please pay when you can.`
+- `Send reminder on WhatsApp`: attaches one PDF per unpaid bill and adds no text; no message preview under it.
 - `Business` `₹26,870`, `Paid` `₹17,700`, `Bills` `4`.
 - `Bills with dues` (newest first): `#0020 · 19 Oct`, `not paid · Bill ₹320` or `₹3,950 due · Bill ₹6,650` (the due first, one line), `Take payment` each (under the text when both do not fit).
 - `Paid bills`, `Last 10 shown`: `#0022 · 31 Oct`, `3 items`, `₹11,800`, `Paid`.

@@ -69,6 +69,8 @@ const config: ExpoConfig = {
         android: {
           usesCleartextTraffic: test,
           buildArchs: test ? ['x86_64'] : ['arm64-v8a', 'x86_64'],
+          // Android 11+ hides other apps unless listed; the WhatsApp send checks which ones are installed.
+          manifestQueries: { package: ['com.whatsapp', 'com.whatsapp.w4b'] },
         },
       },
     ],
