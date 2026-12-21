@@ -24,7 +24,10 @@ export default function SendInvoice() {
   const html = useMemo(() => data && invoiceHtml(data), [data]);
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className='bg-foreground flex-1'>
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      className='bg-primary dark:bg-background flex-1'
+    >
       <View className='flex-row items-center justify-between gap-2 p-4'>
         <Button
           size='icon'
@@ -34,7 +37,10 @@ export default function SendInvoice() {
         >
           <Icon as={ArrowLeft} size={22} />
         </Button>
-        <Text variant='label' className='text-lg text-white'>
+        <Text
+          variant='label'
+          className='text-primary-foreground dark:text-foreground text-lg'
+        >
           Send invoice {data ? '#' + data.invoiceNumber : ''}
         </Text>
         <Button
@@ -60,11 +66,10 @@ export default function SendInvoice() {
             style={{ flex: 1, borderRadius: 8 }}
           />
         )}
-        <Text variant='hint' className='text-center text-white/75'>
-          {"Same layout as today's invoice. Pinch to zoom."}
-        </Text>
         {send.notice && (
-          <Text className='text-mint text-center'>{send.notice}</Text>
+          <Text className='text-mint dark:text-green text-center'>
+            {send.notice}
+          </Text>
         )}
         {send.error && (
           <ErrorCard
@@ -73,22 +78,26 @@ export default function SendInvoice() {
           />
         )}
       </View>
-      <View className='gap-2 border-t border-white/15 p-4'>
-        <View className='flex-row items-center gap-2'>
+      <View className='border-primary-foreground/15 dark:border-foreground/15 gap-2 border-t p-4'>
+        <View className='flex-row flex-wrap items-center gap-2'>
           <Button
-            className='bg-whatsapp flex-1'
+            className='bg-whatsapp grow'
             busy={send.busy === 'whatsapp'}
             disabled={!data}
             onPress={() => send.run('whatsapp')}
           >
-            <Icon as={MessageCircle} size={22} />
-            <Text numberOfLines={1} adjustsFontSizeToFit>
+            <Icon
+              as={MessageCircle}
+              size={22}
+              className='text-whatsapp-foreground'
+            />
+            <Text numberOfLines={1} className='text-whatsapp-foreground'>
               Send on WhatsApp
             </Text>
           </Button>
           <Button
             variant='secondary'
-            className='flex-1'
+            className='grow'
             busy={send.busy === 'print'}
             disabled={!data}
             onPress={() => send.run('print')}
