@@ -199,10 +199,41 @@ export const addStock = async (
   if (addQuantity > 0) throw new ApiRequestError(400, MAX_STOCK_MESSAGE);
   throw new ApiRequestError(
     409,
-    `Only ${roundToMilligrams(
-      current.quantity
-    )} in stock. Cannot remove ${removeQuantity}.`
+    removeRefusalMessage(current.quantity, current.units, removeQuantity)
   );
+};
+
+// Up to 6 decimals, so an old balance finer than a gram, such as 0.0595 KG, shows as saved.
+const quantityText = (quantity: number) =>
+  new Intl.NumberFormat('en-IN', { maximumFractionDigits: 6 }).format(
+    roundToMilligrams(quantity)
+  );
+
+// The phone app's unit words (mobile/src/format.ts unitLabel).
+const unitWord = (units: string | undefined) => {
+  if (!units) return '';
+  if (units.toLowerCase() === 'kg') return ' KG';
+  if (/^(piece|pcs)$/i.test(units)) return ' pcs';
+  return ` ${units}`;
+};
+
+const removeRefusalMessage = (
+  stock: number,
+  units: string | undefined,
+  removeQuantity: number
+) => {
+  const stockLeft = roundToMilligrams(stock);
+  if (stockLeft < 0) {
+    return `This item is ${quantityText(-stockLeft)}${unitWord(
+      units
+    )} short. You cannot remove stock from it.`;
+  }
+  if (stockLeft === 0) {
+    return 'This item has no stock. You cannot remove stock from it.';
+  }
+  return `Only ${quantityText(stockLeft)}${unitWord(
+    units
+  )} in stock. You cannot remove ${quantityText(removeQuantity)}.`;
 };
 
 export const deleteInventoryItemById = async (
