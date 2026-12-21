@@ -40,13 +40,14 @@ onFlowStart:
     index: 0
 - tapOn: "Bill number, name or phone"
 - inputText: "9876543210"
+# A phone match shows the phone after the number.
 - extendedWaitUntil:
-    visible: "#0009 · 2 items"
+    visible: "#0009 · 98765 43210 · 2 items"
     timeout: 15000
-- assertNotVisible: "#0030 · 2 items"
+- assertNotVisible: "#0030 · .*"
 - takeScreenshot: B2-by-phone
 - scrollUntilVisible:
-    element: "#0002 · 2 items"
+    element: "#0002 · 98765 43210 · 2 items"
 - tapOn:
     text: "Clear search"
     index: 0

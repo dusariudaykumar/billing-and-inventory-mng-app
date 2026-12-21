@@ -48,7 +48,10 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Invoice #${S1_NEXT_INVOICE} is ready"
     timeout: 15000
-- assertVisible: "Ravi Teja Borewells · ₹14,000"
+- assertVisible: "Ravi Teja Borewells"
+- assertVisible:
+    text: "₹14,000"
+    rightOf: "Ravi Teja Borewells"
 - assertVisible: "Not paid yet"
 - scrollUntilVisible:
     element: "Getting paid now\\?"

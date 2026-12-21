@@ -35,14 +35,11 @@ onFlowStart:
     timeout: 15000
 - takeScreenshot: B3-removed-item
 - tapOn: "Remove"
-- runFlow:
-    file: ../subflows/choose-customer.yaml
-    env:
-      QUERY: "Ravi"
-      CUSTOMER: "Ravi Teja Borewells"
+# The bill stays on step 3 with its customer.
 - extendedWaitUntil:
     visible: "Generate invoice · ₹3,200"
     timeout: 10000
+- assertVisible: "Ravi Teja Borewells"
 - tapOn: "Generate invoice · ₹3,200"
 - extendedWaitUntil:
     visible: "Invoice #${S1_NEXT_INVOICE} is ready"

@@ -62,7 +62,8 @@ for (const [prefix, code] of [['S1', 'SRD-01'], ['S2', 'SRD-02']]) {
     lines[`${prefix}_DAY${index + 1}_LABEL`] = dayLabel(entry.day, today);
     lines[`${prefix}_DAY${index + 1}_TOTAL`] = rupees(entry.totalAmount);
   });
-  for (const bill of sales.sales) lines[`${prefix}_DATE_${bill.invoiceNumber}`] = part(bill.invoiceDate, { day: 'numeric', month: 'short' });
+  // A pattern, not text: the app may join day and month with a no-break space.
+  for (const bill of sales.sales) lines[`${prefix}_DATE_${bill.invoiceNumber}`] = part(bill.invoiceDate, { day: 'numeric', month: 'short' }).replace(/ /g, '.');
   const last = sales.sales[0];
   lines[`${prefix}_NEXT_INVOICE`] = String(Number(last.invoiceNumber) + 1).padStart(last.invoiceNumber.length, '0');
 }

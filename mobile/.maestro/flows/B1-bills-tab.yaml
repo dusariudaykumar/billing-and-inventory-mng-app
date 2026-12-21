@@ -30,12 +30,10 @@ onFlowStart:
 - assertVisible: "Not paid"
 - scrollUntilVisible:
     element: "#0027 · 2 items"
+# A partly paid row's chip is its due amount, not the status word.
 - scrollUntilVisible:
-    element: "Partly paid"
-- assertVisible: "Partly paid"
-- scrollUntilVisible:
-    element: "₹1,020 due"
-- assertVisible: "₹1,020 due"
+    element: "₹1,020.due"
+- assertVisible: "₹1,020.due"
 - takeScreenshot: B1-bills-top
 - scrollUntilVisible:
     element: "#0001 · 3 items"
