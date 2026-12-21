@@ -80,7 +80,9 @@ async function handler(req: ShareLinkRequest, res: NextApiResponse) {
     });
     return res.status(500).json({
       success: false,
-      message: error.message || 'Failed to upload file',
+      message: `The bill image could not be uploaded for sharing: ${
+        error?.message || 'the upload failed'
+      }. Try again.`,
     });
   }
 }
@@ -94,4 +96,4 @@ export const config = {
   },
 };
 
-export default withAuth(handler);
+export default withAuth(handler, { hasDatabaseDeadline: false });

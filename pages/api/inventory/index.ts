@@ -1,6 +1,7 @@
 import { withAuth } from '@/middleware/with-auth-api-middleware';
 import {
   addInventoryItemHandler,
+  addStockHandler,
   deleteInventoryItemByIdHandler,
   getInventoryHandler,
   updateInventoryItemHandler,
@@ -18,11 +19,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     case 'PUT':
       return updateInventoryItemHandler(req, res);
 
+    case 'PATCH':
+      return addStockHandler(req, res);
+
     case 'DELETE':
       return deleteInventoryItemByIdHandler(req, res);
 
     default:
-      res.setHeader('Allow', ['GET', 'POST', 'PUT', 'DELETE']);
+      res.setHeader('Allow', ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
       return res.status(405).send({
         success: false,
         message: `Method ${req.method} is not allowed.`,

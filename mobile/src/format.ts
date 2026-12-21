@@ -1,3 +1,5 @@
+import type { InvoiceStatus } from './data/types';
+
 const rupees = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const date = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric',
@@ -24,6 +26,33 @@ export function formatDate(value: string | Date) {
   return date.format(new Date(value));
 }
 
-export function startOfDay() {
-  return new Date().setHours(0, 0, 0, 0);
+export function indiaDay() {
+  const indiaOffset = 330 * 60 * 1000;
+  return new Date(Date.now() + indiaOffset).toISOString().slice(0, 10);
+}
+
+export const statusLabel: Record<InvoiceStatus, string> = {
+  Paid: 'Paid',
+  'Partially Paid': 'Partly paid',
+  Unpaid: 'Not paid',
+};
+
+const amount = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 });
+
+export function isKg(units: string) {
+  return units.toLowerCase() === 'kg';
+}
+
+export function unitLabel(units: string) {
+  if (isKg(units)) return 'KG';
+  return /^(piece|pcs)$/i.test(units) ? 'pcs' : units;
+}
+
+export function quantity(value: number) {
+  return amount.format(Number(value.toFixed(3)));
+}
+
+export function pricePer(price: number, units: string) {
+  const label = unitLabel(units);
+  return money(price) + (label === 'pcs' ? ' each' : ' per ' + label);
 }

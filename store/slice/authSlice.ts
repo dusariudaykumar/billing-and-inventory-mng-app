@@ -39,9 +39,14 @@ export const authSlice = createSlice({
       }
     );
 
-    builder.addMatcher(authApi.endpoints.verifyUser.matchRejected, (state) => {
-      return resetUserInfo(state);
-    });
+    builder.addMatcher(
+      authApi.endpoints.verifyUser.matchRejected,
+      (state, { payload }) => {
+        // 503 means the database is down, not that the token is bad; keep the session.
+        if (payload?.status === 503) return { ...state, loading: false };
+        return resetUserInfo(state);
+      }
+    );
 
     builder.addMatcher(authApi.endpoints.logout.matchFulfilled, (state) => {
       return resetUserInfo(state);

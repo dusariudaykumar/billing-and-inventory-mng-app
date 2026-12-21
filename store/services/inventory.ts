@@ -72,7 +72,10 @@ export const inventoryApi = createApi({
 
     updateInventoryItem: builder.mutation<
       UpdateInventoryItemAPIResponse,
-      { id: string; payload: Partial<AddNewItemToInventoryPayload> }
+      {
+        id: string;
+        payload: Partial<AddNewItemToInventoryPayload> & { updatedAt: string };
+      }
     >({
       query: ({ id, payload }) => ({
         url: `/inventory?id=${id}`,

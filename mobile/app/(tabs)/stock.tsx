@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { api } from '@/data/api';
 import { ItemSheet } from '@/forms/item-sheet';
-import { money } from '@/format';
-import { useSnackbar } from '@/ui/feedback';
+import { money, quantity } from '@/format';
 import { RecentList } from '@/ui/recent-list';
+import { useToastAfterSheet } from '@/ui/toaster';
 
 export default function Stock() {
   const [open, setOpen] = useState(false);
-  const notify = useSnackbar();
+  const toastAfterSheet = useToastAfterSheet(open);
   const query = api.useInventoryQuery({});
   return (
     <>
@@ -20,13 +20,13 @@ export default function Stock() {
           id: item._id,
           title: item.name,
           subtitle: money(item.sellingPrice) + ' / ' + item.units,
-          amount: item.quantity + ' left',
+          amount: quantity(item.quantity) + ' left',
         }))}
       />
       <ItemSheet
         open={open}
         onClose={() => setOpen(false)}
-        onSaved={(item) => notify({ message: item.name + ' saved.' })}
+        onSaved={() => toastAfterSheet('Item saved.')}
       />
     </>
   );
