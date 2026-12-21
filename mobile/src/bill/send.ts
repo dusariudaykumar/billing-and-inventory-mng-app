@@ -4,6 +4,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as Haptics from 'expo-haptics';
 import { Directory, File, Paths } from 'expo-file-system';
+import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { api } from '@/data/api';
 import type { Invoice } from '@/data/types';
 import { money } from '@/format';
@@ -11,6 +12,28 @@ import { invoiceFileName, invoiceHtml } from './invoice-html';
 
 export type SendAction = 'whatsapp' | 'print' | 'share' | 'save';
 const a4 = { width: 595, height: 842 };
+// Kept per phone, not per session: switching store or signing in again keeps the folder.
+const device = new SQLiteStorage('srd-device.db');
+const pdfFolderKey = 'pdfFolder';
+
+// Android keeps access to a picked folder until the folder is gone or access is revoked; only then ask again.
+async function pdfFolder() {
+  const saved = device.getItemSync(pdfFolderKey);
+  if (saved) {
+    const folder = new Directory(saved);
+    if (folder.exists) return folder;
+    device.removeItemSync(pdfFolderKey);
+  }
+  let picked: Directory;
+  try {
+    picked = await Directory.pickDirectoryAsync();
+  } catch (failure) {
+    if (messageOf(failure).includes('cancelled by the user')) return null;
+    throw failure;
+  }
+  device.setItemSync(pdfFolderKey, picked.uri);
+  return picked;
+}
 
 function messageOf(error: unknown) {
   return (error as { message?: string })?.message ?? String(error);
@@ -80,13 +103,8 @@ export function useSendInvoice(invoice: Invoice | undefined) {
     },
     async save(invoice) {
       const pdf = await makePdf(invoice);
-      let folder: Directory;
-      try {
-        folder = await Directory.pickDirectoryAsync();
-      } catch (failure) {
-        if (messageOf(failure).includes('cancelled by the user')) return;
-        throw failure;
-      }
+      const folder = await pdfFolder();
+      if (!folder) return;
       const file = folder.createFile(
         invoiceFileName(invoice),
         'application/pdf'
