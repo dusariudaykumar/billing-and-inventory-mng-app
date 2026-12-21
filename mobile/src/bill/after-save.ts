@@ -1,18 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 import { api } from '@/data/api';
-import type { InvoiceLine } from '@/data/types';
+import type { CreatedInvoice, Item } from '@/data/types';
 import { money, toPaise } from '@/format';
 import type { Line } from './draft';
 import { usualPriceChange } from './draft';
 
 type Dispatch = ThunkDispatch<any, any, UnknownAction>;
-type StockChange = {
-  itemId: string;
-  name: string;
-  sold: number;
-  after?: number;
-};
 export type PriceChange = {
   itemId: string;
   name: string;
@@ -20,22 +14,17 @@ export type PriceChange = {
   to: number;
   state: 'saving' | 'saved' | { error: string };
 };
-export type AfterSave = {
-  stock: StockChange[];
-  stockError?: string;
-  prices: PriceChange[];
-};
 
-// What a saved bill changed in stock, kept outside the screen so the work finishes if the user leaves it.
-const results = new Map<string, AfterSave>();
+// The usual prices a saved bill changes, kept outside the screen so the work finishes if the user leaves it.
+const results = new Map<string, PriceChange[]>();
 const listeners = new Set<() => void>();
 
-function publish(invoiceId: string, result: AfterSave) {
+function publish(invoiceId: string, result: PriceChange[]) {
   results.set(invoiceId, result);
   listeners.forEach((listener) => listener());
 }
 
-export function useAfterSave(invoiceId: string) {
+export function useSavedPriceChanges(invoiceId: string) {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
@@ -45,38 +34,19 @@ export function useAfterSave(invoiceId: string) {
   );
 }
 
-// The stock list has no get-by-ID, and a name search misses an item renamed since the bill.
-export const allItemsQuery = { page: 1, limit: 1000 };
-
-async function findItem(dispatch: Dispatch, itemId: string, name: string) {
-  const inventory = await dispatch(
-    api.endpoints.inventory.initiate(allItemsQuery, {
+export function loadStock(dispatch: Dispatch) {
+  return dispatch(
+    api.endpoints.stock.initiate(undefined, {
       subscribe: false,
       forceRefetch: true,
     })
   ).unwrap();
-  const item = inventory.items.find((candidate) => candidate._id === itemId);
-  if (item) return item;
-  if (inventory.totalResults > inventory.items.length)
-    throw new Error(
-      `Could not find ${name} because the store has more than ${inventory.items.length} items.`
-    );
-  throw new Error(`${name} is no longer in stock.`);
 }
 
-function soldByItem(items: InvoiceLine[]) {
-  const sold = new Map<string, StockChange>();
-  for (const line of items) {
-    if (line.isCustomService) continue;
-    const itemId = String(line.itemId);
-    const entry = sold.get(itemId);
-    sold.set(itemId, {
-      itemId,
-      name: line.name,
-      sold: (entry?.sold ?? 0) + line.quantity,
-    });
-  }
-  return Array.from(sold.values());
+function findItem(stock: Item[], itemId: string, name: string) {
+  const item = stock.find((candidate) => candidate._id === itemId);
+  if (!item) throw new Error(`${name} is no longer in stock.`);
+  return item;
 }
 
 export function priceChanges(lines: Line[]) {
@@ -92,10 +62,11 @@ export type PriceChangeInput = Omit<PriceChange, 'state'>;
 
 export async function applyPrice(
   dispatch: Dispatch,
-  change: PriceChangeInput
+  change: PriceChangeInput,
+  stock: Item[]
 ): Promise<PriceChange['state']> {
   try {
-    const item = await findItem(dispatch, change.itemId, change.name);
+    const item = findItem(stock, change.itemId, change.name);
     if (toPaise(item.sellingPrice) !== change.from) {
       return {
         error: `${change.name} now costs ${money(
@@ -116,41 +87,22 @@ export async function applyPrice(
   }
 }
 
-export async function runAfterSave(
+export async function saveUsualPrices(
   dispatch: Dispatch,
-  invoiceId: string,
-  items: InvoiceLine[],
-  changes: Omit<PriceChange, 'state'>[]
+  invoice: CreatedInvoice,
+  changes: PriceChangeInput[]
 ) {
-  let result: AfterSave = {
-    stock: soldByItem(items),
-    prices: changes.map((change) => ({ ...change, state: 'saving' })),
-  };
-  publish(invoiceId, result);
+  publish(
+    invoice._id,
+    changes.map((change) => ({ ...change, state: 'saving' }))
+  );
   const prices = await Promise.all(
     changes.map(async (change) => ({
       ...change,
-      state: await applyPrice(dispatch, change),
+      state: await applyPrice(dispatch, change, invoice.stockAfterSave),
     }))
   );
-  result = { ...result, prices };
-  publish(invoiceId, result);
-  try {
-    const stock = await Promise.all(
-      result.stock.map(async (change) => ({
-        ...change,
-        after: (await findItem(dispatch, change.itemId, change.name)).quantity,
-      }))
-    );
-    publish(invoiceId, { ...result, stock });
-  } catch (error) {
-    publish(invoiceId, {
-      ...result,
-      stockError: `Could not load the new stock counts: ${
-        (error as { message?: string }).message ?? String(error)
-      }`,
-    });
-  }
+  publish(invoice._id, prices);
 }
 
 export async function retryPrice(
@@ -158,18 +110,25 @@ export async function retryPrice(
   invoiceId: string,
   itemId: string
 ) {
-  const current = results.get(invoiceId);
-  const change = current?.prices.find((price) => price.itemId === itemId);
-  if (!current || !change) return;
-  const update = (state: PriceChange['state']) => {
-    const latest = results.get(invoiceId)!;
-    publish(invoiceId, {
-      ...latest,
-      prices: latest.prices.map((price) =>
-        price.itemId === itemId ? { ...price, state } : price
-      ),
-    });
-  };
+  const change = results
+    .get(invoiceId)
+    ?.find((price) => price.itemId === itemId);
+  if (!change) return;
+  const update = (state: PriceChange['state']) =>
+    publish(
+      invoiceId,
+      results
+        .get(invoiceId)!
+        .map((price) => (price.itemId === itemId ? { ...price, state } : price))
+    );
   update('saving');
-  update(await applyPrice(dispatch, change));
+  try {
+    update(await applyPrice(dispatch, change, await loadStock(dispatch)));
+  } catch (error) {
+    update({
+      error: `Could not load the stock. ${
+        (error as { message?: string }).message ?? String(error)
+      }`,
+    });
+  }
 }

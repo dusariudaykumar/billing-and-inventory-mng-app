@@ -29,18 +29,32 @@ export const getAllItemsFromInventory = async (
   limit: number
 ) => {
   const filter = { isActive: true, storeId, ...query };
-  const items = await Inventory.find(filter)
-    .limit(limit * 1)
-    .skip((page - 1) * limit)
-    .sort({ createdAt: -1 });
-
-  const count = await Inventory.countDocuments(filter);
+  const [items, count] = await Promise.all([
+    Inventory.find(filter)
+      .limit(limit * 1)
+      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 }),
+    Inventory.countDocuments(filter),
+  ]);
 
   return {
     items,
     totalPages: Math.ceil(count / limit),
     totalResults: count,
     currentPage: page,
+  };
+};
+
+/** Every active item of the store, newest first, so the phone needs one call for its whole stock. */
+export const getEveryActiveItem = async (storeId: mongoose.Types.ObjectId) => {
+  const items = await Inventory.find({ isActive: true, storeId }).sort({
+    createdAt: -1,
+  });
+  return {
+    items,
+    totalPages: 1,
+    totalResults: items.length,
+    currentPage: 1,
   };
 };
 

@@ -21,6 +21,7 @@ import {
   deleteInventoryItemById,
   getAllItemsFromInventory,
   findItemWithSameName,
+  getEveryActiveItem,
   updateInventoryItem,
 } from '@/models/inventory/inventory.service';
 import mongoose from 'mongoose';
@@ -42,6 +43,12 @@ export const getInventoryHandler = async (
       });
     }
 
+    const storeObjectId = convertStoreIdToObjectId(storeId);
+    if (req.query.all === 'true') {
+      const inventory = await getEveryActiveItem(storeObjectId);
+      return res.status(200).json({ success: true, data: inventory });
+    }
+
     let baseQuery: object = {};
     const { page = 1, limit = 10, search } = req.query;
 
@@ -60,7 +67,6 @@ export const getInventoryHandler = async (
       };
     }
 
-    const storeObjectId = convertStoreIdToObjectId(storeId);
     const inventory = await getAllItemsFromInventory(
       storeObjectId,
       baseQuery,

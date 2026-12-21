@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "B10 Bill saved: stock and price changes, take payment before sending, send options, start the next bill"
+name: "B10 Bill saved: no stock box, take payment before sending, send options, start the next bill"
 tags: [u3a, bill-flow]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -64,11 +64,10 @@ onFlowStart:
 - assertVisible: "Other apps"
 - scrollUntilVisible:
     element: "Start next bill"
-- assertVisible: "Stock updated"
-- assertVisible: "34 → 30"
-- assertVisible: "9 → 7"
-- assertVisible: "Drill rod 6 ft price"
-- assertVisible: "₹3,200 → ₹3,300"
+- assertNotVisible: "Stock updated"
+- assertNotVisible: "34 → 30"
+- assertNotVisible: "₹3,200 → ₹3,300"
+- assertNotVisible: "The usual price of .* did not change.*"
 - takeScreenshot: B10-saved
 - scrollUntilVisible:
     element: "Take payment"

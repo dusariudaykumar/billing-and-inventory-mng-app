@@ -187,7 +187,9 @@ describe('listing customers with their dues', () => {
     );
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe('filter must be "due" or "all".');
+    expect(response.body.message).toBe(
+      'filter must be "due", "all" or "recent".'
+    );
   });
 
   it.each([

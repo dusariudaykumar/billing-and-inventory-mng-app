@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
 
@@ -48,6 +49,7 @@ export default function Bills() {
   }, [search]);
 
   const query = api.useBillPagesInfiniteQuery({ search });
+  useReloadOnReturn(query.refetch);
   const {
     data,
     currentData,

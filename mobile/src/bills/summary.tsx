@@ -7,12 +7,10 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-import { api } from '@/data/api';
 import type { Invoice, InvoiceLine, UnpaidInvoices } from '@/data/types';
 import { initials, money, toPaise } from '@/format';
 import { Chip } from '@/bill/parts';
 import { cn } from '@/lib/utils';
-import { ErrorCard } from '@/ui/feedback';
 import { Tile } from '@/ui/list';
 import { billDate } from './days';
 import { StatusBadge } from './status';
@@ -54,10 +52,6 @@ function describeLine(line: InvoiceLine) {
 
 function CustomerBalance({ bill }: { bill: Invoice }) {
   const customer = bill.customerId;
-  const { currentData, error, refetch } = api.useUnpaidInvoicesQuery(
-    customer?._id ?? '',
-    { skip: !customer }
-  );
   if (!customer) return <Text>Customer unavailable.</Text>;
   const name = customer.companyName || customer.name;
   return (
@@ -78,11 +72,8 @@ function CustomerBalance({ bill }: { bill: Invoice }) {
           <Icon as={ChevronRight} className='text-muted-foreground' />
         </View>
         {/* Full width under the name, so every digit and the bill count stay readable. */}
-        {currentData && (
-          <Text variant='hint'>{otherDues(currentData, bill._id)}</Text>
-        )}
+        <Text variant='hint'>{otherDues(bill.customerDues, bill._id)}</Text>
       </Pressable>
-      {error && <ErrorCard error={error} retry={refetch} />}
     </Card>
   );
 }

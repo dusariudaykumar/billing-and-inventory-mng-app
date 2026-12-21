@@ -8,6 +8,7 @@ import Calendar from 'lucide-react-native/icons/calendar';
 import NotebookPen from 'lucide-react-native/icons/notebook-pen';
 import Hash from 'lucide-react-native/icons/hash';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { money } from '@/format';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -91,6 +92,7 @@ function DetailRow({
 function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
   const details = api.useCustomerQuery(customerId);
   const { error, refetch } = details;
+  useReloadOnReturn(refetch);
   // Nothing else asks again after a dropped reply, so keep trying until the dues load.
   useEffect(() => {
     if (!error) return;

@@ -5,6 +5,7 @@ import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Item } from '@/data/types';
 import { ErrorCard, EmptyState, SkeletonRows } from '@/ui/feedback';
 import { SafeAreaView } from '@/ui/tab-screen';
@@ -25,6 +26,7 @@ export function ItemRoute({
 }) {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { items, loading, error, refresh, fetchedAt } = useStock();
+  useReloadOnReturn(refresh);
   const home = api.endpoints.dashboard.useQueryState(undefined);
   const item =
     items.find((row) => row._id === id) ??
