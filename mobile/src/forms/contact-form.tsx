@@ -6,6 +6,13 @@ import { FormField } from '@/ui/form-field';
 /** A customer or supplier: both keep a business name, a contact person and contact details. */
 export type Contact = SupplierInput;
 
+/** A field that grows to show a long name or email whole; Enter finishes it instead of adding a line break. */
+export const wrappingField = {
+  multiline: true,
+  submitBehavior: 'blurAndSubmit',
+  className: 'min-h-[50px] flex-1 rounded-none border-0 bg-transparent px-0 py-3',
+} as const;
+
 export const invalidEmail = 'Enter a valid email address.';
 
 export function isEmailAddress(value: string) {
@@ -72,6 +79,7 @@ export function ContactFields({
         // Shop and person names are rarely in the phone's dictionary; a red underline reads as an error.
         autoCorrect={false}
         spellCheck={false}
+        {...wrappingField}
         sheet
       />
       <FormField
@@ -80,6 +88,7 @@ export function ContactFields({
         label='Contact person'
         autoCorrect={false}
         spellCheck={false}
+        {...wrappingField}
         sheet
       />
       <FormField
@@ -97,6 +106,7 @@ export function ContactFields({
         label='Email (optional)'
         autoCapitalize='none'
         keyboardType='email-address'
+        {...wrappingField}
         sheet
       />
     </>

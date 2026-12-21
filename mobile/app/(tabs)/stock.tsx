@@ -32,29 +32,29 @@ function isLow(item: Item) {
   return roundQuantity(item.quantity) < lowThreshold;
 }
 
-/** The name beside the stock; the price on a full-width line under them, so neither is cut. */
+/** The name at full width on line 1; the price and the stock (or its pill) share line 2, so a long name never squeezes into a column. */
 function StockRow({ item }: { item: Item }) {
   return (
     <Pressable
       accessibilityRole='button'
       onPress={() => router.push('/stock/' + item._id)}
       android_ripple={{ color: '#80808033' }}
-      className='bg-card min-h-[66px] gap-0.5 px-4 py-3'
+      className='bg-card min-h-[66px] gap-1 px-4 py-3'
     >
-      <View className='flex-row items-start gap-3'>
-        <Text variant='label' className='min-w-0 flex-1'>
-          {item.name}
-        </Text>
+      <Text variant='label'>{item.name}</Text>
+      <View className='flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1'>
+        <Text variant='hint'>{pricePer(item.sellingPrice, item.units)}</Text>
         {isLow(item) ? (
-          <LowBadge value={item.quantity} units={item.units} />
+          <View className='ml-auto'>
+            <LowBadge value={item.quantity} units={item.units} />
+          </View>
         ) : (
-          <Text variant='amount' className='shrink-0'>
+          <Text variant='amount' className='ml-auto'>
             {quantity(item.quantity)}{' '}
             <Text variant='hint'>{unitLabel(item.units)}</Text>
           </Text>
         )}
       </View>
-      <Text variant='hint'>{pricePer(item.sellingPrice, item.units)}</Text>
     </Pressable>
   );
 }
@@ -169,23 +169,15 @@ export default function Stock() {
         ListFooterComponent={loading && !error ? <SkeletonRows /> : null}
         ListEmptyComponent={
           !loading && !error ? (
-            <EmptyState
-              message={
-                noItems
-                  ? 'No items in stock yet.'
-                  : term
-                    ? 'No matching items.'
-                    : 'No items are running low.'
-              }
-              label={noItems ? 'Add item' : term ? 'Clear search' : 'Show all'}
-              onPress={
-                noItems
-                  ? addItem
-                  : term
-                    ? () => setSearch('')
-                    : () => setLowOnly(false)
-              }
-            />
+            noItems ? (
+              <EmptyState message='No items in stock yet.' />
+            ) : (
+              <EmptyState
+                message={term ? 'No matching items.' : 'No items are running low.'}
+                label={term ? 'Clear search' : 'Show all'}
+                onPress={term ? () => setSearch('') : () => setLowOnly(false)}
+              />
+            )
           ) : null
         }
         ItemSeparatorComponent={Separator}

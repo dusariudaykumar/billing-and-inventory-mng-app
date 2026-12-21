@@ -3,7 +3,7 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { stockBadgeText, stockStateText } from './stock-words';
 
-/** With units, the stock left ("4 left", "600.25 pcs short"); without, the state ("Running low", "Out"). */
+/** With units, the stock left ("4 pcs left", "600.25 pcs short"); without, the state ("Running low", "Out"). */
 export function LowBadge({ value, units }: { value: number; units?: string }) {
   const out = Number(value.toFixed(3)) <= 0;
   return (

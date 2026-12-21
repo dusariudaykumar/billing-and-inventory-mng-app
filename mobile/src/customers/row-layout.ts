@@ -1,47 +1,50 @@
 // No imports: the unit tests run this file directly in Node.
 
-/** 0: initials, amount beside the name. 1: no initials. 2: amount on a line of its own. */
-export type CustomerRowStep = 0 | 1 | 2;
+/** Where the amount goes: beside the name on line 1, or on a line of its own under the detail. */
+export type AmountPlace = 'beside' | 'below';
 
-const avatarRoom = 42 + 12;
-const amountGap = 12;
 // About 12 letters of the 16 sp name label at font scale 1.
 const shortestNameLine = 12 * 9.5;
-// Words do not fill a line to its end; allow for the gap a wrap leaves.
-const wrapWaste = 1.15;
 
 /**
- * The first layout that keeps the whole name in two lines beside the amount, with at least 12 letters a line.
- * Measured at `step`: `nameWidth` is the name's box then, `textWidth` the sum of its line widths.
+ * Measured with the amount beside the name: the amount moves below when the name needs a third line
+ * or its line would hold fewer than about 12 letters.
  */
-export function fitCustomerRow({
-  step,
+export function placeCustomerAmount({
+  nameLines,
   nameWidth,
+  fontScale,
+}: {
+  nameLines: number;
+  nameWidth: number;
+  fontScale: number;
+}): AmountPlace {
+  return nameLines > 2 || nameWidth < shortestNameLine * fontScale
+    ? 'below'
+    : 'beside';
+}
+
+const amountGap = 12;
+// Words do not fill a line to its end; allow for the room a wrap leaves.
+const wrapWaste = 1.15;
+
+/** Measured with the amount below: whether the name would likely take two lines or fewer beside the amount. */
+export function mayFitBeside({
   textWidth,
+  nameWidth,
   amountWidth,
   fontScale,
 }: {
-  step: CustomerRowStep;
-  nameWidth: number;
   textWidth: number;
+  nameWidth: number;
   amountWidth: number;
   fontScale: number;
-}): CustomerRowStep {
-  const extraRoom = [0, avatarRoom, avatarRoom + amountWidth + amountGap];
-  const widthAt = (candidate: CustomerRowStep) =>
-    nameWidth - extraRoom[step] + extraRoom[candidate];
-  // Going back to an earlier layout needs 10% to spare, so a row never flips between two.
-  const fits = (candidate: CustomerRowStep) => {
-    const spare = candidate < step ? 1.1 : 1;
-    return (
-      widthAt(candidate) >= shortestNameLine * fontScale * spare &&
-      textWidth * wrapWaste * spare <= 2 * widthAt(candidate)
-    );
-  };
-  for (const candidate of [0, 1] as const) {
-    if (fits(candidate)) return candidate;
-  }
-  return 2;
+}) {
+  const besideWidth = nameWidth - amountWidth - amountGap;
+  return (
+    besideWidth >= shortestNameLine * fontScale &&
+    textWidth * wrapWaste <= 2 * besideWidth
+  );
 }
 
 // Average dp per figure and per comma or point of a 17 sp amount at font scale 1.
@@ -63,4 +66,24 @@ export function totalsFitInColumns(values: string[], width: number, fontScale: n
   const tileWidth = (width - tileGap * (values.length - 1)) / values.length;
   const widest = Math.max(...values.map(amountWidth));
   return widest * fontScale + tilePadding <= tileWidth;
+}
+
+// Average dp per letter of the 14 sp hint label at font scale 1.
+const labelLetter = 7.5;
+
+/** Whether every total fits on one line with its label (label left, value right); the card is `width` wide. */
+export function totalsFitBesideLabels(
+  rows: { name: string; value: string }[],
+  width: number,
+  fontScale: number
+) {
+  const rowPadding = 32;
+  const gap = 12;
+  return rows.every(
+    (row) =>
+      (row.name.length * labelLetter + amountWidth(row.value)) * fontScale +
+        gap +
+        rowPadding <=
+      width
+  );
 }

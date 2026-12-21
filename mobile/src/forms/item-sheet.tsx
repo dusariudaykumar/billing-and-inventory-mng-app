@@ -14,6 +14,7 @@ import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ErrorCard } from '@/ui/feedback';
 import { FormField } from '@/ui/form-field';
+import { wrappingField } from './contact-form';
 import { numberField, useGroupedRupees } from './number-field';
 import { Sheet } from '@/ui/sheet';
 
@@ -94,6 +95,8 @@ export function ItemSheet({
   const form = useForm<ItemForm>({
     resolver: zodResolver(schema),
     defaultValues: item ? valuesOf(item) : empty,
+    // Focus would open the keyboard on a field under the sheet header; the red fields show what to fix.
+    shouldFocusError: false,
   });
   const [create, creating] = api.useCreateItemMutation();
   const [update, updating] = api.useUpdateItemMutation();
@@ -202,7 +205,13 @@ export function ItemSheet({
       {error && error.code !== itemNameTaken && (
         <ErrorCard error={error} retry={save} />
       )}
-      <FormField control={form.control} name='name' label='Item name' sheet />
+      <FormField
+        control={form.control}
+        name='name'
+        label='Item name'
+        {...wrappingField}
+        sheet
+      />
       <View className='flex-row items-start gap-3'>
         <View className='flex-1'>
           <FormField
