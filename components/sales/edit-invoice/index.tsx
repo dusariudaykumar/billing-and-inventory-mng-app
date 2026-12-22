@@ -626,7 +626,6 @@ const EditInvoice = () => {
                   // Enable input only when status is PARTIALLY_PAID or PAID
                   disabled={shownStatus === InvoiceStatus.UNPAID}
                   value={customerPaid.toString()}
-                  max={calculations.afterDiscountTotalAmount}
                   onChange={(e) => {
                     const amountPaid = Number(e.target.value);
                     if (amountPaid >= calculations.afterDiscountTotalAmount) {
