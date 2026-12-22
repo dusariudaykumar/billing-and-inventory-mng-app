@@ -311,7 +311,7 @@ const InvoiceTemplate: React.FC = () => {
           {/* Invoice Items Table */}
           <section>
             {/* Phone screen only: each line and total stays readable without a sideways swipe; print and share keep the table. */}
-            <div className='rounded border border-gray-300 text-sm group-data-[print=true]:!hidden sm:hidden'>
+            <div className='rounded border border-gray-300 text-sm group-data-[print=true]:!hidden sm:hidden print:hidden'>
               <ol className='divide-y divide-gray-200'>
                 {data?.items.map((item, index) => (
                   <li key={index} className='px-3 py-2'>
@@ -347,7 +347,7 @@ const InvoiceTemplate: React.FC = () => {
                 ))}
               </dl>
             </div>
-            <div className='-mx-4 hidden overflow-x-auto group-data-[print=true]:!block sm:mx-0 sm:block'>
+            <div className='-mx-4 hidden overflow-x-auto group-data-[print=true]:!block sm:mx-0 sm:block print:block'>
               <table className='w-full min-w-[640px] border border-gray-300 text-xs group-data-[print=true]:!text-sm sm:text-sm [&>tr]:last:border-b-0'>
                 <thead className='border-b'>
                   <tr className='bg-gray-50'>

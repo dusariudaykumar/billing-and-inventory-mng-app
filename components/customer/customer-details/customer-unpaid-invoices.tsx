@@ -2,6 +2,7 @@
 
 import { formatCustomerTitle } from '@/helpers/customer-title';
 import { Button } from '@/components/ui/button';
+import { SaleStatusBadge } from '@/components/sales/sale-status-badge';
 import { currencyFormat } from '@/helpers/currency-format';
 import { useGetCustomerUnpaidInvoicesQuery } from '@/store/services/customer';
 import { AlertCircle } from 'lucide-react';
@@ -200,7 +201,43 @@ const CustomerUnpaidInvoices: React.FC<UnpaidInvoicesProps> = ({
           )}
 
           {/* Table optimized for both screen and print */}
-          <div className='overflow-x-auto print:overflow-visible'>
+          {/* Phone screen: two lines per bill, so every amount is whole without a sideways swipe; print keeps the table. */}
+          <div className='divide-y border-y md:hidden print:hidden'>
+            {invoices.length === 0 ? (
+              <p className='py-8 text-center text-gray-500'>
+                No unpaid invoices found
+              </p>
+            ) : (
+              invoices.map((invoice) => (
+                <div key={invoice.id} className='space-y-1 py-3 text-sm'>
+                  <div className='flex items-baseline justify-between gap-3'>
+                    <div className='min-w-0'>
+                      <Link
+                        href={`/view-invoice/${invoice.id}`}
+                        className='font-medium text-blue-600 hover:underline'
+                      >
+                        #{invoice.invoiceNumber}
+                      </Link>
+                      <span className='ml-2 text-gray-500'>
+                        {new Date(invoice.date).toLocaleDateString('en-IN')}
+                      </span>
+                    </div>
+                    <span className='shrink-0 whitespace-nowrap font-medium tabular-nums text-red-600'>
+                      {currencyFormat(invoice.dueAmount)} due
+                    </span>
+                  </div>
+                  <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-gray-600'>
+                    <span className='tabular-nums'>
+                      Total {currencyFormat(invoice.totalAmount)} · Paid{' '}
+                      {currencyFormat(invoice.customerPaid)}
+                    </span>
+                    <SaleStatusBadge status={invoice.status} />
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <div className='hidden overflow-x-auto md:block print:block print:overflow-visible'>
             <table className='w-full min-w-[800px] print:min-w-full'>
               <thead>
                 <tr className='border-b-2 border-gray-200 bg-gray-50 print:bg-gray-50'>
