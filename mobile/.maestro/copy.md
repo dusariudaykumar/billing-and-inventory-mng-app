@@ -150,12 +150,13 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - Customer card: initials with `Change` under them; the full name; phone (when there is one); `Already owes ₹9,170`, `Owes nothing`, or on Edit bill `Owes ₹9,170 in total`.
 - `Items`, `Add more`; lines as on bill detail.
 - Rows that open a one-field sheet with a `Done` button: `Discount` (field `Discount on this bill`), `Vehicle number`, `Invoice date` (value `Today, 20 Dec`), `Note` (`Optional, kept with the bill`; field help `Kept with the bill. Not printed.`), `Invoice number` (value `#0031`, editable; sheet title `Change invoice number`). A discount above the subtotal shows `The discount cannot be more than the subtotal, ₹14,200.`
-- `Subtotal`, `Discount` `− ₹400`, `Total`.
+- `Subtotal`, `Discount` `− ₹400`, `Total`. Edit bill: while no line and no discount has changed, `Total` is the bill's saved total and `Subtotal` is that total plus the discount; after a change both come from the lines.
 - Button `Generate invoice · ₹6,500`; when the amount does not fit in the button, a `Total` `₹10,00,04,800.25` row shows above it and the button reads `Generate invoice`. Line `Stock goes down now. You can take payment next, or later.` (Edit bill: `Save changes`, `Stock moves only if you changed the items.`)
 
 ## Generate failed
 
 - No reply came (no connection, a lost reply, or the server's 504 deadline): `Invoice not confirmed`, the error's own sentence, then `If the invoice was made, Try again opens it and never makes a second one. Your bill is still here.` Edit bill: `Changes not confirmed`, the error's sentence, then `Your changes are still here.` **(decided)**
+- Once a save is not confirmed, it stays so until a reply settles it (a save, an already-saved reply, or the server refusing the bill). A 503 or 500 on `Try again` keeps the title, with `The server did not answer, so it is still not known whether the invoice was made.` (Edit bill: `… whether your changes were saved.`) in place of the error's sentence. **(decided)**
 - `Invoice not made` (Edit bill: `Changes not saved`) only when the server refused or was not reached; 503: `The server is unavailable. Your bill is still here. Trying again is safe.` **(decided)**
 - Buttons `Try again` (same request ID after no reply), `Back to bill`.
 - Item removed on another device: the server's `Grinding cup was removed from stock. Reload.`; that line offers `Remove` and `Replace` **(decided)**.

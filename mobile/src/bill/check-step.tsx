@@ -15,17 +15,12 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { Tile } from '@/ui/list';
+import { addShopDays, monthsShort, sameShopDay, shopDay } from './shop-date';
 import {
-  addShopDays,
-  monthsShort,
-  sameShopDay,
-  shopDay,
-} from './shop-date';
-import {
+  billSubtotal,
+  billTotal,
   customerTitle,
   lineAmount,
-  subtotal,
-  total,
   usualPriceChange,
   type BillMode,
   type Draft,
@@ -228,7 +223,7 @@ export function CheckStep({
       <Card className='gap-2.5 p-4'>
         <View className='flex-row items-center justify-between gap-2'>
           <Text>Subtotal</Text>
-          <Text>{money(subtotal(draft.lines) / 100)}</Text>
+          <Text>{money(billSubtotal(draft, mode) / 100)}</Text>
         </View>
         <Pressable
           accessibilityRole='button'
@@ -253,9 +248,9 @@ export function CheckStep({
             Total
           </Text>
           <RollingText
-            value={money(total(draft) / 100)}
+            value={money(billTotal(draft, mode) / 100)}
             variant='title'
-            className='font-display text-[21px] leading-[31px] tabular-nums'
+            className='font-display text-[21px] tabular-nums leading-[31px]'
           />
         </View>
         {paid > 0 && (
@@ -269,7 +264,7 @@ export function CheckStep({
                 Balance due
               </Text>
               <Text variant='amount' className='text-orange'>
-                {money(Math.max(total(draft) - paid, 0) / 100)}
+                {money(Math.max(billTotal(draft, mode) - paid, 0) / 100)}
               </Text>
             </View>
           </>

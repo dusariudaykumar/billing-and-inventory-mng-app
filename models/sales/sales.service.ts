@@ -49,6 +49,7 @@ import {
 import {
   buildAddPaymentUpdate,
   checkBillAmounts,
+  checkEditAmounts,
   getInvoiceBalance,
   paiseOf,
   paymentFingerprintOf,
@@ -101,6 +102,7 @@ export const getAllSales = async (
         {
           $unwind: { path: '$customerInfo', preserveNullAndEmptyArrays: true },
         },
+        { $project: { 'customerInfo.billLock': 0 } },
       ]),
       Sales.countDocuments(filter),
     ]);
@@ -764,31 +766,42 @@ export const updateInvoice = async (
     if (isNewCustomer) {
       await lockStoreCustomer(storeId, payload.customerId, session);
     }
-    Object.assign(
-      changes,
-      getInvoiceBalance(
-        payload.totalAmount ?? existing.totalAmount,
-        payload.customerPaid ?? existing.customerPaid
-      )
-    );
-    const isDueRaised =
-      toPaise(changes.dueAmount ?? 0) > toPaise(existing.dueAmount);
-    if (isDueRaised && !isNewCustomer) {
+    if (payload.items) changes.items = formatItems(payload.items);
+    const discount = payload.discount ?? existing.discount ?? 0;
+    const { keepsSavedMoney } = checkEditAmounts({
+      lines: changes.items ?? existing.items,
+      discount,
+      totalAmount: payload.totalAmount,
+      saved: existing,
+    });
+    const isPaidChanged =
+      payload.customerPaid !== undefined &&
+      toPaise(payload.customerPaid) !== toPaise(existing.customerPaid);
+    if (keepsSavedMoney) {
+      delete changes.items;
+      delete changes.discount;
+      if (isPaidChanged) {
+        Object.assign(
+          changes,
+          getInvoiceBalance(existing.totalAmount, payload.customerPaid)
+        );
+      }
+    } else {
+      Object.assign(
+        changes,
+        getInvoiceBalance(
+          payload.totalAmount ?? existing.totalAmount,
+          payload.customerPaid ?? existing.customerPaid
+        )
+      );
+    }
+    const dueAfterEdit = changes.dueAmount ?? existing.dueAmount;
+    if (toPaise(dueAfterEdit) > toPaise(existing.dueAmount) && !isNewCustomer) {
       await refuseDueRaiseForDeletedCustomer(
         storeId,
         existing.customerId,
         session
       );
-    }
-    if (payload.items) changes.items = formatItems(payload.items);
-    // Without a new total, the controller has let through no new lines or discount, so the saved total stays.
-    if (payload.totalAmount !== undefined) {
-      checkBillAmounts({
-        lines: changes.items ?? existing.items,
-        savedLines: existing.items,
-        discount: payload.discount ?? existing.discount ?? 0,
-        totalAmount: payload.totalAmount,
-      });
     }
     if (changes.items) {
       await moveStock(

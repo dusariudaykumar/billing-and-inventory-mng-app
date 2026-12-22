@@ -33,7 +33,7 @@ export const getAllCustomers = async (
       { $sort: { isTypedName: -1, createdAt: -1, _id: -1 } },
       { $skip: (page - 1) * limit },
       { $limit: limit },
-      { $project: { isTypedName: 0 } },
+      { $project: { isTypedName: 0, billLock: 0 } },
     ]),
     Customer.countDocuments(filter),
   ]);

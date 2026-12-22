@@ -17,9 +17,10 @@ import { FormField } from '@/ui/form-field';
 import { ListRow, Tile } from '@/ui/list';
 import {
   customerFromRecord,
+  billTotal,
   customerTitle,
-  total,
   type BillCustomer,
+  type BillMode,
   type Draft,
 } from './draft';
 import type { ScrollIntoView } from './items-step';
@@ -33,6 +34,7 @@ import {
 
 export function CustomerStep({
   draft,
+  mode,
   onPick,
   onNewCustomer,
   onShowItems,
@@ -40,6 +42,7 @@ export function CustomerStep({
   scrollIntoView,
 }: {
   draft: Draft;
+  mode: BillMode;
   onPick: (customer: BillCustomer) => void;
   onNewCustomer: () => void;
   onShowItems: () => void;
@@ -106,7 +109,7 @@ export function CustomerStep({
             <Text>
               {count} {count === 1 ? 'line' : 'lines'} on this bill
             </Text>
-            <Text variant='amount'>{money(total(draft) / 100)}</Text>
+            <Text variant='amount'>{money(billTotal(draft, mode) / 100)}</Text>
           </View>
           <Icon as={ChevronRight} size={18} className='text-body' />
         </Pressable>

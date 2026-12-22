@@ -9,6 +9,7 @@ import type {
   Item,
 } from '@/data/types';
 import type { PriceChangeInput } from './after-save';
+import { keepsSavedLines, keepsSavedMoney } from './saved-money';
 
 // Money in the draft is whole paise, so totals never drift by a rounding step.
 export type StockSnapshot = Pick<
@@ -62,6 +63,9 @@ export type BillMode =
       invoiceId: string;
       updatedAt: string;
       customerPaid: number;
+      // As the server sent them: the total in rupees, the discount in paise.
+      savedTotalAmount: number;
+      savedDiscount: number;
       savedLineCount: number;
       // Quantity of each stock item the saved bill already took, so the stock note counts it back.
       savedQuantities: Record<string, number>;
@@ -96,6 +100,17 @@ export function subtotal(lines: Line[]) {
 
 export function total(draft: Draft) {
   return subtotal(draft.lines) - draft.discount;
+}
+
+/** The total in paise that the save keeps, which is what the screen shows. */
+export function billTotal(draft: Draft, mode: BillMode) {
+  return keepsSavedMoney(draft, mode)
+    ? toPaise(mode.savedTotalAmount)
+    : total(draft);
+}
+
+export function billSubtotal(draft: Draft, mode: BillMode) {
+  return billTotal(draft, mode) + draft.discount;
 }
 
 export function changeLine<T extends Line>(
@@ -152,7 +167,7 @@ export function exactQuantity(quantity: number) {
 export function stockAfter(line: StockLine, mode: BillMode) {
   if (!line.stock) return null;
   const returned =
-    mode.kind === 'edit' ? (mode.savedQuantities[line.itemId] ?? 0) : 0;
+    mode.kind === 'edit' ? mode.savedQuantities[line.itemId] ?? 0 : 0;
   return exactQuantity(line.stock.quantity + returned - line.quantity);
 }
 
@@ -206,14 +221,13 @@ export function editPayload(
     discount: draft.discount / 100,
     vehicleNumber: draft.vehicleNumber.trim() || null,
     notes: draft.notes.trim(),
-    totalAmount: total(draft) / 100,
+    totalAmount: keepsSavedMoney(draft, mode)
+      ? mode.savedTotalAmount
+      : total(draft) / 100,
   };
-  const itemsChanged =
-    draft.lines.length !== mode.savedLineCount ||
-    draft.lines.some((line) => !line.saved);
-  return itemsChanged
-    ? { ...fields, items: toInvoiceLines(draft.lines) }
-    : fields;
+  return keepsSavedLines(draft.lines, mode)
+    ? fields
+    : { ...fields, items: toInvoiceLines(draft.lines) };
 }
 
 export function customerFromRecord(customer: Customer): BillCustomer {
@@ -298,6 +312,8 @@ export function draftFromInvoice(invoice: Invoice): {
       invoiceId: invoice._id,
       updatedAt: invoice.updatedAt,
       customerPaid: invoice.customerPaid,
+      savedTotalAmount: invoice.totalAmount,
+      savedDiscount: toPaise(invoice.discount ?? 0),
       savedLineCount: lines.length,
       savedQuantities,
     },
