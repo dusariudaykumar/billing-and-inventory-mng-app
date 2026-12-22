@@ -25,6 +25,11 @@ onFlowStart:
     id: "input-buying-price"
 - eraseText: 30
 - inputText: "275"
+- scrollUntilVisible:
+    element:
+      id: "input-pieces-in-stock-now"
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn:
     id: "input-pieces-in-stock-now"
 - eraseText: 30
@@ -35,6 +40,11 @@ onFlowStart:
     timeout: 5000
 - tapOn: "KG"
 - assertVisible: "Profit ₹75 per KG \\(21%\\)"
+- scrollUntilVisible:
+    element:
+      id: "input-kg-in-stock-now"
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn:
     id: "input-kg-in-stock-now"
 - eraseText: 30
@@ -43,6 +53,11 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Use at most 3 digits after the point."
     timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "input-kg-in-stock-now"
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn:
     id: "input-kg-in-stock-now"
 - eraseText: 30

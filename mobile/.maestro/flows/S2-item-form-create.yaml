@@ -34,6 +34,11 @@ onFlowStart:
 - eraseText: 30
 - inputText: "900"
 - assertVisible: "Profit ₹300 per piece \\(25%\\)"
+- scrollUntilVisible:
+    element:
+      id: "input-pieces-in-stock-now"
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn:
     id: "input-pieces-in-stock-now"
 - eraseText: 30

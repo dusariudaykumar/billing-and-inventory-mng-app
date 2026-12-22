@@ -17,11 +17,13 @@ onFlowStart:
 # The rows are two lines tall, so the five rows do not fit on one screen: check each as the list scrolls.
 - scrollUntilVisible:
     element: "Venkata Ramana Rigs"
+    centerElement: true
 - assertVisible:
     text: "₹14,890( due)?"
     rightOf: "Venkata Ramana Rigs"
 - scrollUntilVisible:
     element: "Sai Krishna Borewells"
+    centerElement: true
 - assertVisible:
     text: "₹11,100( due)?"
     rightOf: "Sai Krishna Borewells"
@@ -36,11 +38,13 @@ onFlowStart:
     below: "Gopal Drilling"
 - scrollUntilVisible:
     element: "Lakshmi Drilling Works"
+    centerElement: true
 - assertVisible:
     text: "₹7,080( due)?"
     rightOf: "Lakshmi Drilling Works"
 - scrollUntilVisible:
     element: "Annapurna Rigs"
+    centerElement: true
 - assertVisible:
     text: "₹6,380( due)?"
     rightOf: "Annapurna Rigs"
