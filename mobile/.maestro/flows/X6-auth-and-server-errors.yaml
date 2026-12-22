@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "X6 503 and network errors keep the user signed in with their sentences; a 401 signs out"
+name: "X6 503 and network errors on a refresh keep the user signed in and the figures shown; a 401 signs out"
 tags: [u2, states]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -15,10 +15,12 @@ onFlowStart:
 - swipe:
     start: 50%, 30%
     end: 50%, 80%
+# copy.md line 58: with figures on screen, any failed refresh keeps them and shows this note.
 - extendedWaitUntil:
-    visible: "The server is unavailable. Please try again."
+    visible: "Showing figures from .*\\. Could not reach the server\\."
     timeout: 20000
 - assertVisible: "₹57,880"
+- assertVisible: "Pedda Amberpet"
 - runScript:
     file: ../scripts/act.js
     env:
@@ -29,9 +31,10 @@ onFlowStart:
       ACTION: net-down
 - tapOn: "Retry"
 - extendedWaitUntil:
-    visible: "Could not reach the server. Check your connection and try again."
+    visible: "Showing figures from .*\\. Could not reach the server\\."
     timeout: 20000
 - assertVisible: "₹57,880"
+- assertVisible: "Pedda Amberpet"
 - runScript:
     file: ../scripts/act.js
     env:

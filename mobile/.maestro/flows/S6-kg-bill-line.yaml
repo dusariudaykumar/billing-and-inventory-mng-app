@@ -44,9 +44,8 @@ onFlowStart:
 - extendedWaitUntil:
     visible: ".*is ready"
     timeout: 15000
-- scrollUntilVisible:
-    element: "2.5 → 2.3"
-- assertVisible: "2.5 → 2.3"
+# copy.md: Bill saved has no stock box; the script below checks the saved stock.
+- assertNotVisible: ".*2\\.5 → 2\\.3.*"
 - runScript:
     file: ../scripts/act.js
     env:

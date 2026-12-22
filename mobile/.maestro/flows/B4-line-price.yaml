@@ -83,10 +83,8 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Invoice #${S1_NEXT_INVOICE} is ready"
     timeout: 15000
-- scrollUntilVisible:
-    element: "Button bit 45 mm price"
-- assertVisible: "Button bit 45 mm price"
-- assertVisible: "₹1,850 → ₹1,900"
+# copy.md: Bill saved has no price box; the scripts below check the saved prices.
+- assertNotVisible: ".*₹1,850 → ₹1,900.*"
 - runScript:
     file: ../scripts/act.js
     env:

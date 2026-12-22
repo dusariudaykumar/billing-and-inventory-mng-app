@@ -38,7 +38,7 @@ const storeId = (code) => stores.find((store) => store.code === code)._id;
 const now = Date.now();
 const today = dayOf(now);
 const lines = { TODAY_LONG: `${part(now, { weekday: 'long' })}, ${part(now, { day: 'numeric', month: 'long' })}` };
-lines.TODAY_SHORT = part(now, { day: 'numeric', month: 'short' });
+lines.TODAY_SHORT = part(now, { day: 'numeric', month: 'short' }).replace(/ /g, '.');
 
 for (const [prefix, code] of [['S1', 'SRD-01'], ['S2', 'SRD-02']]) {
   const sales = await api(`/api/sales?storeId=${storeId(code)}&limit=100&sort=invoiceDate`);

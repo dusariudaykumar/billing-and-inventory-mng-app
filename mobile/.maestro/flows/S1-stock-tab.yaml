@@ -25,7 +25,11 @@ onFlowStart:
 - assertNotVisible: "Drill grease"
 - scrollUntilVisible:
     element: "Coupling sleeve R32"
-- assertVisible: "0 left"
+    centerElement: true
+# copy.md: a row at zero says Out, not 0 left.
+- assertVisible:
+    text: "Out"
+    below: "Coupling sleeve R32"
 - tapOn: "Show all"
 - tapOn: "Search stock"
 - inputText: "grinding"
