@@ -5,7 +5,11 @@ import {
   isDatabaseUnavailable,
   ITEM_REMOVED_FROM_STOCK_CODE,
 } from '@/lib/api-error';
-import { fingerprintOf, matchKeptRequest } from '@/lib/client-request-id';
+import {
+  fingerprintOf,
+  matchKeptRequest,
+  toKeptRequestId,
+} from '@/lib/client-request-id';
 import logger from '@/lib/logger';
 import {
   hasAtMostThreeDecimals,
@@ -224,6 +228,7 @@ export interface CreateInvoiceInput extends ISales {
 
 export interface UpdateInvoiceInput extends Partial<ISales> {
   updatedAt: Date;
+  clientRequestId?: string;
 }
 
 // A service line has no stock item, so the web gives it a made-up id such as "custom-1".
@@ -627,6 +632,43 @@ export const getNextInvoiceNumber = async (
   return next.length > MAX_INVOICE_NUMBER_LENGTH ? null : next;
 };
 
+// Fields the edit did not send are left out, so they do not change the fingerprint.
+const editFingerprintOf = (payload: UpdateInvoiceInput) =>
+  fingerprintOf({
+    loadedUpdatedAt: payload.updatedAt.toISOString(),
+    lines: payload.items?.map((line) => ({
+      item: line.isCustomService ? `service:${line.name}` : String(line.itemId),
+      quantity: line.quantity,
+      price: toPaise(line.sellingPrice),
+      amount: toPaise(line.amount),
+    })),
+    customerId:
+      payload.customerId === undefined ? undefined : String(payload.customerId),
+    discount:
+      payload.discount === undefined ? undefined : toPaise(payload.discount),
+    total:
+      payload.totalAmount === undefined
+        ? undefined
+        : toPaise(payload.totalAmount),
+    paid:
+      payload.customerPaid === undefined
+        ? undefined
+        : toPaise(payload.customerPaid),
+    invoiceNumber: payload.invoiceNumber,
+    invoiceDate:
+      payload.invoiceDate === undefined
+        ? undefined
+        : toComparableDate(payload.invoiceDate),
+    vehicleNumber: payload.vehicleNumber,
+    paymentMethod: payload.paymentMethod,
+    notes: payload.notes,
+  });
+
+const EDIT_REQUEST_KEY_REUSED_CODE = 'EDIT_REQUEST_KEY_REUSED';
+
+const CHANGED_EDIT_REQUEST_MESSAGE =
+  'These changes were already saved with different details. Reload the bill to see what was saved.';
+
 const CHANGED_BILL_REQUEST_MESSAGE =
   'This bill was already saved before your change. Open it from Bills to change it.';
 
@@ -723,13 +765,17 @@ export const createInvoice = async (
   }
 };
 
-/** Saves an edit made from the copy loaded at `updatedAt`; stock moves only when the items are sent. */
+/** Saves an edit made from the copy loaded at `updatedAt`; stock moves only when the items are sent. A repeated clientRequestId returns the bill as it is now. */
 export const updateInvoice = async (
   storeId: mongoose.Types.ObjectId,
   id: mongoose.Types.ObjectId,
   payload: UpdateInvoiceInput
-) =>
-  runInTransaction(async (session) => {
+) => {
+  const { clientRequestId } = payload;
+  const editFingerprint = clientRequestId
+    ? editFingerprintOf(payload)
+    : undefined;
+  return runInTransaction(async (session) => {
     const existing = await Sales.findOne({
       _id: id,
       storeId,
@@ -737,6 +783,22 @@ export const updateInvoice = async (
     }).session(session);
     if (!existing) {
       throw new ApiRequestError(404, INVOICE_NOT_FOUND_MESSAGE);
+    }
+    // Checked before the stale-copy check: a saved edit moved updatedAt, so its retry would look stale.
+    if (clientRequestId && editFingerprint) {
+      const keptMatch = matchKeptRequest(
+        existing.editRequestIds,
+        clientRequestId,
+        editFingerprint
+      );
+      if (keptMatch === 'same') return { invoice: existing, isRepeat: true };
+      if (keptMatch === 'different') {
+        throw new ApiRequestError(
+          409,
+          CHANGED_EDIT_REQUEST_MESSAGE,
+          EDIT_REQUEST_KEY_REUSED_CODE
+        );
+      }
     }
     if (existing.updatedAt.getTime() !== payload.updatedAt.getTime()) {
       throw changedOnAnotherDeviceError();
@@ -811,12 +873,22 @@ export const updateInvoice = async (
       );
     }
 
-    return Sales.findOneAndUpdate(
+    const invoice = await Sales.findOneAndUpdate(
       { _id: id, storeId },
-      { $set: changes },
+      {
+        $set: changes,
+        ...(clientRequestId &&
+          editFingerprint && {
+            $push: {
+              editRequestIds: toKeptRequestId(clientRequestId, editFingerprint),
+            },
+          }),
+      },
       { new: true, runValidators: true, session }
     );
+    return { invoice, isRepeat: false };
   });
+};
 
 /** Marks the invoice deleted and returns its stock once, in one transaction. */
 export const deleteInvoice = async (

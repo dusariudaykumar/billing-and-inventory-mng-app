@@ -7,6 +7,7 @@ import { AddressInfo } from 'net';
 import { apiResolver } from 'next/dist/server/api-utils/node';
 
 const ROUTE_LOADERS = {
+  '/api': () => import('@/pages/api'),
   '/api/auth': () => import('@/pages/api/auth'),
   '/api/customers': () => import('@/pages/api/customers'),
   '/api/dashboard': () => import('@/pages/api/dashboard'),

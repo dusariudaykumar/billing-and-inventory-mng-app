@@ -20,7 +20,7 @@ export const authenticateUser = async (email: unknown, password: unknown) => {
   if (!isNonEmptyText(email) || !isNonEmptyText(password)) {
     throw new Error(WRONG_SIGN_IN_MESSAGE);
   }
-  const user = await User.findOne({ email }).lean();
+  const user = await User.findOne({ email }).select('+password').lean();
   const passwordHash = user?.password ?? UNKNOWN_USER_PASSWORD_HASH;
   const isPasswordRight = await bcrypt.compare(password, passwordHash);
   // One message for both cases, so the answer does not tell a stranger which emails have an account.
@@ -29,7 +29,7 @@ export const authenticateUser = async (email: unknown, password: unknown) => {
   }
 
   const token = generateJWTToken(user._id as mongoose.Types.ObjectId);
-  return { user, token };
+  return { user: { _id: user._id, name: user.name, email: user.email }, token };
 };
 
 /**
@@ -51,12 +51,12 @@ export const registerUser = async (
     throw new Error('This email already has a sign-in. Use another email.');
 
   const hashedPassword = await bcrypt.hash(password, 10);
-  return await User.create({ name, email, password: hashedPassword });
+  await User.create({ name, email, password: hashedPassword });
 };
 
 /**
  * Verify User from Token
  */
 export const getUserFromToken = async (userId: string) => {
-  return await User.findById(userId).select('-password').lean();
+  return await User.findById(userId).lean();
 };

@@ -15,9 +15,11 @@ const userSchema = new mongoose.Schema<IUserDoc, IUserModel>({
     trim: true,
     lowercase: true,
   },
+  // Left out of every read unless asked for by name, so no reply can carry the hash.
   password: {
     type: String,
     required: true,
+    select: false,
   },
 });
 
