@@ -60,9 +60,12 @@ export function StoreSelector() {
     <div className='flex items-center gap-2'>
       <StoreIcon className='text-muted-foreground h-4 w-4' />
       <Select value={selectedStore._id} onValueChange={handleStoreChange}>
-        <SelectTrigger className='h-8 w-full'>
+        {/* A long store name wraps instead of being cut by the select's one-line rule. */}
+        <SelectTrigger className='h-auto min-h-8 w-full whitespace-normal text-left [&>span]:line-clamp-none'>
           <SelectValue>
-            <span className='font-medium'>{selectedStore.name}</span>
+            <span className='break-words font-medium'>
+              {selectedStore.name}
+            </span>
             {selectedStore.code && (
               <span className='text-muted-foreground ml-1'>
                 ({selectedStore.code})
