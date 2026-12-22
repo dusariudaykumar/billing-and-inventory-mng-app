@@ -198,7 +198,7 @@ function CustomerRow({
   onPick: (customer: BillCustomer) => void;
 }) {
   const phone = formatPhone(customer.phone);
-  const dues = due > 0 ? money(due) + '\u00a0due' : 'no dues';
+  const dues = due > 0 ? money(due) + ' due' : 'no dues';
   const duesText = (
     <Text variant='hint' className={due ? 'font-label text-orange' : undefined}>
       {dues}

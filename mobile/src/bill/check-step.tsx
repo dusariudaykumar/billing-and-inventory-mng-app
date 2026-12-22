@@ -110,8 +110,8 @@ function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
   return (
     <Text variant='hint' className='text-orange'>
       {mode.kind === 'edit'
-        ? 'Owes\u00a0' + money(due) + '\u00a0in\u00a0total'
-        : 'Already owes\u00a0' + money(due)}
+        ? 'Owes ' + money(due) + ' in total'
+        : 'Already owes ' + money(due)}
     </Text>
   );
 }

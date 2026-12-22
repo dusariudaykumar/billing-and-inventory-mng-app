@@ -1,6 +1,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { SaleStatusBadge } from '@/components/sales/sale-status-badge';
 import { currencyFormat } from '@/helpers/currency-format';
 import { InvoiceStatus } from '@/interfaces/response.interface';
 import Link from 'next/link';
@@ -18,6 +19,9 @@ interface RecentSale {
 interface CustomerRecentSalesProps {
   recentSales: RecentSale[];
 }
+
+const formatSaleDate = (date: Date) =>
+  new Date(date).toLocaleDateString('en-GB') || 'N/A';
 
 const CustomerRecentSales: React.FC<CustomerRecentSalesProps> = ({
   recentSales = [],
@@ -47,9 +51,39 @@ const CustomerRecentSales: React.FC<CustomerRecentSalesProps> = ({
         </CardTitle>
       </CardHeader>
       <CardContent className='p-0'>
-        <div className='overflow-x-auto'>
-          <div className='min-w-full'>
-            <div className='grid grid-cols-6 border-b bg-gray-50 px-6 py-4 text-sm font-medium text-gray-500'>
+        {/* Phone: two lines per bill, so every amount is whole without a sideways swipe. */}
+        <div className='divide-y border-t md:hidden'>
+          {recentSales.map((sale) => (
+            <div key={sale.id} className='space-y-1 px-4 py-3 text-sm'>
+              <div className='flex items-baseline justify-between gap-3'>
+                <div className='min-w-0'>
+                  <Link
+                    href={`/view-invoice/${sale.id}`}
+                    className='font-medium text-blue-600 underline underline-offset-2'
+                  >
+                    #{sale.invoiceNumber}
+                  </Link>
+                  <span className='ml-2 text-gray-500'>
+                    {formatSaleDate(sale.date)}
+                  </span>
+                </div>
+                <span className='shrink-0 whitespace-nowrap font-medium tabular-nums text-gray-900'>
+                  {currencyFormat(sale.amount)}
+                </span>
+              </div>
+              <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-gray-600'>
+                <span className='tabular-nums'>
+                  Paid {currencyFormat(sale.customerPaid)} · Due{' '}
+                  {currencyFormat(sale.dueAmount)}
+                </span>
+                <SaleStatusBadge status={sale.status} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className='hidden overflow-x-auto md:block'>
+          <div className='min-w-[760px]'>
+            <div className='grid grid-cols-6 gap-3 border-b bg-gray-50 px-6 py-4 text-sm font-medium text-gray-500'>
               <div>Invoice ID</div>
               <div>Date</div>
               <div>Amount</div>
@@ -60,7 +94,7 @@ const CustomerRecentSales: React.FC<CustomerRecentSalesProps> = ({
             {recentSales.map((sale) => (
               <div
                 key={sale.id}
-                className='grid grid-cols-6 rounded-b-xl border-b px-6 py-4 text-sm'
+                className='grid grid-cols-6 gap-3 rounded-b-xl border-b px-6 py-4 text-sm'
               >
                 <Link
                   href={`/view-invoice/${sale.id}`}
@@ -68,30 +102,18 @@ const CustomerRecentSales: React.FC<CustomerRecentSalesProps> = ({
                 >
                   #{sale.invoiceNumber}
                 </Link>
-                <div className='text-gray-900'>
-                  {new Date(sale.date).toLocaleDateString('en-GB') || 'N/A'}
-                </div>
-                <div className='font-medium text-gray-900'>
+                <div className='text-gray-900'>{formatSaleDate(sale.date)}</div>
+                <div className='whitespace-nowrap font-medium tabular-nums text-gray-900'>
                   {currencyFormat(sale.amount)}
                 </div>
-                <div className='text-gray-600'>
+                <div className='whitespace-nowrap tabular-nums text-gray-600'>
                   {currencyFormat(sale.customerPaid)}
                 </div>
-                <div className='font-medium text-gray-900'>
+                <div className='whitespace-nowrap font-medium tabular-nums text-gray-900'>
                   {currencyFormat(sale.dueAmount)}
                 </div>
                 <div>
-                  <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      sale.status === InvoiceStatus.PAID
-                        ? 'bg-green-100 text-green-800'
-                        : sale.status === InvoiceStatus.PARTIALLY_PAID
-                        ? 'bg-yellow-100 text-yellow-800'
-                        : 'bg-red-100 text-red-800'
-                    }`}
-                  >
-                    {sale.status}
-                  </span>
+                  <SaleStatusBadge status={sale.status} />
                 </div>
               </div>
             ))}

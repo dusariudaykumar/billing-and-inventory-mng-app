@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { LineAmountsOnPhone } from '@/components/sales/line-amounts-on-phone';
 import { currencyFormat } from '@/helpers/currency-format';
 import { getBillTotals, getLineAmount } from '@/helpers/invoice-amounts';
 import { toastRequestError } from '@/helpers/request-error-toast';
@@ -315,7 +316,7 @@ const CreateInvoice = () => {
   }, [formData.status, calculations.afterDiscountTotalAmount]);
 
   return (
-    <div className='flex h-full w-full flex-1 flex-col space-y-8 overflow-auto p-8'>
+    <div className='flex h-full w-full flex-1 flex-col space-y-8 overflow-auto p-4 md:p-8'>
       <h2 className='text-2xl font-bold tracking-tight'>Create Invoice</h2>
 
       {(customersError || inventoryError) && (
@@ -519,25 +520,25 @@ const CreateInvoice = () => {
             <table className='min-h-[200px] w-full'>
               <thead className='bg-gray-50'>
                 <tr>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='px-2 py-3 text-left text-sm font-semibold md:px-4'>
                     Product / Service
                   </th>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='hidden px-4 py-3 text-left text-sm font-semibold md:table-cell'>
                     Unit
                   </th>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='px-2 py-3 text-left text-sm font-semibold md:px-4'>
                     Quantity
                   </th>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='hidden px-4 py-3 text-left text-sm font-semibold md:table-cell'>
                     Rate
                   </th>
                   {/* <th className='px-4 py-3 text-left text-sm font-semibold'>
                     Discount
                   </th> */}
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='hidden px-4 py-3 text-left text-sm font-semibold md:table-cell'>
                     Amount
                   </th>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='px-2 py-3 text-left text-sm font-semibold md:px-4'>
                     Action
                   </th>
                 </tr>
@@ -551,7 +552,7 @@ const CreateInvoice = () => {
                       product.isCustomService && 'bg-gray-50'
                     )}
                   >
-                    <td className='px-4 py-3'>
+                    <td className='break-words px-2 py-3 md:px-4'>
                       {product.name}
                       {product.isCustomService && (
                         <span className='ml-2 text-xs text-blue-600'>
@@ -560,9 +561,16 @@ const CreateInvoice = () => {
                             : '(Custom item)'}
                         </span>
                       )}
+                      <LineAmountsOnPhone
+                        units={product.units}
+                        rate={product.sellingPrice}
+                        amount={product.amount}
+                      />
                     </td>
-                    <td className='px-4 py-3'>{product.units}</td>
-                    <td className='px-4 py-3'>
+                    <td className='hidden px-4 py-3 md:table-cell'>
+                      {product.units}
+                    </td>
+                    <td className='px-2 py-3 md:px-4'>
                       {product.isCustomService ? (
                         product.invoiceQuantity === 0 ? (
                           <></>
@@ -579,19 +587,19 @@ const CreateInvoice = () => {
                               Number(e.target.value)
                             )
                           }
-                          className='w-28'
+                          className='w-24 md:w-28'
                           min={0.001}
                           step={0.001}
                         />
                       )}
                     </td>
-                    <td className='px-4 py-3'>
+                    <td className='hidden whitespace-nowrap px-4 py-3 md:table-cell'>
                       {currencyFormat(product.sellingPrice)}
                     </td>
-                    <td className='px-4 py-3'>
+                    <td className='hidden whitespace-nowrap px-4 py-3 md:table-cell'>
                       {currencyFormat(product.amount)}
                     </td>
-                    <td className='px-4 py-3'>
+                    <td className='px-2 py-3 md:px-4'>
                       <div className='flex gap-2'>
                         <Button
                           type='button'

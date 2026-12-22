@@ -1,4 +1,5 @@
 'use client';
+import { currencyFormat } from '@/helpers/currency-format';
 
 import {
   DropdownMenu,
@@ -80,7 +81,11 @@ export const getInventoryColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Purchase Price' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('purchasePrice')}</div>,
+      cell: ({ row }) => (
+        <div className='whitespace-nowrap'>
+          {currencyFormat(row.getValue<number>('purchasePrice'))}
+        </div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },
@@ -89,7 +94,11 @@ export const getInventoryColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Sales Price' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('sellingPrice')}</div>,
+      cell: ({ row }) => (
+        <div className='whitespace-nowrap'>
+          {currencyFormat(row.getValue<number>('sellingPrice'))}
+        </div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },

@@ -248,8 +248,7 @@ function LineRow({
                   className='text-amber mt-0.5'
                 />
                 <Text variant='hint' className='text-amber flex-1'>
-                  {stockCountText(after!, line.units).replace(/ /g, '\u00a0') +
-                    ' after this\u00a0bill.'}
+                  {stockCountText(after!, line.units) + ' after this\u00a0bill.'}
                 </Text>
               </View>
               <Text variant='hint' textBreakStrategy='balanced'>

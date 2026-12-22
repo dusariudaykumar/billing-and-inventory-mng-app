@@ -215,7 +215,7 @@ export const ItemModal: React.FC<Props> = ({
               control={form.control}
               name='units'
               render={({ field }) => (
-                <FormItem className='col-span-2'>
+                <FormItem className='sm:col-span-2'>
                   <FormLabel>
                     Units <span className='text-red-500'>*</span>
                   </FormLabel>
