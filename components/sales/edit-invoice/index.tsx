@@ -14,8 +14,16 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useLoading } from '@/context/loader-provider';
+import { LineAmountsOnPhone } from '@/components/sales/line-amounts-on-phone';
 import { currencyFormat } from '@/helpers/currency-format';
-import { getBillTotals, getLineAmount } from '@/helpers/invoice-amounts';
+import { formatCustomerTitle } from '@/helpers/customer-title';
+import {
+  getEditTotals,
+  getPaymentStatus,
+  isSavedQuantity,
+  SavedBillMoney,
+} from '@/helpers/edit-invoice-money';
+import { getLineAmount } from '@/helpers/invoice-amounts';
 import { toastRequestError } from '@/helpers/request-error-toast';
 import { useDebounce } from '@/hooks/use-debounce';
 import {
@@ -28,7 +36,6 @@ import {
   INVOICE_NUMBER_LENGTH_MESSAGE,
   MAX_INVOICE_NUMBER_LENGTH,
 } from '@/lib/bill-limits';
-import { useGetAllCustomersQuery } from '@/store/services/customer';
 import { useGetAllItemsFromInventoryQuery } from '@/store/services/inventory';
 import {
   useGetInvoiceQuery,
@@ -36,7 +43,7 @@ import {
 } from '@/store/services/sales';
 import { ArrowLeft, Minus, Plus, Save, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 const EditInvoice = () => {
@@ -58,7 +65,6 @@ const EditInvoice = () => {
       skip: !id,
     }
   );
-  const { data: customersData } = useGetAllCustomersQuery({});
   const { data: inventoryData } = useGetAllItemsFromInventoryQuery({
     limit: inventoryItemsParams.limit,
     page: inventoryItemsParams.page,
@@ -90,16 +96,34 @@ const EditInvoice = () => {
   // Products state
   const [selectedProducts, setSelectedProducts] = useState<Item[]>([]);
 
-  // Calculations state
-  const [calculations, setCalculations] = useState<{
-    beforeDiscountTotalAmount: number;
-    afterDiscountTotalAmount: number;
-    discount: number;
-  }>({
-    beforeDiscountTotalAmount: 0,
-    afterDiscountTotalAmount: 0,
-    discount: 0,
-  });
+  const [discount, setDiscount] = useState(0);
+  // The paid amount is sent only after the user changes the payment, never derived from a recomputed total.
+  const [isPaymentChanged, setIsPaymentChanged] = useState(false);
+
+  const savedMoney = useMemo<SavedBillMoney>(() => {
+    const invoice = invoiceData?.data;
+    return {
+      items: invoice?.items ?? [],
+      discount: invoice?.discount || 0,
+      totalAmount: invoice?.totalAmount ?? 0,
+    };
+  }, [invoiceData]);
+
+  const calculations = useMemo(
+    () => ({
+      ...getEditTotals(selectedProducts, discount, savedMoney),
+      discount,
+    }),
+    [selectedProducts, discount, savedMoney]
+  );
+  const customerPaid =
+    isPaymentChanged && formData.status === InvoiceStatus.PAID
+      ? calculations.afterDiscountTotalAmount
+      : formData.customerPaid;
+  const dueAmount = calculations.afterDiscountTotalAmount - customerPaid;
+  const shownStatus = isPaymentChanged
+    ? formData.status
+    : getPaymentStatus(customerPaid, calculations.afterDiscountTotalAmount);
 
   // Populate form with existing invoice data
   useEffect(() => {
@@ -129,12 +153,8 @@ const EditInvoice = () => {
         }))
       );
 
-      setCalculations({
-        beforeDiscountTotalAmount:
-          invoice.totalAmount + (invoice.discount || 0),
-        afterDiscountTotalAmount: invoice.totalAmount,
-        discount: invoice.discount || 0,
-      });
+      setDiscount(invoice.discount || 0);
+      setIsPaymentChanged(false);
     }
   }, [invoiceData]);
 
@@ -149,25 +169,10 @@ const EditInvoice = () => {
     []
   );
 
-  // Saved lines keep their saved amount, as the phone app does, so an old bill's total does not move.
-  useEffect(() => {
-    setCalculations((prev) => ({
-      ...prev,
-      ...getBillTotals(
-        selectedProducts.map((product) => product.amount),
-        prev.discount
-      ),
-    }));
-  }, [selectedProducts, calculations.discount]);
-
-  useEffect(() => {
-    if (formData.status === InvoiceStatus.PAID) {
-      setFormData((prev) => ({
-        ...prev,
-        customerPaid: calculations.afterDiscountTotalAmount,
-      }));
-    }
-  }, [formData.status, calculations.afterDiscountTotalAmount]);
+  const changePayment = useCallback((status: string, paid: number) => {
+    setIsPaymentChanged(true);
+    setFormData((prev) => ({ ...prev, status, customerPaid: paid }));
+  }, []);
 
   // Handle product quantity change
   const handleProductQuantityChange = useCallback(
@@ -235,15 +240,28 @@ const EditInvoice = () => {
         return;
       }
 
+      if (!isPaymentChanged && dueAmount < 0) {
+        toast.error(
+          `This bill already has ${currencyFormat(
+            customerPaid
+          )} paid, so the total cannot be less than that.`
+        );
+        return;
+      }
+
       try {
         showLoader();
 
-        // Create the update payload
         const invoicePayload: UpdateInvoicePayload = {
-          ...formData,
+          customerId: formData.customerId,
+          invoiceDate: formData.invoiceDate,
+          paymentMethod: formData.paymentMethod,
+          notes: formData.notes,
+          vehicleNumber: formData.vehicleNumber,
+          ...(isPaymentChanged
+            ? { status: formData.status, customerPaid }
+            : {}),
           updatedAt: invoiceData!.data!.updatedAt,
-          dueAmount:
-            calculations.afterDiscountTotalAmount - formData.customerPaid,
           items: selectedProducts,
           totalAmount: calculations.afterDiscountTotalAmount,
           discount: calculations.discount,
@@ -267,6 +285,9 @@ const EditInvoice = () => {
     },
     [
       formData,
+      isPaymentChanged,
+      customerPaid,
+      dueAmount,
       selectedProducts,
       calculations,
       id,
@@ -301,7 +322,7 @@ const EditInvoice = () => {
   }
 
   return (
-    <div className='flex h-full w-full flex-1 flex-col space-y-8 overflow-auto p-8'>
+    <div className='flex h-full w-full flex-1 flex-col space-y-8 overflow-auto p-4 md:p-8'>
       <div className='flex items-center justify-between'>
         <h2 className='text-2xl font-bold tracking-tight'>Edit Invoice</h2>
         <Button variant='outline' onClick={() => router.push('/sales')}>
@@ -333,27 +354,15 @@ const EditInvoice = () => {
             <Label>
               Customer Name <span className='ml-1 text-red-500'>*</span>
             </Label>
-            <div className='flex gap-2'>
-              <AutoComplete
-                options={customersData?.data?.customers || []}
-                getOptionLabel={(option) => option?.name || ''}
-                getOptionValue={(option) => option?._id || ''}
-                selectedValue={customersData?.data?.customers.find(
-                  (c) => c._id === formData.customerId
-                )}
-                onSelectedValueChange={(value) =>
-                  handleInputChange('customerId', value?._id || '')
-                }
-                placeholder='Search Customer'
-                className='w-full'
-                disable={true}
-                searchValue={
-                  customersData?.data?.customers.find(
-                    (c) => c._id === formData.customerId
-                  )?.name || ''
-                }
-              />
-            </div>
+            {/* The customer of a saved bill cannot change here, so the bill's own customer is shown. */}
+            <Input
+              value={formatCustomerTitle(
+                invoiceData?.data?.customerId.companyName,
+                invoiceData?.data?.customerId.name
+              )}
+              disabled
+              readOnly
+            />
           </div>
 
           {/* Invoice Date */}
@@ -384,8 +393,13 @@ const EditInvoice = () => {
               Invoice Status <span className='ml-1 text-red-500'>*</span>
             </Label>
             <Select
-              value={formData.status}
-              onValueChange={(value) => handleInputChange('status', value)}
+              value={shownStatus}
+              onValueChange={(value) =>
+                changePayment(
+                  value,
+                  value === InvoiceStatus.UNPAID ? 0 : customerPaid
+                )
+              }
             >
               <SelectTrigger>
                 <SelectValue placeholder='Select Invoice Status' />
@@ -470,22 +484,22 @@ const EditInvoice = () => {
             <table className='min-h-[200px] w-full'>
               <thead className='bg-gray-50'>
                 <tr>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='px-2 py-3 text-left text-sm font-semibold md:px-4'>
                     Product / Service
                   </th>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='hidden px-4 py-3 text-left text-sm font-semibold md:table-cell'>
                     Unit
                   </th>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='px-2 py-3 text-left text-sm font-semibold md:px-4'>
                     Quantity
                   </th>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='hidden px-4 py-3 text-left text-sm font-semibold md:table-cell'>
                     Rate
                   </th>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='hidden px-4 py-3 text-left text-sm font-semibold md:table-cell'>
                     Amount
                   </th>
-                  <th className='px-4 py-3 text-left text-sm font-semibold'>
+                  <th className='px-2 py-3 text-left text-sm font-semibold md:px-4'>
                     Action
                   </th>
                 </tr>
@@ -500,9 +514,18 @@ const EditInvoice = () => {
                 ) : (
                   selectedProducts.map((product, index) => (
                     <tr key={index} className='border-t'>
-                      <td className='px-4 py-3'>{product.name}</td>
-                      <td className='px-4 py-3'>{product.units}</td>
-                      <td className='px-4 py-3'>
+                      <td className='break-words px-2 py-3 md:px-4'>
+                        {product.name}
+                        <LineAmountsOnPhone
+                          units={product.units}
+                          rate={product.sellingPrice}
+                          amount={product.amount}
+                        />
+                      </td>
+                      <td className='hidden px-4 py-3 md:table-cell'>
+                        {product.units}
+                      </td>
+                      <td className='px-2 py-3 md:px-4'>
                         {product.isCustomService ? (
                           product.quantity || ''
                         ) : (
@@ -515,19 +538,23 @@ const EditInvoice = () => {
                                 Number(e.target.value)
                               )
                             }
-                            className='w-28'
+                            className='w-24 md:w-28'
                             min={0.001}
-                            step={0.001}
+                            step={
+                              isSavedQuantity(product, savedMoney)
+                                ? 'any'
+                                : 0.001
+                            }
                           />
                         )}
                       </td>
-                      <td className='px-4 py-3'>
+                      <td className='hidden whitespace-nowrap px-4 py-3 md:table-cell'>
                         {currencyFormat(product.sellingPrice)}
                       </td>
-                      <td className='px-4 py-3'>
+                      <td className='hidden whitespace-nowrap px-4 py-3 md:table-cell'>
                         {currencyFormat(product.amount)}
                       </td>
-                      <td className='px-4 py-3'>
+                      <td className='px-2 py-3 md:px-4'>
                         <Button
                           type='button'
                           size='icon'
@@ -574,17 +601,9 @@ const EditInvoice = () => {
                 <Input
                   className='max-w-[150px]'
                   type='number'
-                  value={calculations.discount.toString()}
+                  value={discount.toString()}
                   max={calculations.beforeDiscountTotalAmount}
-                  onChange={(e) => {
-                    const discountAmount = Number(e.target.value);
-                    setCalculations((prev) => ({
-                      ...prev,
-                      discount: discountAmount,
-                      afterDiscountTotalAmount:
-                        prev.beforeDiscountTotalAmount - discountAmount,
-                    }));
-                  }}
+                  onChange={(e) => setDiscount(Number(e.target.value))}
                 />
               </div>
             </div>
@@ -605,24 +624,20 @@ const EditInvoice = () => {
                   className='max-w-[150px]'
                   type='number'
                   // Enable input only when status is PARTIALLY_PAID or PAID
-                  disabled={formData.status === InvoiceStatus.UNPAID}
-                  value={formData.customerPaid.toString()}
+                  disabled={shownStatus === InvoiceStatus.UNPAID}
+                  value={customerPaid.toString()}
                   max={calculations.afterDiscountTotalAmount}
                   onChange={(e) => {
                     const amountPaid = Number(e.target.value);
-                    // If the entered amount meets/exceeds the total, mark as PAID
                     if (amountPaid >= calculations.afterDiscountTotalAmount) {
-                      handleInputChange('status', InvoiceStatus.PAID);
-                      handleInputChange(
-                        'customerPaid',
+                      changePayment(
+                        InvoiceStatus.PAID,
                         calculations.afterDiscountTotalAmount
                       );
                     } else if (amountPaid > 0) {
-                      handleInputChange('status', InvoiceStatus.PARTIALLY_PAID);
-                      handleInputChange('customerPaid', amountPaid);
+                      changePayment(InvoiceStatus.PARTIALLY_PAID, amountPaid);
                     } else {
-                      handleInputChange('status', InvoiceStatus.UNPAID);
-                      handleInputChange('customerPaid', 0);
+                      changePayment(InvoiceStatus.UNPAID, 0);
                     }
                   }}
                 />
@@ -633,16 +648,12 @@ const EditInvoice = () => {
               <span>Due Amount</span>
               <span
                 className={
-                  calculations.afterDiscountTotalAmount -
-                    formData.customerPaid >
-                  0
+                  dueAmount > 0
                     ? 'text-destructive font-bold'
                     : 'font-bold text-green-600'
                 }
               >
-                {currencyFormat(
-                  calculations.afterDiscountTotalAmount - formData.customerPaid
-                )}
+                {currencyFormat(dueAmount)}
               </span>
             </div>
           </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCustomerTitle } from '@/helpers/customer-title';
 import { Button } from '@/components/ui/button';
 import { currencyFormat } from '@/helpers/currency-format';
 import { useGetCustomerUnpaidInvoicesQuery } from '@/store/services/customer';
@@ -188,7 +189,7 @@ const CustomerUnpaidInvoices: React.FC<UnpaidInvoicesProps> = ({
               <div className='text-left'>
                 <p className='mb-2 text-gray-700'>
                   <strong>Customer Name:</strong>{' '}
-                  {companyName ? companyName : ''} {customerName || '---'}
+                  {formatCustomerTitle(companyName, customerName)}
                 </p>
                 <p className='mb-2 text-gray-700'>
                   <strong>Date:</strong>{' '}
