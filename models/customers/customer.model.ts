@@ -37,7 +37,6 @@ const customerSchema = new mongoose.Schema<ICustomerDoc, ICustomerModel>(
     billLock: {
       type: Number,
       required: false,
-      default: 0,
       select: false,
     },
   },

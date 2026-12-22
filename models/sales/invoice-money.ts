@@ -76,6 +76,26 @@ interface BillAmounts {
   totalAmount: number;
 }
 
+/** The lines that are not sent back exactly as a saved line of the bill: new or changed. */
+const changedLinesOf = (lines: Item[], savedLines: Item[]) => {
+  const unmatchedSavedLines = new Map<string, number>();
+  for (const line of savedLines) {
+    const key = savedLineKey(line);
+    unmatchedSavedLines.set(key, (unmatchedSavedLines.get(key) ?? 0) + 1);
+  }
+  return lines.filter((line) => {
+    const key = savedLineKey(line);
+    const savedCount = unmatchedSavedLines.get(key) ?? 0;
+    if (savedCount > 0) unmatchedSavedLines.set(key, savedCount - 1);
+    return savedCount === 0;
+  });
+};
+
+/** True when the lines are the saved lines, each sent back as saved, none added or removed. */
+const keepsSavedLines = (lines: Item[], savedLines: Item[]) =>
+  lines.length === savedLines.length &&
+  changedLinesOf(lines, savedLines).length === 0;
+
 /** Refuses a bill whose line amounts, discount or total differ from its quantities and prices by even 1 paisa. */
 export const checkBillAmounts = ({
   lines,
@@ -83,19 +103,15 @@ export const checkBillAmounts = ({
   discount,
   totalAmount,
 }: BillAmounts) => {
-  const unmatchedSavedLines = new Map<string, number>();
-  for (const line of savedLines) {
-    const key = savedLineKey(line);
-    unmatchedSavedLines.set(key, (unmatchedSavedLines.get(key) ?? 0) + 1);
-  }
-  for (const line of lines) {
-    const key = savedLineKey(line);
-    const savedCount = unmatchedSavedLines.get(key) ?? 0;
-    if (savedCount > 0) {
-      unmatchedSavedLines.set(key, savedCount - 1);
-    } else if (toPaise(line.amount) !== getLineAmountPaise(line)) {
-      throw new ApiRequestError(400, lineAmountMismatchMessage(line.name));
-    }
+  // Exactly the rule's whole paise: an amount such as 1.005 would round one way here and the other way in the total.
+  const lineWithOtherAmount = changedLinesOf(lines, savedLines).find(
+    (line) => line.amount !== getLineAmountPaise(line) / 100
+  );
+  if (lineWithOtherAmount) {
+    throw new ApiRequestError(
+      400,
+      lineAmountMismatchMessage(lineWithOtherAmount.name)
+    );
   }
 
   const subtotalPaiseOf = (toWholePaise: (rupees: number) => number) =>
@@ -111,6 +127,34 @@ export const checkBillAmounts = ({
   if (!isTotalOfLines) {
     throw new ApiRequestError(400, BILL_TOTAL_MISMATCH_MESSAGE);
   }
+};
+
+interface EditAmounts {
+  lines: Item[];
+  discount: number;
+  // Undefined when the edit sends no total; the controller then lets through no new lines or discount.
+  totalAmount: number | undefined;
+  saved: { items: Item[]; discount?: number; totalAmount: number };
+}
+
+/** Refuses an edit whose money does not add up, and says whether it keeps the bill's saved money. */
+export const checkEditAmounts = ({
+  lines,
+  discount,
+  totalAmount,
+  saved,
+}: EditAmounts) => {
+  // Old bills may hold a total other than their lines; an edit that keeps the lines and the discount never changes the money.
+  const keepsSavedMoney =
+    keepsSavedLines(lines, saved.items) &&
+    toPaise(discount) === toPaise(saved.discount ?? 0);
+  const isSavedTotalSent =
+    totalAmount !== undefined &&
+    toPaise(totalAmount) === toPaise(saved.totalAmount);
+  if (totalAmount !== undefined && !(keepsSavedMoney && isSavedTotalSent)) {
+    checkBillAmounts({ lines, savedLines: saved.items, discount, totalAmount });
+  }
+  return { keepsSavedMoney };
 };
 
 // The object form of $round, because Mongoose 6 tries to cast the array form to a number.

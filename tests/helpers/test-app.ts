@@ -16,6 +16,7 @@ const ROUTE_LOADERS = {
   '/api/migrate/store-data': () => import('@/pages/api/migrate/store-data'),
   '/api/invoice/share-link': () => import('@/pages/api/invoice/share-link'),
   '/api/sales': () => import('@/pages/api/sales'),
+  '/api/stores': () => import('@/pages/api/stores'),
   '/api/sales/next-invoice-number': () =>
     import('@/pages/api/sales/next-invoice-number'),
 };

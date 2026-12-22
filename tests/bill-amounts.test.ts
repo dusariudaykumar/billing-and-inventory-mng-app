@@ -240,7 +240,7 @@ describe('VF-001 editing a bill saved before the amount check', () => {
       ...changes,
     });
 
-  it('saves a change of customer from the phone, which sends the total of the saved lines', async () => {
+  it('saves a change of customer with the total of the saved lines and keeps the saved total', async () => {
     const { bill } = await addOldBill();
     const otherCustomer = await store.addCustomer();
 
@@ -252,7 +252,7 @@ describe('VF-001 editing a bill saved before the amount check', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data.customerId).toBe(otherCustomer._id);
-    expect(response.body.data.totalAmount).toBe(131.99);
+    expect(response.body.data.totalAmount).toBe(131.9945);
   });
 
   it('saves a change of another line, with the old line sent back as it was saved', async () => {
@@ -275,7 +275,7 @@ describe('VF-001 editing a bill saved before the amount check', () => {
     const response = await editBill(bill, { notes: 'Delivered' });
 
     expect(response.status).toBe(200);
-    expect(response.body.data.totalAmount).toBe(131.99);
+    expect(response.body.data.totalAmount).toBe(131.9945);
   });
 
   it('refuses a changed quantity on the old line that keeps the old amount', async () => {
