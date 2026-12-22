@@ -10,7 +10,7 @@ import Hash from 'lucide-react-native/icons/hash';
 import { api } from '@/data/api';
 import { isCustomerDeleted } from '@/data/customer-status';
 import { useReloadOnReturn } from '@/data/reload-on-return';
-import { money } from '@/format';
+import { invoiceNumberText, money } from '@/format';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
@@ -305,7 +305,7 @@ export function CheckStep({
         <DetailRow
           icon={Hash}
           title='Invoice number'
-          value={invoiceNumber ? '#' + invoiceNumber : 'Not set'}
+          value={invoiceNumber ? invoiceNumberText(invoiceNumber).shown : 'Not set'}
           action='Change'
           onPress={() => onDetail('number')}
         />

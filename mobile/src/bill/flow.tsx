@@ -28,7 +28,7 @@ import {
 } from '@/data/api-error';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { CreatedInvoice, Sale } from '@/data/types';
-import { money, wrapAfterHyphens } from '@/format';
+import { invoiceNumberText, money } from '@/format';
 import { cn } from '@/lib/utils';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { ItemSheet } from '@/forms/item-sheet';
@@ -587,31 +587,41 @@ export function BillFlow({
           >
             <Icon as={leftIcon} size={22} />
           </Button>
-          <Text
-            variant='label'
-            className='flex-1 text-lg'
-            accessibilityLabel={editing ? `Edit bill #${shownNumber}` : 'New bill'}
-          >
-            {editing
-              ? `Edit bill #${wrapAfterHyphens(shownNumber ?? '')}`
-              : 'New bill'}
-          </Text>
-          {!editing && (
-            <Pressable
-              accessibilityRole='button'
-              accessibilityLabel='Change invoice number'
-              onPress={unlessLocked(() => setDetail('number'))}
-              className='border-input bg-card min-h-12 flex-row items-center gap-1.5 rounded-[14px] border px-3'
+          {editing ? (
+            <Text
+              variant='label'
+              className='flex-1 text-lg'
+              accessibilityLabel={
+                'Edit bill ' + invoiceNumberText(shownNumber ?? '').spoken
+              }
             >
-              <Text variant='label' className='tabular-nums'>
-                {shownNumber
-                  ? '#' + shownNumber
-                  : invoiceNumber.loading
-                  ? '#…'
-                  : 'No.'}
+              {'Edit bill ' + invoiceNumberText(shownNumber ?? '').shown}
+            </Text>
+          ) : (
+            // When the title and the number do not fit on one row, the number wraps under the title.
+            <View className='min-w-0 flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2'>
+              <Text variant='label' numberOfLines={1} className='shrink-0 text-lg'>
+                New bill
               </Text>
-              <Icon as={Pencil} size={16} />
-            </Pressable>
+              <Pressable
+                accessibilityRole='button'
+                accessibilityLabel={
+                  'Change invoice number' +
+                  (shownNumber ? ', ' + invoiceNumberText(shownNumber).spoken : '')
+                }
+                onPress={unlessLocked(() => setDetail('number'))}
+                className='border-input bg-card min-h-12 max-w-full flex-row items-center gap-1.5 rounded-[14px] border px-3 py-2'
+              >
+                <Text variant='label' className='min-w-0 shrink tabular-nums'>
+                  {shownNumber
+                    ? invoiceNumberText(shownNumber).shown
+                    : invoiceNumber.loading
+                    ? '#…'
+                    : 'No.'}
+                </Text>
+                <Icon as={Pencil} size={16} />
+              </Pressable>
+            </View>
           )}
         </View>
         <StepBar step={step} />

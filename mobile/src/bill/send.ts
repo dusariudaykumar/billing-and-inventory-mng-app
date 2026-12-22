@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { Directory, File, Paths } from 'expo-file-system';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import type { Invoice } from '@/data/types';
+import { invoiceNumberText } from '@/format';
 import {
   sendPdfsOnWhatsApp,
   useWhatsAppPicker,
@@ -61,7 +62,7 @@ export async function makeBillPdfs(invoices: Invoice[]) {
       uris.push((await makePdf(invoice)).uri);
     } catch (failure) {
       throw new Error(
-        `Could not make the PDF of bill #${invoice.invoiceNumber}, so nothing was sent. ${messageOf(failure)}`
+        `Could not make the PDF of bill ${invoiceNumberText(invoice.invoiceNumber).shown}, so nothing was sent. ${messageOf(failure)}`
       );
     }
   }
@@ -95,7 +96,7 @@ export function useSendInvoice(invoice: Invoice | undefined) {
       const pdf = await makePdf(invoice);
       await Sharing.shareAsync(pdf.uri, {
         mimeType: 'application/pdf',
-        dialogTitle: 'Send invoice #' + invoice.invoiceNumber,
+        dialogTitle: 'Send invoice ' + invoiceNumberText(invoice.invoiceNumber).shown,
       });
     },
     async save(invoice) {

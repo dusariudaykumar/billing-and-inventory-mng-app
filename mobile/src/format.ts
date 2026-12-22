@@ -36,6 +36,16 @@ export function wrapAfterHyphens(code: string) {
   return code.replaceAll('-', '-\u200B');
 }
 
+/** Whether drawn lines of a code from wrapAfterHyphens broke anywhere but after a "-", so a group of digits was split. */
+export function isSplitInsideGroup(lines: string[]) {
+  return lines.slice(0, -1).some((line) => !/-\u200B?\s*$/.test(line));
+}
+
+/** The one way the app shows an invoice number: "#" first, wrapping only after a "-"; `spoken` is for screen readers. */
+export function invoiceNumberText(invoiceNumber: string) {
+  return { shown: '#' + wrapAfterHyphens(invoiceNumber), spoken: '#' + invoiceNumber };
+}
+
 export function indiaDay() {
   const indiaOffset = 330 * 60 * 1000;
   return new Date(Date.now() + indiaOffset).toISOString().slice(0, 10);

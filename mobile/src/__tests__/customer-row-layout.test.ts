@@ -20,19 +20,22 @@ test('at font 1.3 a name line under 12 letters moves the amount below even when 
   assert.equal(placeCustomerAmount({ nameLines: 1, nameWidth: 120, fontScale: 1.3 }), 'below');
 });
 
-test('customer totals: lakh amounts fit three tiles, crore amounts take rows', () => {
-  assert.equal(totalsFitInColumns(['₹1,84,500', '₹1,20,000', '4'], 320, 1), true);
-  assert.equal(totalsFitInColumns(['₹30,04,39,910.75', '₹1,13,25,000.50', '2'], 320, 1), false);
+const tile = (labelWidth: number, valueWidth: number) => ({ labelWidth, valueWidth });
+
+test('customer totals: three tiles when every label and value fits a third of the row', () => {
+  assert.equal(totalsFitInColumns([tile(60, 76), tile(30, 76), tile(32, 10)], 320), true);
 });
 
-test('customer totals as rows: crore values sit beside their labels at font 1, and all go under them at 1.5', () => {
-  const rows = [
-    { name: 'Business', value: '₹30,04,39,910.75' },
-    { name: 'Paid', value: '₹1,13,25,000.50' },
-    { name: 'Bills', value: '2' },
-  ];
-  assert.equal(totalsFitBesideLabels(rows, 320, 1), true);
-  assert.equal(totalsFitBesideLabels(rows, 320, 1.5), false);
+test('customer totals: a value or a label wider than its tile moves all totals to rows', () => {
+  // "₹8,050" measured 80 dp at font 1.5, in a 101 dp tile with 24 dp padding.
+  assert.equal(totalsFitInColumns([tile(60, 80), tile(42, 20), tile(46, 15)], 320), false);
+  // "Business" measured 84 dp at font 1.5 beside a short value.
+  assert.equal(totalsFitInColumns([tile(84, 40), tile(42, 20), tile(46, 15)], 320), false);
+});
+
+test('customer totals as rows: values sit beside their labels while each row fits, else all go under them', () => {
+  assert.equal(totalsFitBesideLabels([tile(64, 150), tile(32, 130), tile(36, 10)], 320), true);
+  assert.equal(totalsFitBesideLabels([tile(96, 225), tile(48, 195), tile(54, 15)], 320), false);
 });
 
 test('a row moved below can try beside again only when the name clearly fits in two lines there', () => {

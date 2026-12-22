@@ -4,6 +4,7 @@ import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 import { makeBillPdfs } from '@/bill/send';
 import { api } from '@/data/api';
 import type { CustomerDetails, UnpaidInvoices } from '@/data/types';
+import { invoiceNumberText } from '@/format';
 import {
   sendPdfsOnWhatsApp,
   useWhatsAppPicker,
@@ -37,7 +38,7 @@ export function useSendReminder(
       ).unwrap();
     } catch (failure) {
       throw new Error(
-        `Could not load bill #${invoiceNumber}, so nothing was sent. ${messageOf(failure)}`,
+        `Could not load bill ${invoiceNumberText(invoiceNumber).shown}, so nothing was sent. ${messageOf(failure)}`,
       );
     }
   }

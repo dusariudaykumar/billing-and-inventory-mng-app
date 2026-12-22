@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, {
   FadeInDown,
   useAnimatedStyle,
@@ -20,6 +20,7 @@ import Plus from 'lucide-react-native/icons/plus';
 import type { InvoiceStatus } from '@/data/types';
 import { initials, money, unitLabel } from '@/format';
 import { cn } from '@/lib/utils';
+import { useFontScale } from '@/ui/font-scale';
 import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -71,14 +72,19 @@ function StepSegment({
 
 export function StepBar({ step }: { step: number }) {
   // All labels drop their numbers when one does not fit; a bare word may wrap but is never cut.
-  const [numbered, setNumbered] = useState(true);
+  // A new font size or screen width tries the numbers again.
+  const { width } = useWindowDimensions();
+  const fontScale = useFontScale();
+  const size = width + ' ' + fontScale;
+  const [unnumberedAt, setUnnumberedAt] = useState<string | null>(null);
+  const numbered = unnumberedAt !== size;
   return (
     <View className='flex-row items-start gap-1.5'>
       {steps.map((label, index) => (
         <StepSegment
           key={label}
           label={numbered ? `${index + 1}.\u00a0${label}` : label}
-          onWrap={() => setNumbered(false)}
+          onWrap={() => setUnnumberedAt(size)}
           filled={index <= step}
           current={index === step}
         />
