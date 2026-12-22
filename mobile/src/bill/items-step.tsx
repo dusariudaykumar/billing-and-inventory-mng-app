@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useCSSVariable } from 'uniwind';
 import * as Haptics from 'expo-haptics';
 import Search from 'lucide-react-native/icons/search';
@@ -54,6 +54,29 @@ import {
 import { withUnit } from './line-edits';
 
 export type ScrollIntoView = (target: Measurable, keepInView?: Measurable) => void;
+
+export type ItemSearch = UseFormReturn<{ search: string }>;
+
+export function useItemSearch(): ItemSearch {
+  return useForm({ defaultValues: { search: '' } });
+}
+
+/** Sits above the scrolling bill, so the next item can be searched however long the bill grows. */
+export function ItemSearchBox({ search }: { search: ItemSearch }) {
+  return (
+    <View className='px-5 pt-4'>
+      <FormField
+        control={search.control}
+        name='search'
+        label='Search stock'
+        placeholder='Find or add an item'
+        autoCorrect={false}
+        returnKeyType='search'
+        suffix={<Icon as={Search} size={20} className='text-muted-foreground' />}
+      />
+    </View>
+  );
+}
 
 // The server matches any word, so "45 mm" also finds "Hammer oil"; names with every word come first.
 function matchRank(name: string, query: string) {
@@ -266,6 +289,7 @@ function LineRow({
 }
 
 export function ItemsStep({
+  itemSearch,
   draft,
   mode,
   update,
@@ -279,6 +303,7 @@ export function ItemsStep({
   revealLines,
   onLinesRevealed,
 }: {
+  itemSearch: ItemSearch;
   draft: Draft;
   mode: BillMode;
   update: (change: (draft: Draft) => Draft) => void;
@@ -293,7 +318,6 @@ export function ItemsStep({
   revealLines: boolean;
   onLinesRevealed: () => void;
 }) {
-  const searchBox = useRef<React.ComponentRef<typeof View>>(null);
   const billLinesBox = useRef<React.ComponentRef<typeof View>>(null);
   const firstMatch = useRef<React.ComponentRef<typeof View>>(null);
   const lineKeys = draft.lines.map((line) => line.key).join('|');
@@ -309,8 +333,7 @@ export function ItemsStep({
     });
   }
   const addedKey = seenLines.added;
-  const form = useForm({ defaultValues: { search: '' } });
-  const search = useWatch({ control: form.control, name: 'search' });
+  const search = useWatch({ control: itemSearch.control, name: 'search' });
   const debounced = useDebounced(search.trim());
   // A cleared box ends the search at once, so the added item never shows a false "no match".
   const query = search.trim() ? debounced : '';
@@ -328,13 +351,11 @@ export function ItemsStep({
     .sort((a, b) => matchRank(a.name, query) - matchRank(b.name, query));
   const firstMatchId = query ? available?.[0]?._id : undefined;
   const latestScroll = useLatest(scrollIntoView);
-  // While typing, bring the best match above the keyboard but keep the search box in view.
+  // While typing, bring the best match above the keyboard.
   useEffect(() => {
     if (!firstMatchId) return;
     const timer = setTimeout(() => {
-      if (firstMatch.current && searchBox.current) {
-        latestScroll.current(firstMatch.current, searchBox.current);
-      }
+      if (firstMatch.current) latestScroll.current(firstMatch.current);
     }, 50);
     return () => clearTimeout(timer);
   }, [firstMatchId, latestScroll]);
@@ -363,7 +384,7 @@ export function ItemsStep({
       ...current,
       lines: addStockItem(current.lines, item),
     }));
-    form.setValue('search', '');
+    itemSearch.setValue('search', '');
     Keyboard.dismiss();
     void Haptics.selectionAsync();
   }
@@ -406,7 +427,7 @@ export function ItemsStep({
                   onRemove={() => removeLine(line)}
                   onReplace={() => {
                     removeLine(line);
-                    form.setValue('search', line.name);
+                    itemSearch.setValue('search', line.name);
                   }}
                 />
                 </RevealOnMount>
@@ -465,19 +486,6 @@ export function ItemsStep({
 
   return (
     <View className='gap-3.5'>
-      <View ref={searchBox} collapsable={false} className='px-5'>
-        <FormField
-          control={form.control}
-          name='search'
-          label='Search stock'
-          placeholder='Find or add an item'
-          autoCorrect={false}
-          returnKeyType='search'
-          suffix={
-            <Icon as={Search} size={20} className='text-muted-foreground' />
-          }
-        />
-      </View>
       {/* Keyed blocks move instead of mounting again, so the lines do not replay their added-line flash.
           While searching, matches come first so the best one shows above the keyboard. */}
       {query

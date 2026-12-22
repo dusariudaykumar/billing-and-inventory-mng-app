@@ -17,6 +17,9 @@ const mostPricePaise = 9_99_99_999_99;
 const mostQuantity = 1_00_000;
 const mostBillTotalPaise = 999_99_99_999_99;
 
+// Amounts are saved in paise, so a rupee figure has at most two digits after the point.
+export const rupeeDecimals = 2;
+
 // Paise and stock milligrams are saved as integers; past this they lose precision.
 const largestSafe = Number.MAX_SAFE_INTEGER;
 
@@ -61,7 +64,7 @@ export function readPaise(
   text: string,
   { aboveZero }: { aboveZero: boolean }
 ): NumberReading {
-  return readNumber(text, { noun: 'amount', decimals: 2, aboveZero });
+  return readNumber(text, { noun: 'amount', decimals: rupeeDecimals, aboveZero });
 }
 
 /** A unit price in rupees, read into paise and held to the server's maximum. */
@@ -71,7 +74,7 @@ export function readPrice(
 ): NumberReading {
   return readNumber(text, {
     noun: 'amount',
-    decimals: 2,
+    decimals: rupeeDecimals,
     aboveZero,
     most: {
       units: mostPricePaise,
@@ -121,6 +124,12 @@ export function groupIndian(text: string) {
   if (whole.length <= 3) return whole + fraction;
   const head = whole.slice(0, -3).replace(/\B(?=(\d{2})+$)/g, ',');
   return head + ',' + whole.slice(-3) + fraction;
+}
+
+/** The text a rupee field shows after a keystroke: grouped, or the text before it when the keystroke adds a third decimal. */
+export function rupeesTyped(typed: string, before: string) {
+  const fraction = /\.(\d*)$/.exec(typed.replace(/,/g, ''))?.[1] ?? '';
+  return fraction.length > rupeeDecimals ? before : groupIndian(typed);
 }
 
 /** Paise as the text a rupee field starts with: 125000 as "1250", 125050 as "1250.50". */

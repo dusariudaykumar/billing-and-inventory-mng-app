@@ -60,7 +60,7 @@ import {
   type Line,
 } from './draft';
 import { billNumberError, invoiceNumberStatus } from './invoice-number';
-import { ItemsStep } from './items-step';
+import { ItemSearchBox, ItemsStep, useItemSearch } from './items-step';
 import { restoreLine, type RemovedLine } from './line-edits';
 import {
   BarToast,
@@ -182,6 +182,7 @@ export function BillFlow({
   const scroll = useRef<ScrollViewInstance>(null);
   const scrollBox = useRef<React.ComponentRef<typeof View>>(null);
   const scrollY = useRef(0);
+  const itemSearch = useItemSearch();
   const stepScrollY = useRef<Partial<Record<Step, number>>>({});
   const [removed, setRemoved] = useState<RemovedLine | null>(null);
   const keyboardHeight = useKeyboardHeight();
@@ -227,6 +228,7 @@ export function BillFlow({
   const showStep = useCallback(
     (next: Step) => {
       stepScrollY.current[step] = scrollY.current;
+      if (step === 0) itemSearch.reset();
       const y = next > step ? 0 : stepScrollY.current[next] ?? 0;
       setDirection(next > step ? 1 : -1);
       setStep(next);
@@ -234,7 +236,7 @@ export function BillFlow({
         scroll.current?.scrollTo({ y, animated: false })
       );
     },
-    [step]
+    [step, itemSearch]
   );
 
   function go(next: Step) {
@@ -573,6 +575,11 @@ export function BillFlow({
         </View>
         <StepBar step={step} />
       </View>
+      {step === 0 && (
+        <Animated.View entering={Entering.duration(motion.progress)}>
+          <ItemSearchBox search={itemSearch} />
+        </Animated.View>
+      )}
       <View ref={scrollBox} collapsable={false} className='flex-1'>
         {/* No side padding here: each step pads itself, so the chip row can run to the screen edges. */}
         <ScrollView
@@ -592,6 +599,7 @@ export function BillFlow({
           >
             {step === 0 && (
               <ItemsStep
+                itemSearch={itemSearch}
                 draft={draft}
                 mode={mode}
                 update={update}

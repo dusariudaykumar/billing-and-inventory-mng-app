@@ -54,12 +54,18 @@ export function Toaster({ id }: { id?: typeof stackToaster }) {
 // On list screens a bottom toast covers the rows the worker taps next.
 export const overHeader: ToastOptions = { position: 'top-center' };
 
-// On Android a toast created while a sheet's Modal window is up never becomes visible, so it waits for the sheet to close.
+// Android gives no Modal dismiss callback, and a toast that animates while a sheet's window is destroyed crashes
+// the app in dispatchDraw, so a sheet's toast starts one sheet-close duration after the sheet unmounts.
+function toastAfterSheetWindow(message: string, options?: ToastOptions) {
+  setTimeout(() => toast(message, options), motion.slide);
+}
+
+// For a sheet drawn by its screen: the toast waits until `open` turns false and the sheet's window is gone.
 export function useToastAfterSheet(open: boolean, toasterId?: typeof stackToaster) {
   const pending = useRef<{ message: string; options?: ToastOptions } | null>(null);
   useEffect(() => {
     if (open || !pending.current) return;
-    toast(pending.current.message, { ...pending.current.options, toasterId });
+    toastAfterSheetWindow(pending.current.message, { ...pending.current.options, toasterId });
     pending.current = null;
   }, [open, toasterId]);
   return (message: string, options?: ToastOptions) => {
@@ -67,15 +73,13 @@ export function useToastAfterSheet(open: boolean, toasterId?: typeof stackToaste
   };
 }
 
-// For a sheet that is its own route. Android gives no Modal dismiss callback, and a toast that animates while
-// the sheet's window is destroyed crashes the app in dispatchDraw, so the toast starts after the window is gone.
+// For a sheet that is its own route: the toast waits until the route unmounts and the sheet's window is gone.
 export function useToastOnUnmount(toasterId?: typeof stackToaster) {
   const pending = useRef<string | null>(null);
   useEffect(
     () => () => {
       const message = pending.current;
-      if (!message) return;
-      setTimeout(() => toast(message, { toasterId }), motion.slide);
+      if (message) toastAfterSheetWindow(message, { toasterId });
     },
     [toasterId]
   );

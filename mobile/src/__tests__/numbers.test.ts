@@ -6,6 +6,7 @@ import {
   readPaise,
   readPrice,
   readQuantity,
+  rupeesTyped,
   stockAfterAddingError,
 } from '../numbers.ts';
 
@@ -133,4 +134,12 @@ test('Change stock refuses a stock above 1,00,000 after the change', () => {
     stockAfterAddingError(1_00_000.001),
     'Stock can be at most 1,00,000.'
   );
+});
+
+test('a rupee field groups what is typed and refuses a third decimal', () => {
+  assert.equal(rupeesTyped('125000', '12500'), '1,25,000');
+  assert.equal(rupeesTyped('1,250.5', '1,250.'), '1,250.5');
+  assert.equal(rupeesTyped('1,250.55', '1,250.5'), '1,250.55');
+  assert.equal(rupeesTyped('1,250.555', '1,250.55'), '1,250.55');
+  assert.equal(rupeesTyped('1,250.505', '1,250.05'), '1,250.05');
 });

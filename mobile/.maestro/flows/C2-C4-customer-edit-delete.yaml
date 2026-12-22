@@ -79,7 +79,9 @@ onFlowStart:
     timeout: 5000
 - assertVisible: ".*Their bills stay in Bills\\..*"
 - tapOn: "Cancel"
-- assertVisible: "Owes nothing"
+# The page stays scrolled down at its Delete button, so that is what shows after Cancel.
+- assertNotVisible: "Delete customer\\?"
+- assertVisible: "Delete customer"
 - tapOn: "Delete customer"
 - tapOn:
     id: "confirm-delete-customer"
@@ -92,6 +94,10 @@ onFlowStart:
       ACTION: assert-customer
       NAME: "Durga Drilling"
       EXISTS: "false"
+# The filter counts hide while a search is typed.
+- tapOn:
+    text: "Clear search"
+    index: 0
 - extendedWaitUntil:
     visible: "All, 11"
     timeout: 15000
