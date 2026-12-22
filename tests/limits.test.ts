@@ -59,7 +59,10 @@ describe('VX-5 limits on a new bill', () => {
       'price 99999999.99': await store.call(
         'POST',
         '/api/sales',
-        billWithLines([stockLine({ sellingPrice: 99999999.99 })])
+        billWithLines(
+          [stockLine({ sellingPrice: 99999999.99, amount: 99999999.99 })],
+          99999999.99
+        )
       ),
       'price 100000000': await store.call(
         'POST',
@@ -79,7 +82,22 @@ describe('VX-5 limits on a new bill', () => {
       'total 9999999999.99': await store.call(
         'POST',
         '/api/sales',
-        billWithLines([stockLine({})], 9999999999.99)
+        billWithLines(
+          [
+            serviceLine({
+              sellingPrice: 99999999.99,
+              quantity: 100,
+              amount: 9999999999,
+            }),
+            serviceLine({
+              name: 'Visit',
+              sellingPrice: 0.99,
+              quantity: 0,
+              amount: 0.99,
+            }),
+          ],
+          9999999999.99
+        )
       ),
       'total 10000000000': await store.call(
         'POST',

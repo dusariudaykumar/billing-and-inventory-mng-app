@@ -10,21 +10,32 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
-import { ListRow, Tile, TwoLineRow } from '@/ui/list';
+import { StackedList, StackedRow, Tile } from '@/ui/list';
 
 /** A Home section heading with its "All …" link, which keeps a 48 dp touch target. */
+/** The note in place of an empty list; muted, so it does not read as a row of data. */
+export function EmptyNote({ children }: { children: string }) {
+  return (
+    <Text variant='hint' className='px-4 py-4'>
+      {children}
+    </Text>
+  );
+}
+
 export function SectionTitle({
   title,
   link,
   onPress,
 }: {
   title: string;
-  link: string;
+  /** Leave out when the list is empty: the link would open nothing. */
+  link?: string;
   onPress: () => void;
 }) {
   return (
-    <View className='flex-row items-center justify-between gap-2'>
+    <View className='min-h-6 flex-row items-center justify-between gap-2'>
       <Text variant='label'>{title}</Text>
+      {link && (
       <Pressable
         accessibilityRole='link'
         onPress={onPress}
@@ -32,6 +43,7 @@ export function SectionTitle({
       >
         <Text variant='link'>{link}</Text>
       </Pressable>
+      )}
     </View>
   );
 }
@@ -72,12 +84,13 @@ export function MonthlySales({
       </View>
       <Text variant='title'>{money(month.revenue)}</Text>
       {difference !== null && (
-        <View className='flex-row items-center gap-1'>
+        <View className='flex-row items-start gap-1'>
           {difference !== 0 && (
             <Icon
               as={difference > 0 ? ArrowUp : ArrowDown}
               size={16}
-              className={difference > 0 ? 'text-green' : 'text-orange'}
+              // Centred on the first line of the hint.
+              className={cn('mt-0.5', difference > 0 ? 'text-green' : 'text-orange')}
             />
           )}
           <Text
@@ -136,15 +149,16 @@ export function CollectFrom({
     <>
       <SectionTitle
         title='Collect from'
-        link='All dues'
+        link={customers.length ? 'All dues' : undefined}
         onPress={() => router.navigate('/customers?filter=due')}
       />
       <Card>
-        {!customers.length && <ListRow title='No customers with dues.' />}
+        {!customers.length && <EmptyNote>No customers with dues.</EmptyNote>}
+        <StackedList>
         {customers.map((customer, index) => (
           <Fragment key={customer.id}>
             {index > 0 && <Separator />}
-            <TwoLineRow
+            <StackedRow
               title={customer.companyName || customer.name}
               onPress={() => router.push(`/customers/${customer.id}`)}
               leading={
@@ -167,6 +181,7 @@ export function CollectFrom({
             />
           </Fragment>
         ))}
+        </StackedList>
       </Card>
     </>
   );
@@ -190,11 +205,10 @@ export function Totals({ data }: { data: Dashboard }) {
         {facts.map((fact, index) => (
           <Fragment key={fact.name}>
             {index > 0 && <Separator />}
-            <View className='flex-row items-center gap-3 px-4 py-3'>
-              <Text variant='hint' numberOfLines={1} className='min-w-0 flex-1'>
-                {fact.name}
-              </Text>
-              <Text variant='amount' numberOfLines={1} className='shrink-0'>
+            {/* When the label and the amount do not fit on one line, the amount moves under the label. */}
+            <View className='flex-row flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-4 py-3'>
+              <Text variant='hint'>{fact.name}</Text>
+              <Text variant='amount' className='ml-auto'>
                 {fact.value}
               </Text>
             </View>

@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { currencyFormat } from '@/helpers/currency-format';
 import { InvoiceStatus, Sale } from '@/interfaces/response.interface';
 import { ColumnDef } from '@tanstack/react-table';
 import { Edit, MoreHorizontal, Trash } from 'lucide-react';
@@ -79,7 +80,9 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Total Amount' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('totalAmount')}</div>,
+      cell: ({ row }) => (
+        <div>{currencyFormat(row.getValue<number>('totalAmount'))}</div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },
@@ -88,7 +91,9 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Customer Paid' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('customerPaid')}</div>,
+      cell: ({ row }) => (
+        <div>{currencyFormat(row.getValue<number>('customerPaid'))}</div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },
@@ -97,7 +102,9 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Due Amount' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('dueAmount')}</div>,
+      cell: ({ row }) => (
+        <div>{currencyFormat(row.getValue<number>('dueAmount'))}</div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },

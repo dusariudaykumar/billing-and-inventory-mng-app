@@ -14,23 +14,35 @@ const imports = [
 // React Native sets the navigation bar look once per window and uiMode does not recreate the activity, so it went stale.
 // On Android 11+ the compat setter only flips a legacy flag the window ignores after StatusBar used the controller.
 const navigationBarFollowsNightMode = `
+  // A theme switch while the app was closed reaches a new activity, never onConfigurationChanged, and
+  // React Native first read the stale app configuration; the resumed activity's scheme corrects it.
+  override fun onResume() {
+    super.onResume()
+    reactHost?.onConfigurationChanged(this)
+  }
+
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     val isNightMode =
         (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    applyNavigationBarLook(window, isNightMode)
-    forEachModalWindow(window.decorView) { modalWindow -> applyNavigationBarLook(modalWindow, isNightMode) }
+    applySystemBarsLook(window, isNightMode, includeStatusBar = false)
+    // The app's StatusBar style reaches only the activity window, so an open sheet's window is set here.
+    forEachModalWindow(window.decorView) { modalWindow ->
+      applySystemBarsLook(modalWindow, isNightMode, includeStatusBar = true)
+    }
   }
 
-  private fun applyNavigationBarLook(target: Window, isNightMode: Boolean) {
+  private fun applySystemBarsLook(target: Window, isNightMode: Boolean, includeStatusBar: Boolean) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      target.insetsController?.setSystemBarsAppearance(
-          if (isNightMode) 0 else WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-          WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+      val mask =
+          WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS or
+              (if (includeStatusBar) WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS else 0)
+      target.insetsController?.setSystemBarsAppearance(if (isNightMode) 0 else mask, mask)
       return
     }
-    WindowInsetsControllerCompat(target, target.decorView).isAppearanceLightNavigationBars =
-        !isNightMode
+    val controller = WindowInsetsControllerCompat(target, target.decorView)
+    controller.isAppearanceLightNavigationBars = !isNightMode
+    if (includeStatusBar) controller.isAppearanceLightStatusBars = !isNightMode
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
       // The scrim colors React Native's WindowUtil uses before Android 10.
       @Suppress("DEPRECATION")

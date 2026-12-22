@@ -8,6 +8,8 @@ export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
     alias: [
+      // Tests build edits with the phone's own code (mobile/src/bill/draft.ts), which imports its '@/format'.
+      { find: /^@\/format$/, replacement: `${root}/mobile/src/format.ts` },
       { find: /^@\//, replacement: `${root}/` },
       {
         find: /^(lib|models|interfaces|store|middleware|helpers)\//,

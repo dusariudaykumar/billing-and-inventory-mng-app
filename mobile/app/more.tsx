@@ -47,7 +47,7 @@ export default function More() {
         <Card>
           <ListRow
             title={user.name}
-            subtitle={user.email}
+            subtitle={<EmailText email={user.email} />}
             leading={
               <Tile className='bg-yellow rounded-full'>
                 <Text variant='label' className='text-accent-foreground'>
@@ -59,7 +59,7 @@ export default function More() {
           <Separator />
           <ListRow
             title='Add a user'
-            subtitle={<Text variant='hint'>Make a sign-in for a worker</Text>}
+            subtitle='Make a sign-in for a worker'
             onPress={() => setAddingUser(true)}
             leading={
               <Tile>
@@ -85,7 +85,7 @@ export default function More() {
           <Separator />
           <ListRow
             title='Suppliers'
-            subtitle={<Text variant='hint'>Who you buy stock from</Text>}
+            subtitle='Who you buy stock from'
             onPress={() => router.push('/suppliers')}
             leading={
               <Tile>
@@ -136,14 +136,27 @@ export default function More() {
 
 function ShopDetails({ store }: { store: StoreDetails }) {
   const phone = store.contactDetails?.phone;
-  const lines = [
-    store.address?.trim(),
-    phone ? displayPhone(phone) : undefined,
-    store.contactDetails?.email?.trim(),
-  ].filter((line): line is string => !!line);
+  const address = store.address?.trim();
+  const email = store.contactDetails?.email?.trim();
+  if (!address && !phone && !email)
+    return <Text variant='hint'>No address or phone saved for this store.</Text>;
   return (
-    <Text variant='hint'>
-      {lines.length ? lines.join('\n') : 'No address or phone saved for this store.'}
-    </Text>
+    <View>
+      {!!address && <Text variant='hint'>{address}</Text>}
+      {!!phone && <Text variant='hint'>{displayPhone(phone)}</Text>}
+      {!!email && <EmailText email={email} />}
+    </View>
+  );
+}
+
+// Android breaks an email at any dot; as two pieces it breaks only after the @, and only when it must.
+function EmailText({ email }: { email: string }) {
+  const at = email.lastIndexOf('@');
+  if (at === -1) return <Text variant='hint'>{email}</Text>;
+  return (
+    <View accessible accessibilityLabel={email} className='flex-row flex-wrap'>
+      <Text variant='hint'>{email.slice(0, at + 1)}</Text>
+      <Text variant='hint'>{email.slice(at + 1)}</Text>
+    </View>
   );
 }

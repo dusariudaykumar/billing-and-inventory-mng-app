@@ -64,10 +64,16 @@ export async function checkVersion(url: string, api: BaseQueryApi) {
   return { data: file.versionCode > Number(nativeBuildVersion) ? file : null };
 }
 
+const connectionLost =
+  'Could not download the update. Check the internet connection and try again.';
+
 export async function openInstaller(update: UpdateInfo, signal: AbortSignal) {
   const response = await download(update.apkUrl, {
     signal,
     credentials: 'omit',
+  }).catch((cause: unknown) => {
+    if (signal.aborted) throw cause;
+    throw new UpdateDownloadError(connectionLost, { cause });
   });
   if (!response.ok)
     throw new UpdateDownloadError(
@@ -77,7 +83,12 @@ export async function openInstaller(update: UpdateInfo, signal: AbortSignal) {
     throw new UpdateDownloadError('The update file is empty. Try again later.');
   const apk = new File(Paths.cache, 'srd-update.apk');
   apk.create({ overwrite: true });
-  await response.body.pipeTo(apk.writableStream(), { signal });
+  await response.body
+    .pipeTo(apk.writableStream(), { signal })
+    .catch((cause: unknown) => {
+      if (signal.aborted) throw cause;
+      throw new UpdateDownloadError(connectionLost, { cause });
+    });
   if (!apk.size)
     throw new UpdateDownloadError('The update file is empty. Try again later.');
   if (signal.aborted) return;

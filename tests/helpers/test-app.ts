@@ -1,3 +1,4 @@
+import { getBillTotals, getLineAmount } from '@/helpers/invoice-amounts';
 import bcrypt from 'bcryptjs';
 import http from 'http';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -15,6 +16,7 @@ const ROUTE_LOADERS = {
   '/api/migrate/store-data': () => import('@/pages/api/migrate/store-data'),
   '/api/invoice/share-link': () => import('@/pages/api/invoice/share-link'),
   '/api/sales': () => import('@/pages/api/sales'),
+  '/api/stores': () => import('@/pages/api/stores'),
   '/api/sales/next-invoice-number': () =>
     import('@/pages/api/sales/next-invoice-number'),
 };
@@ -245,12 +247,16 @@ export const createStoreClient = (app: TestApp, token: string) => {
       name: item.name,
       quantity,
       sellingPrice: item.sellingPrice,
-      amount: item.sellingPrice * quantity,
+      amount: getLineAmount({ sellingPrice: item.sellingPrice, quantity }),
       discount: 0,
       units: item.units,
       isCustomService: false,
     }));
-    const totalAmount = lines.reduce((sum, line) => sum + line.amount, 0);
+    const discount = Number(overrides.discount ?? 0);
+    const totalAmount = getBillTotals(
+      lines.map((line) => line.amount),
+      discount
+    ).afterDiscountTotalAmount;
     return {
       invoiceNumber: invoiceNumberFor(overrides.clientRequestId),
       invoiceDate,
@@ -259,7 +265,7 @@ export const createStoreClient = (app: TestApp, token: string) => {
       totalAmount,
       customerPaid: 0,
       dueAmount: totalAmount,
-      discount: 0,
+      discount,
       status: 'Unpaid',
       paymentMethod: 'Cash',
       notes: '',

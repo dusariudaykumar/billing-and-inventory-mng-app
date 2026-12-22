@@ -94,4 +94,8 @@ export const config = {
   },
 };
 
-export default withAuth(handler, { hasDatabaseDeadline: false });
+// It uploads to Cloudinary and writes nothing to the database.
+export default withAuth(handler, {
+  hasDatabaseDeadline: false,
+  writingMethods: [],
+});

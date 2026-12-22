@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { api } from '@/data/api';
+import { isResultUnknown } from '@/data/api-error';
 import { quantity as formatQuantity, unitLabel } from '@/format';
 import { cn } from '@/lib/utils';
 import { ItemRoute, type ItemState } from '@/stock/item-route';
@@ -28,14 +29,6 @@ import { stackToaster, useToastOnUnmount } from '@/ui/toaster';
 type Action = 'Add' | 'Remove';
 
 // No reply, or a server failure: the change may already be applied.
-function isUnknownResult(error: object) {
-  return (
-    !('status' in error) ||
-    typeof error.status !== 'number' ||
-    error.status >= 500
-  );
-}
-
 function ResultPanel({
   current,
   after,
@@ -89,7 +82,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   const saving = useRef(false);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [adjust, { isLoading, error, reset }] = api.useAddStockMutation();
-  const unknown = !!error && isUnknownResult(error);
+  const unknown = !!error && isResultUnknown(error);
   const locked = isLoading || unknown;
 
   const unit = unitLabel(item.units);
@@ -251,7 +244,14 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
           </View>
         </View>
         {error ? (
-          <ErrorCard error={error} retry={unknown ? save : undefined} />
+          <ErrorCard
+            error={
+              unknown
+                ? { message: `Changes not confirmed. ${error.message} Retry checks it and never changes the stock twice.` }
+                : error
+            }
+            retry={unknown ? save : undefined}
+          />
         ) : (
           // The slot keeps the result panel's height, so the sheet and its buttons never move.
           <View>

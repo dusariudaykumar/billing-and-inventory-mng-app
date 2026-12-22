@@ -7,6 +7,7 @@ export interface ICustomer {
   customerID: string;
   storeId: mongoose.Types.ObjectId;
   isActive: boolean;
+  billLock?: number;
 }
 
 export interface ContactDetails {

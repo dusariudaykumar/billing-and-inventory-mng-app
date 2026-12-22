@@ -116,6 +116,7 @@ describe('bill numbers', () => {
     expect(repeat.body.message).toBe(
       'Invoice number 0114 is already used in this store.'
     );
+    expect(repeat.body.code).toBe('INVOICE_NUMBER_USED');
   });
 
   it('lets another store use the same number', async () => {
@@ -149,6 +150,7 @@ describe('bill numbers', () => {
     expect(response.body.message).toBe(
       'Invoice number 0114 is already used in this store.'
     );
+    expect(response.body.code).toBe('INVOICE_NUMBER_USED');
   });
 
   it('saves an edit that keeps the number, even when an old bill shares it', async () => {
@@ -169,11 +171,42 @@ describe('bill numbers', () => {
     expect(response.body.data.notes).toBe('Delivered at the gate');
   });
 
-  it("lets a new bill take a deleted bill's number", async () => {
+  it("refuses a deleted bill's number on a new bill and on an edit, and says the bill was deleted", async () => {
     const deleted = (await createBill('0114')).body.data;
     await store.call('DELETE', `/api/sales?id=${deleted._id}`);
+    const other = (await createBill('0115')).body.data;
 
-    expect((await createBill('0114')).status).toBe(201);
+    const created = await createBill('0114');
+    const edited = await editBill(other, { invoiceNumber: ' 0114 ' });
+
+    const message =
+      'Invoice number 0114 was used by a deleted bill in this store. Use another number.';
+    expect([created.status, created.body.message]).toEqual([409, message]);
+    expect([edited.status, edited.body.message]).toEqual([409, message]);
+    expect([created.body.code, edited.body.code]).toEqual([
+      'INVOICE_NUMBER_USED',
+      'INVOICE_NUMBER_USED',
+    ]);
+  });
+
+  it('says a number is in use when an active bill and a deleted bill both hold it', async () => {
+    const deleted = (await createBill('0116')).body.data;
+    await store.call('DELETE', `/api/sales?id=${deleted._id}`);
+    const active = (await createBill('0117')).body.data;
+    await mongoose.connection.db
+      .collection('sales')
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(active._id) },
+        { $set: { invoiceNumber: '0116' } }
+      );
+
+    const response = await createBill('0116');
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe(
+      'Invoice number 0116 is already used in this store.'
+    );
+    expect(response.body.code).toBe('INVOICE_NUMBER_USED');
   });
 
   it('refuses an empty number and one longer than 20 characters', async () => {
@@ -252,12 +285,12 @@ describe('the next free bill number', () => {
     expect(await nextInvoiceNumber()).toBe('0301');
   });
 
-  it("ignores a deleted bill's number", async () => {
+  it("counts a deleted bill's number, so it is never given again", async () => {
     await createBill('0010');
     const deleted = (await createBill('0099')).body.data;
     await store.call('DELETE', `/api/sales?id=${deleted._id}`);
 
-    expect(await nextInvoiceNumber()).toBe('0011');
+    expect(await nextInvoiceNumber()).toBe('0100');
   });
 });
 
