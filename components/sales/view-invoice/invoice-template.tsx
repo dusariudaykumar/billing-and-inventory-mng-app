@@ -238,7 +238,7 @@ const InvoiceTemplate: React.FC = () => {
       </div>
 
       <Card
-        className='group mx-auto w-full max-w-4xl bg-white group-data-[print=true]:w-[1000px] group-data-[print=true]:min-w-[1000px]'
+        className='group mx-auto w-full max-w-4xl bg-white group-data-[print=true]:w-[1000px] group-data-[print=true]:min-w-[1000px] data-[print=true]:text-base print:text-base'
         ref={printContentRef}
       >
         <CardContent className='p-4 font-sans text-gray-900 group-data-[print=true]:!p-6 sm:p-6'>

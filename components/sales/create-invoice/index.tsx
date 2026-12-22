@@ -22,6 +22,7 @@ import { LineAmountsOnPhone } from '@/components/sales/line-amounts-on-phone';
 import { currencyFormat } from '@/helpers/currency-format';
 import {
   ENTER_AMOUNT_PAID_MESSAGE,
+  getDueAmountText,
   getOverpaidMessage,
   readAmountPaidBox,
 } from '@/helpers/edit-invoice-money';
@@ -674,7 +675,7 @@ const CreateInvoice = () => {
             <div className='flex items-center justify-between gap-3'>
               <Label
                 htmlFor='discount'
-                className='whitespace-nowrap text-base font-normal'
+                className='whitespace-nowrap text-sm font-normal md:text-base'
               >
                 Discount
               </Label>
@@ -709,7 +710,7 @@ const CreateInvoice = () => {
             <div className='flex items-center justify-between gap-3'>
               <Label
                 htmlFor='amount-paid'
-                className='whitespace-nowrap text-base font-normal'
+                className='whitespace-nowrap text-sm font-normal md:text-base'
               >
                 Amount Paid
               </Label>
@@ -752,12 +753,12 @@ const CreateInvoice = () => {
             <div className='flex items-center justify-between gap-3'>
               <span className='whitespace-nowrap'>Due Amount</span>
               <span className='whitespace-nowrap font-bold'>
-                {overpaidMessage
-                  ? '—'
-                  : currencyFormat(
-                      calculations.afterDiscountTotalAmount -
-                        formData.customerPaid
-                    )}
+                {getDueAmountText(
+                  calculations.afterDiscountTotalAmount -
+                    formData.customerPaid,
+                  paidBoxText,
+                  overpaidMessage
+                )}
               </span>
             </div>
             {overpaidMessage && (

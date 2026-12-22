@@ -1,5 +1,6 @@
 import {
   getEditTotals,
+  getDueAmountText,
   getOverpaidMessage,
   getPaymentStatus,
   readAmountPaidBox,
@@ -128,6 +129,21 @@ describe('website Amount Paid box', () => {
     );
     expect(getOverpaidMessage(95, 95, false)).toBeNull();
     expect(getOverpaidMessage(4.25, 4.249, false)).toBeNull();
+  });
+
+  it('shows no due figure while the box is empty', () => {
+    // 23199 is what the box kept after a 1 was the last digit cleared.
+    expect(getDueAmountText(23200 - 1, '', null)).toBe('—');
+    expect(getDueAmountText(23200 - 1, '  ', null)).toBe('—');
+  });
+
+  it('shows the due of a typed or kept paid amount', () => {
+    expect(getDueAmountText(18200, '5000', null)).toBe('₹18,200.00');
+    expect(getDueAmountText(23200, null, null)).toBe('₹23,200.00');
+  });
+
+  it('shows no due figure while the paid amount is over the total', () => {
+    expect(getDueAmountText(-100, '500', 'over')).toBe('—');
   });
 });
 
