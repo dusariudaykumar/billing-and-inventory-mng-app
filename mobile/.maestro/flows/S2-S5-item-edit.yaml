@@ -80,7 +80,9 @@ onFlowStart:
     timeout: 15000
 - takeScreenshot: S5-conflict
 - extendedWaitUntil:
-    visible: "₹450"
+    visible:
+      id: "input-selling-price"
+      text: "450"
     timeout: 15000
 - runScript:
     file: ../scripts/act.js
