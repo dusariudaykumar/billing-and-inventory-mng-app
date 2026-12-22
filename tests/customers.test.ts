@@ -98,3 +98,45 @@ describe('searching customers', () => {
     expect(names(firstOnWebPage)).toEqual(['Mahesh Constructions Pvt 23']);
   });
 });
+
+describe('the web customer list', () => {
+  it('gives each customer what they owe on active bills', async () => {
+    const store = createStoreClient(setup.app, setup.token);
+    const addCustomer = async (name: string, phone: string) => {
+      const response = await store.call('POST', '/api/customers', {
+        name,
+        companyName: `${name} Drills`,
+        contactDetails: { phone },
+      });
+      expect(response.status).toBe(201);
+      return response.body.data;
+    };
+    const owing = await addCustomer('Dues Owing', '9000000801');
+    const settled = await addCustomer('Dues Settled', '9000000802');
+    const item = await store.addItem({ sellingPrice: 1000 });
+    for (const [customer, paid] of [
+      [owing, 250.5],
+      [owing, 0],
+      [settled, 1000],
+    ] as const) {
+      const response = await store.call(
+        'POST',
+        '/api/sales',
+        store.invoiceBody(customer, [{ item, quantity: 1 }], {
+          customerPaid: paid,
+        })
+      );
+      expect(response.status).toBe(201);
+    }
+
+    const response = await store.call('GET', '/api/customers?search=dues');
+
+    const dueByName = Object.fromEntries(
+      response.body.data.customers.map((customer: any) => [
+        customer.name,
+        customer.dueAmount,
+      ])
+    );
+    expect(dueByName).toEqual({ 'Dues Owing': 1749.5, 'Dues Settled': 0 });
+  });
+});

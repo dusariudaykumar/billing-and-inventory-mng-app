@@ -143,8 +143,8 @@ export const DataTable = <T extends object>({
           </TableBody>
         </Table>
       </div>
-      <div className='flex items-center justify-end space-x-2 px-4 py-2'>
-        <div className='text-muted-foreground flex-1 text-sm'>
+      <div className='flex items-center justify-between gap-2 px-2 py-2 sm:px-4'>
+        <div className='text-muted-foreground whitespace-nowrap text-sm'>
           Showing: {data.length} of {totalCount}
         </div>
         <div className='flex justify-end'>
