@@ -28,7 +28,7 @@ import {
 } from '@/data/api-error';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { CreatedInvoice, Sale } from '@/data/types';
-import { money } from '@/format';
+import { money, wrapAfterHyphens } from '@/format';
 import { cn } from '@/lib/utils';
 import { CustomerSheet } from '@/forms/customer-sheet';
 import { ItemSheet } from '@/forms/item-sheet';
@@ -262,13 +262,20 @@ export function BillFlow({
     return false;
   }, [busy, editing, locked, step, showStep]);
 
+  function measureVisibleBill(
+    onMeasured: (visibleTop: number, visibleBottom: number) => void
+  ) {
+    scrollBox.current?.measureInWindow((_x, top, _width, height) => {
+      // The keyboard and the notice bar cover the bill instead of shrinking it.
+      const keyboardTop = Keyboard.metrics()?.screenY ?? Infinity;
+      onMeasured(top, Math.min(top + height - barHeight, keyboardTop) - 12);
+    });
+  }
+
   /** Scrolls the bill so `target` sits inside the visible area, never so far that `keepInView` leaves the top. */
   function scrollIntoView(target: Measurable, keepInView?: Measurable) {
-    scrollBox.current?.measureInWindow((_x, top, _width, height) => {
+    measureVisibleBill((top, bottom) => {
       target.measureInWindow((_left, targetY, _w, targetHeight) => {
-        // The keyboard and the notice bar cover the bill instead of shrinking it.
-        const keyboardTop = Keyboard.metrics()?.screenY ?? Infinity;
-        const bottom = Math.min(top + height - barHeight, keyboardTop) - 12;
         const below = targetY + targetHeight - bottom;
         const above = top + contentTop - targetY;
         // A target taller than the visible area keeps its top (the item name) in view; its end is cut instead.
@@ -290,6 +297,28 @@ export function BillFlow({
         keepInView.measureInWindow((_l, keepY) =>
           apply(Math.max(keepY - top - contentTop, 0))
         );
+      });
+    });
+  }
+
+  /** Scrolls the bill so all of `box` shows; when it is too tall, its end shows, never past the top of `lastPart`. */
+  function scrollToShowEnd(box: Measurable, lastPart: Measurable) {
+    measureVisibleBill((top, bottom) => {
+      box.measureInWindow((_left, boxY, _w, boxHeight) => {
+        lastPart.measureInWindow((_l, lastPartY) => {
+          const visibleTop = top + contentTop;
+          const endBelow = boxY + boxHeight - bottom;
+          const topAbove = visibleTop - boxY;
+          const fits = boxHeight <= bottom - visibleTop;
+          const change = !fits
+            ? Math.min(endBelow, lastPartY - visibleTop)
+            : topAbove > 0
+            ? -topAbove
+            : Math.max(endBelow, 0);
+          if (change !== 0) {
+            scroll.current?.scrollTo({ y: Math.max(scrollY.current + change, 0) });
+          }
+        });
       });
     });
   }
@@ -558,8 +587,14 @@ export function BillFlow({
           >
             <Icon as={leftIcon} size={22} />
           </Button>
-          <Text variant='label' className='flex-1 text-lg'>
-            {editing ? `Edit bill #${shownNumber}` : 'New bill'}
+          <Text
+            variant='label'
+            className='flex-1 text-lg'
+            accessibilityLabel={editing ? `Edit bill #${shownNumber}` : 'New bill'}
+          >
+            {editing
+              ? `Edit bill #${wrapAfterHyphens(shownNumber ?? '')}`
+              : 'New bill'}
           </Text>
           {!editing && (
             <Pressable
@@ -618,6 +653,7 @@ export function BillFlow({
                 }
                 openNewItem={() => setItemSheet(true)}
                 scrollIntoView={scrollIntoView}
+                scrollToShowEnd={scrollToShowEnd}
                 revealLines={!restoredLinesShown && barHeight > 0}
                 onLinesRevealed={() => setRestoredLinesShown(true)}
               />

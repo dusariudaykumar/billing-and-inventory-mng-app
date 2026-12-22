@@ -134,10 +134,12 @@ const revealDelay = 400;
 function RevealOnMount({
   reveal,
   scrollIntoView,
+  boxRef,
   children,
 }: {
   reveal: boolean;
   scrollIntoView: ScrollIntoView;
+  boxRef?: React.RefObject<React.ComponentRef<typeof View> | null>;
   children: React.ReactNode;
 }) {
   const box = useRef<React.ComponentRef<typeof View>>(null);
@@ -151,7 +153,13 @@ function RevealOnMount({
     return () => clearTimeout(timer);
   }, [revealAtMount, latestScroll]);
   return (
-    <View ref={box} collapsable={false}>
+    <View
+      ref={(node) => {
+        box.current = node;
+        if (boxRef) boxRef.current = node;
+      }}
+      collapsable={false}
+    >
       {children}
     </View>
   );
@@ -299,6 +307,7 @@ export function ItemsStep({
   openCustom,
   openNewItem,
   scrollIntoView,
+  scrollToShowEnd,
   revealLines,
   onLinesRevealed,
 }: {
@@ -313,22 +322,27 @@ export function ItemsStep({
   openCustom: (kind: CustomLine['kind']) => void;
   openNewItem: () => void;
   scrollIntoView: ScrollIntoView;
+  scrollToShowEnd: (box: Measurable, lastPart: Measurable) => void;
   /** Scrolls the bill's lines into view once, for a bill restored under its notice bar. */
   revealLines: boolean;
   onLinesRevealed: () => void;
 }) {
   const billLinesBox = useRef<React.ComponentRef<typeof View>>(null);
+  const lastLineBox = useRef<React.ComponentRef<typeof View>>(null);
   const firstMatch = useRef<React.ComponentRef<typeof View>>(null);
   const lineKeys = draft.lines.map((line) => line.key).join('|');
   const [seenLines, setSeenLines] = useState<{
     keys: string;
     added?: string;
+    removed?: boolean;
   }>({ keys: lineKeys });
   if (seenLines.keys !== lineKeys) {
     const before = new Set(seenLines.keys.split('|'));
+    const now = new Set(draft.lines.map((line) => line.key));
     setSeenLines({
       keys: lineKeys,
       added: draft.lines.find((line) => !before.has(line.key))?.key,
+      removed: [...before].some((key) => key !== '' && !now.has(key)),
     });
   }
   const addedKey = seenLines.added;
@@ -358,6 +372,18 @@ export function ItemsStep({
     }, 50);
     return () => clearTimeout(timer);
   }, [firstMatchId, latestScroll]);
+
+  // The bill gets shorter but keeps its scroll, so the remaining lines could sit hidden under the search box.
+  const latestShowEnd = useLatest(scrollToShowEnd);
+  const isSearching = useLatest(search.trim() !== '');
+  useEffect(() => {
+    if (!seenLines.removed || isSearching.current) return;
+    const timer = setTimeout(() => {
+      const box = billLinesBox.current;
+      if (box) latestShowEnd.current(box, lastLineBox.current ?? box);
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [seenLines, isSearching, latestShowEnd]);
 
   const latestLinesRevealed = useLatest(onLinesRevealed);
   useEffect(() => {
@@ -413,6 +439,9 @@ export function ItemsStep({
                 <RevealOnMount
                   reveal={line.key === addedKey}
                   scrollIntoView={scrollIntoView}
+                  boxRef={
+                    index === draft.lines.length - 1 ? lastLineBox : undefined
+                  }
                 >
                 <LineRow
                   line={line}

@@ -18,7 +18,7 @@ import { api } from '@/data/api';
 import { isResultUnknown } from '@/data/api-error';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Invoice, InvoiceStatus, PaymentMethod } from '@/data/types';
-import { money, toPaise } from '@/format';
+import { money, toPaise, wrapAfterHyphens } from '@/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -228,8 +228,12 @@ export default function TakePayment() {
             Take payment
           </Text>
           {data && (
-            <Text variant='hint' className='text-center'>
-              Invoice #{data.invoiceNumber}
+            <Text
+              variant='hint'
+              className='text-center'
+              accessibilityLabel={'Invoice #' + data.invoiceNumber}
+            >
+              Invoice #{wrapAfterHyphens(data.invoiceNumber)}
             </Text>
           )}
         </View>
