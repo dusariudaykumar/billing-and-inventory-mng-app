@@ -22,7 +22,7 @@ test('a second extra digit is refused', () => {
   assert.equal(amountTyped('28911149102', 289114910_25), null);
 });
 
-test('a third digit after the point is kept, so its reason shows, and a fourth is refused', () => {
-  assert.equal(amountTyped('2.255', 225), '2.255');
-  assert.equal(amountTyped('2.2555', 225), null);
+test('a third digit after the point is refused', () => {
+  assert.equal(amountTyped('2.25', 225), '2.25');
+  assert.equal(amountTyped('2.255', 225), null);
 });

@@ -36,8 +36,12 @@ onFlowStart:
     visible: "16 items are running.low"
     timeout: 15000
 - assertNotVisible: "Show all"
+# Row 24 of 25: an injected swipe on Redroid has no fling, so the walk down takes longer than the 20 s default.
 - scrollUntilVisible:
     element: "Button bit 45 mm"
+    timeout: 60000
 - scrollUntilVisible:
     element: "Coupling sleeve R32"
+    direction: UP
     centerElement: true
+    timeout: 60000

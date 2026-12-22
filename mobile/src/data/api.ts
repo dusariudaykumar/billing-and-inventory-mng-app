@@ -5,6 +5,7 @@ import {
   type BaseQueryFn,
 } from '@reduxjs/toolkit/query/react';
 import { describeError, type ApiError } from './api-error';
+import { readReply } from './reply';
 import { checkVersion, type UpdateInfo } from './update';
 import { expireSession, type Session } from './session';
 import type {
@@ -68,28 +69,7 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
     if (error.status === 401 && session) expireSession(session);
     return { error };
   }
-  const response = result.data as {
-    success: boolean;
-    data?: unknown;
-    message?: string;
-  };
-  if (
-    !response?.success ||
-    (response.data == null &&
-      args.method !== 'DELETE' &&
-      api.endpoint !== 'signup')
-  ) {
-    return {
-      error: {
-        status: 'CUSTOM_ERROR',
-        message:
-          response?.message || 'The server sent an incomplete reply. Try again.',
-      },
-    };
-  }
-  if (api.endpoint === 'signup') return { data: response.message };
-  // A DELETE reply has no data; RTK Query reports undefined data as a broken baseQuery in development.
-  return { data: response.data ?? null };
+  return readReply(result.data, { method: args.method, endpoint: api.endpoint });
 };
 
 const saleTags = ['Sales', 'Dashboard', 'Customers'] as const;
