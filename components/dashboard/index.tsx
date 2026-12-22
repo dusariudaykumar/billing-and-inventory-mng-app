@@ -11,6 +11,10 @@ import {
 import { StatCard } from '@/components/dashboard/stat-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { currencyFormat } from '@/helpers/currency-format';
+import {
+  formatInvoiceCount,
+  formatStockLeft,
+} from '@/helpers/dashboard-labels';
 import { useGetDashboardDataQuery } from '@/store/services/dashboard';
 import {
   AlertCircle,
@@ -177,7 +181,43 @@ const Dashboard = () => {
           </div>
         </CardHeader>
         <CardContent className='p-0 md:p-6'>
-          <div className='overflow-x-auto rounded-md border'>
+          {/* Phone: one row per customer, so a long name wraps instead of being cut. */}
+          <div className='divide-y border-t md:hidden'>
+            {customersWithDues.length === 0 ? (
+              <div className='text-muted-foreground px-4 py-8 text-center text-sm'>
+                No customers with outstanding payments
+              </div>
+            ) : (
+              customersWithDues.map((customer) => (
+                <div
+                  key={customer.id}
+                  className='hover:bg-muted/10 flex cursor-pointer items-start justify-between gap-3 px-4 py-3'
+                  onClick={() =>
+                    router.push(`/customer-details/${customer.id}`)
+                  }
+                >
+                  <div className='min-w-0 flex-1'>
+                    <p className='break-words text-sm font-medium'>
+                      {customer.name}
+                    </p>
+                    <p className='text-muted-foreground mt-0.5 break-words text-xs'>
+                      {[customer.companyName, customer.contactInfo.phone]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                    <p className='text-muted-foreground mt-0.5 text-xs'>
+                      {formatInvoiceCount(customer.invoiceCount)} · last{' '}
+                      {new Date(customer.lastInvoiceDate).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <div className='shrink-0 whitespace-nowrap text-right text-sm font-medium tabular-nums text-red-500'>
+                    {currencyFormat(customer.dueAmount)}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <div className='hidden overflow-x-auto rounded-md border md:block'>
             {/* Custom Table Header */}
             <div className='bg-muted/50 grid min-w-[600px] grid-cols-6 border-b px-3 py-2 text-xs font-medium md:px-4 md:py-3 md:text-sm'>
               <div className='col-span-1'>Customer</div>
@@ -210,14 +250,14 @@ const Dashboard = () => {
                             {customer.name.substring(0, 2).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
-                        <div className='truncate text-xs font-medium md:text-sm'>
+                        <div className='min-w-0 break-words text-xs font-medium md:text-sm'>
                           {customer.name}
                         </div>
                       </div>
                     </div>
                     <div className='col-span-1 flex items-center gap-1.5 md:gap-2'>
                       <Building className='text-muted-foreground h-3 w-3 shrink-0 md:h-4 md:w-4' />
-                      <span className='truncate text-xs md:text-sm'>
+                      <span className='min-w-0 break-words text-xs md:text-sm'>
                         {customer.companyName}
                       </span>
                     </div>
@@ -229,7 +269,7 @@ const Dashboard = () => {
                     </div>
                     <div className='col-span-1 flex items-center'>
                       <Badge variant='outline' className='text-xs'>
-                        {customer.invoiceCount} invoices
+                        {formatInvoiceCount(customer.invoiceCount)}
                       </Badge>
                     </div>
                     <div className='col-span-1 flex items-center text-xs md:text-sm'>
@@ -477,7 +517,7 @@ const Dashboard = () => {
                             : 'border-yellow-200 bg-yellow-100 text-yellow-800'
                         }`}
                       >
-                        {item.quantity} in stock
+                        {formatStockLeft(item.quantity, item.units)}
                       </Badge>
                     </div>
                   </div>
@@ -522,7 +562,7 @@ const Dashboard = () => {
                               : 'border-yellow-200 bg-yellow-100 text-yellow-800'
                           }`}
                         >
-                          {item.quantity} in stock
+                          {formatStockLeft(item.quantity, item.units)}
                         </Badge>
                       </div>
                       <div className='col-span-1 text-right text-sm'>

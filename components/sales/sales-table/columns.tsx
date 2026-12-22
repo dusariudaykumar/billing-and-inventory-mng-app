@@ -1,5 +1,6 @@
 'use client';
 
+import { SaleStatusBadge } from '@/components/sales/sale-status-badge';
 import { DataTableColumnHeader } from '@/components/table/data-table-column-header';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -10,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { currencyFormat } from '@/helpers/currency-format';
-import { InvoiceStatus, Sale } from '@/interfaces/response.interface';
+import { Sale } from '@/interfaces/response.interface';
 import { ColumnDef } from '@tanstack/react-table';
 import { Edit, MoreHorizontal, Trash } from 'lucide-react';
 import Link from 'next/link';
@@ -81,7 +82,15 @@ export const getSalesColumns = (
         <DataTableColumnHeader column={column} title='Total Amount' />
       ),
       cell: ({ row }) => (
-        <div>{currencyFormat(row.getValue<number>('totalAmount'))}</div>
+        <div className='whitespace-nowrap'>
+          {currencyFormat(row.getValue<number>('totalAmount'))}
+          {/* Phone: paid, due and status sit under the total, as their own columns are hidden there. */}
+          <div className='text-muted-foreground mt-1 space-y-1 text-xs md:hidden'>
+            <p>Paid {currencyFormat(row.original.customerPaid)}</p>
+            <p>Due {currencyFormat(row.original.dueAmount)}</p>
+            <SaleStatusBadge status={row.original.status} />
+          </div>
+        </div>
       ),
       enableSorting: true,
       enableHiding: true,
@@ -91,8 +100,11 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Customer Paid' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => (
-        <div>{currencyFormat(row.getValue<number>('customerPaid'))}</div>
+        <div className='whitespace-nowrap'>
+          {currencyFormat(row.getValue<number>('customerPaid'))}
+        </div>
       ),
       enableSorting: true,
       enableHiding: true,
@@ -102,8 +114,11 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Due Amount' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => (
-        <div>{currencyFormat(row.getValue<number>('dueAmount'))}</div>
+        <div className='whitespace-nowrap'>
+          {currencyFormat(row.getValue<number>('dueAmount'))}
+        </div>
       ),
       enableSorting: true,
       enableHiding: true,
@@ -113,22 +128,8 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Status' />
       ),
-      cell: ({ row }) => {
-        const status = row.getValue('status');
-        return (
-          <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-              status === InvoiceStatus.PAID
-                ? 'bg-green-100 text-green-800'
-                : status === InvoiceStatus.PARTIALLY_PAID
-                ? 'bg-yellow-100 text-yellow-800'
-                : 'bg-red-100 text-red-800'
-            }`}
-          >
-            {status as string}
-          </span>
-        );
-      },
+      meta: { className: 'hidden md:table-cell' },
+      cell: ({ row }) => <SaleStatusBadge status={row.original.status} />,
       enableSorting: true,
       enableHiding: true,
     },

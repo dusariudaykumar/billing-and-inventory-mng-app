@@ -1,0 +1,71 @@
+import { getBillTotals } from '@/helpers/invoice-amounts';
+import { InvoiceStatus } from '@/interfaces/response.interface';
+
+const toPaise = (rupees: number) => Math.round(rupees * 100);
+
+export interface EditLine {
+  itemId?: string;
+  name: string;
+  quantity: number;
+  sellingPrice: number;
+  amount: number;
+}
+
+export interface SavedBillMoney {
+  items: EditLine[];
+  discount: number;
+  totalAmount: number;
+}
+
+const isSameLine = (line: EditLine, saved: EditLine) =>
+  line.itemId === saved.itemId &&
+  line.name === saved.name &&
+  line.quantity === saved.quantity &&
+  line.sellingPrice === saved.sellingPrice &&
+  line.amount === saved.amount;
+
+/** True when a saved line of the bill has this quantity, so an old 4-decimal quantity may be sent back as it is. */
+export const isSavedQuantity = (line: EditLine, saved: SavedBillMoney) =>
+  saved.items.some(
+    (savedLine) =>
+      savedLine.itemId === line.itemId &&
+      savedLine.name === line.name &&
+      savedLine.quantity === line.quantity
+  );
+
+// The server's rule (models/sales/invoice-money.ts checkEditAmounts): same lines and discount keep the saved money.
+export const keepsSavedMoney = (
+  lines: EditLine[],
+  discount: number,
+  saved: SavedBillMoney
+) =>
+  lines.length === saved.items.length &&
+  lines.every((line, index) => isSameLine(line, saved.items[index])) &&
+  toPaise(discount) === toPaise(saved.discount);
+
+/** The totals the edit page shows and sends: the saved ones while nothing that sets the money has changed. */
+export const getEditTotals = (
+  lines: EditLine[],
+  discount: number,
+  saved: SavedBillMoney
+) => {
+  if (keepsSavedMoney(lines, discount, saved)) {
+    return {
+      beforeDiscountTotalAmount:
+        (toPaise(saved.totalAmount) + toPaise(saved.discount)) / 100,
+      afterDiscountTotalAmount: saved.totalAmount,
+    };
+  }
+  return getBillTotals(
+    lines.map((line) => line.amount),
+    discount
+  );
+};
+
+// The server's rule (models/sales/invoice-money.ts getInvoiceBalance).
+export const getPaymentStatus = (customerPaid: number, totalAmount: number) => {
+  const paidPaise = toPaise(customerPaid);
+  if (paidPaise >= toPaise(totalAmount)) return InvoiceStatus.PAID;
+  if (paidPaise === 0) return InvoiceStatus.UNPAID;
+  return InvoiceStatus.PARTIALLY_PAID;
+};

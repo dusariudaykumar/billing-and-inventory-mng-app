@@ -1,9 +1,11 @@
 'use client';
 
+import { formatCustomerTitle } from '@/helpers/customer-title';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { currencyFormat } from '@/helpers/currency-format';
 import { generateWhatsAppLink } from '@/helpers/whatsapp-share';
+import { Sale } from '@/interfaces/response.interface';
 import { useGetInvoiceQuery } from '@/store/services/sales';
 import axios from 'axios';
 import { toPng } from 'html-to-image';
@@ -32,6 +34,35 @@ function continuationPageStyle(invoiceNumber: string | undefined) {
     }
   `;
 }
+
+// The same totals the printed table shows, in the same order.
+const getBillSummaryRows = (
+  data:
+    | Pick<Sale, 'totalAmount' | 'discount' | 'customerPaid' | 'dueAmount'>
+    | undefined
+) => {
+  if (!data) return [];
+  const rows = [
+    {
+      label: 'SUB TOTAL',
+      value: currencyFormat(data.totalAmount + (data.discount || 0)),
+    },
+  ];
+  if (data.discount) {
+    rows.push({
+      label: 'DISCOUNT',
+      value: `- ${currencyFormat(data.discount)}`,
+    });
+  }
+  if (data.customerPaid) {
+    rows.push({ label: 'PAID', value: currencyFormat(data.customerPaid) });
+  }
+  rows.push({
+    label: data.customerPaid ? 'BALANCE DUE' : 'TOTAL',
+    value: currencyFormat(data.dueAmount ?? 0),
+  });
+  return rows;
+};
 
 const InvoiceTemplate: React.FC = () => {
   const router = useRouter();
@@ -255,10 +286,10 @@ const InvoiceTemplate: React.FC = () => {
             <div className='flex items-baseline'>
               <span className='pr-2'>M/s.</span>
               <span className='min-w-0 flex-1 break-words border-b border-gray-300 font-semibold'>
-                {data?.customerId.companyName
-                  ? data?.customerId.companyName
-                  : ''}{' '}
-                {data?.customerId.name || '---'}
+                {formatCustomerTitle(
+                  data?.customerId.companyName,
+                  data?.customerId.name
+                )}
               </span>
             </div>
             <div className='flex flex-col justify-between gap-2 group-data-[print=true]:!flex-row group-data-[print=true]:!gap-0 sm:flex-row sm:gap-0'>
@@ -279,7 +310,44 @@ const InvoiceTemplate: React.FC = () => {
 
           {/* Invoice Items Table */}
           <section>
-            <div className='-mx-4 overflow-x-auto sm:mx-0'>
+            {/* Phone screen only: each line and total stays readable without a sideways swipe; print and share keep the table. */}
+            <div className='rounded border border-gray-300 text-sm group-data-[print=true]:!hidden sm:hidden print:hidden'>
+              <ol className='divide-y divide-gray-200'>
+                {data?.items.map((item, index) => (
+                  <li key={index} className='px-3 py-2'>
+                    <p className='break-words font-medium'>
+                      {index + 1}. {item.name}
+                    </p>
+                    <div className='mt-0.5 flex items-baseline justify-between gap-3'>
+                      <span className='text-xs text-gray-600'>
+                        {item.isCustomService && item.quantity === 0
+                          ? 'Service'
+                          : `${item.quantity} × ${currencyFormat(
+                              item.sellingPrice
+                            )}`}
+                      </span>
+                      <span className='shrink-0 whitespace-nowrap tabular-nums'>
+                        {currencyFormat(item.amount)}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <dl className='space-y-1 border-t border-gray-300 px-3 py-2'>
+                {getBillSummaryRows(data).map((row) => (
+                  <div
+                    key={row.label}
+                    className='flex items-baseline justify-between gap-3'
+                  >
+                    <dt className='text-xs font-bold'>{row.label}</dt>
+                    <dd className='shrink-0 whitespace-nowrap font-medium tabular-nums'>
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className='-mx-4 hidden overflow-x-auto group-data-[print=true]:!block sm:mx-0 sm:block print:block'>
               <table className='w-full min-w-[640px] border border-gray-300 text-xs group-data-[print=true]:!text-sm sm:text-sm [&>tr]:last:border-b-0'>
                 <thead className='border-b'>
                   <tr className='bg-gray-50'>
