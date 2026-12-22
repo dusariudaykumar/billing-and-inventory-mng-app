@@ -1,9 +1,11 @@
+import { ApiRequestError } from '@/lib/api-error';
+import { runInTransaction } from '@/lib/transaction';
 import Customer from 'models/customers/customer.model';
 import { ICustomer } from 'models/customers/interface';
 import { InvoiceStatus } from 'models/sales/interface';
 import { toPaise } from 'models/sales/invoice-money';
 import Sales from 'models/sales/sales.modal';
-import mongoose from 'mongoose';
+import mongoose, { ClientSession } from 'mongoose';
 
 /**
  * Retrieves all customers based on query, pagination, and sorting.
@@ -12,15 +14,37 @@ export const getAllCustomers = async (
   storeId: mongoose.Types.ObjectId,
   query: object,
   limit: number,
-  page: number
+  page: number,
+  search?: string
 ) => {
   const filter = { isActive: true, storeId, ...query };
-  const customers = await Customer.find(filter)
-    .limit(limit)
-    .skip((page - 1) * limit)
-    .sort({ createdAt: -1 });
-
-  const count = await Customer.countDocuments(filter);
+  const typedName = search?.trim().split(/\s+/).join(' ').toLowerCase();
+  // A customer whose whole name or business name was typed comes first, before newer near matches.
+  const isTypedName = {
+    $in: [
+      typedName ?? null,
+      [{ $toLower: '$name' }, { $toLower: '$companyName' }],
+    ],
+  };
+  const [rows, count] = await Promise.all([
+    Customer.aggregate([
+      { $match: filter },
+      { $addFields: { isTypedName } },
+      { $sort: { isTypedName: -1, createdAt: -1, _id: -1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+      { $project: { isTypedName: 0, billLock: 0 } },
+    ]),
+    Customer.countDocuments(filter),
+  ]);
+  const dues = await getDueByCustomer(
+    storeId,
+    rows.map((row) => row._id)
+  );
+  const customers = rows.map((row) => ({
+    ...Customer.hydrate(row).toObject(),
+    dueAmount: dues.get(row._id.toString()) ?? 0,
+  }));
 
   return {
     customers,
@@ -28,6 +52,30 @@ export const getAllCustomers = async (
     currentPage: page,
     totalResults: count,
   };
+};
+
+/** What each of these customers owes on the store's active bills. */
+const getDueByCustomer = async (
+  storeId: mongoose.Types.ObjectId,
+  customerIds: mongoose.Types.ObjectId[]
+) => {
+  const rows = await Sales.aggregate<{
+    _id: mongoose.Types.ObjectId;
+    dueAmount: number;
+  }>([
+    {
+      $match: {
+        storeId,
+        isActive: true,
+        customerId: { $in: customerIds },
+        dueAmount: { $gt: 0 },
+      },
+    },
+    { $group: { _id: '$customerId', dueAmount: { $sum: '$dueAmount' } } },
+  ]);
+  return new Map(
+    rows.map((row) => [row._id.toString(), roundToPaise(row.dueAmount)])
+  );
 };
 
 /**
@@ -79,25 +127,51 @@ export const updateCustomer = async (
   });
 };
 
-/**
- * Deletes a customer by ID.
- */
-export const deleteCustomer = async (
+/** "₹9,170", or "₹850.50" when there are paise. */
+const rupees = (amount: number) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+
+/** Deletes a customer who owes nothing; a bill saved for them at the same moment conflicts with the write, so one of the two is retried and sees the other. */
+export const deleteCustomerWithoutDues = async (
   storeId: mongoose.Types.ObjectId,
   id: string
-) => {
-  return await Customer.findOneAndUpdate(
-    { _id: id, storeId },
-    { $set: { isActive: false } }
-  );
-};
+) =>
+  runInTransaction(async (session) => {
+    const customer = await Customer.exists({ _id: id, storeId }).session(
+      session
+    );
+    if (!customer) throw new ApiRequestError(404, 'Customer not found');
+    const { dueAmount, dueBills } = await getCustomerDue(storeId, id, session);
+    if (dueBills > 0) {
+      throw new ApiRequestError(
+        409,
+        `This customer owes ${rupees(dueAmount)} on ${dueBills} ${
+          dueBills === 1 ? 'bill' : 'bills'
+        }. Clear the dues before you delete the customer.`
+      );
+    }
+    await Customer.updateOne(
+      { _id: id, storeId },
+      { $set: { isActive: false } },
+      { session }
+    );
+  });
 
 /** What one customer still owes, over their active bills. */
 export const getCustomerDue = async (
   storeId: mongoose.Types.ObjectId,
-  customerId: string
+  customerId: string,
+  session?: ClientSession
 ) => {
-  const [result] = await Sales.aggregate<{ dueAmount: number; dueBills: number }>([
+  const [result] = await Sales.aggregate<{
+    dueAmount: number;
+    dueBills: number;
+  }>([
     {
       $match: {
         storeId,
@@ -113,20 +187,21 @@ export const getCustomerDue = async (
         dueBills: { $sum: 1 },
       },
     },
-  ]);
+  ]).session(session ?? null);
   return {
     dueAmount: roundToPaise(result?.dueAmount ?? 0),
     dueBills: result?.dueBills ?? 0,
   };
 };
 
-export type DueFilter = 'due' | 'all';
+export type DueFilter = 'due' | 'all' | 'recent';
 
 interface CustomerBills {
   dueAmount: number;
   dueBills: number;
   bills: number;
   lastBillDate: Date | null;
+  lastBillCreatedAt: Date | null;
 }
 
 const NO_BILLS: CustomerBills = {
@@ -134,6 +209,7 @@ const NO_BILLS: CustomerBills = {
   dueBills: 0,
   bills: 0,
   lastBillDate: null,
+  lastBillCreatedAt: null,
 };
 
 const roundToPaise = (rupees: number) => toPaise(rupees) / 100;
@@ -152,6 +228,7 @@ const getBillsByCustomer = async (storeId: mongoose.Types.ObjectId) => {
         dueBills: { $sum: { $cond: [hasDue, 1, 0] } },
         bills: { $sum: 1 },
         lastBillDate: { $max: '$invoiceDate' },
+        lastBillCreatedAt: { $max: '$createdAt' },
       },
     },
   ]);
@@ -163,9 +240,17 @@ const getBillsByCustomer = async (storeId: mongoose.Types.ObjectId) => {
   );
 };
 
+type ListedCustomer = CustomerBills & { companyName: string };
+
+const byDue = (a: ListedCustomer, b: ListedCustomer) =>
+  b.dueAmount - a.dueAmount || a.companyName.localeCompare(b.companyName);
+
+const byLastBillSaved = (a: ListedCustomer, b: ListedCustomer) =>
+  (b.lastBillCreatedAt?.getTime() ?? 0) - (a.lastBillCreatedAt?.getTime() ?? 0);
+
 /**
  * Lists active customers with what they owe. "due" lists only customers who owe money,
- * largest due first; "all" lists everyone by business name.
+ * largest due first; "all" lists everyone by business name; "recent" lists customers by their last saved bill.
  */
 export const getCustomersWithDues = async (
   storeId: mongoose.Types.ObjectId,
@@ -176,8 +261,8 @@ export const getCustomersWithDues = async (
 ) => {
   const customerFilter = { isActive: true, storeId, ...query };
   const billsByCustomer = await getBillsByCustomer(storeId);
-  const owingIds = Array.from(billsByCustomer)
-    .filter(([, bills]) => bills.dueAmount > 0)
+  const listedIds = Array.from(billsByCustomer)
+    .filter(([, bills]) => filter === 'recent' || bills.dueAmount > 0)
     .map(([id]) => new mongoose.Types.ObjectId(id));
   const withBills = <T extends { _id: mongoose.Types.ObjectId }>(
     customer: T
@@ -186,17 +271,13 @@ export const getCustomersWithDues = async (
     ...(billsByCustomer.get(customer._id.toString()) ?? NO_BILLS),
   });
 
-  const [owing, matchingCount, storeCount, storeDues] = await Promise.all([
-    Customer.find({ ...customerFilter, _id: { $in: owingIds } })
+  const [listed, matchingCount, storeCount, storeDues] = await Promise.all([
+    Customer.find({ ...customerFilter, _id: { $in: listedIds } })
       .lean()
       .then((customers) =>
         customers
           .map(withBills)
-          .sort(
-            (a, b) =>
-              b.dueAmount - a.dueAmount ||
-              a.companyName.localeCompare(b.companyName)
-          )
+          .sort(filter === 'recent' ? byLastBillSaved : byDue)
       ),
     Customer.countDocuments(customerFilter),
     Customer.countDocuments({ isActive: true, storeId }),
@@ -205,8 +286,8 @@ export const getCustomersWithDues = async (
 
   const skip = (page - 1) * limit;
   const customers =
-    filter === 'due'
-      ? owing.slice(skip, skip + limit)
+    filter !== 'all'
+      ? listed.slice(skip, skip + limit)
       : (
           await Customer.find(customerFilter)
             .collation({ locale: 'en', strength: 2 })
@@ -215,7 +296,7 @@ export const getCustomersWithDues = async (
             .limit(limit)
             .lean()
         ).map(withBills);
-  const count = filter === 'due' ? owing.length : matchingCount;
+  const count = filter === 'all' ? matchingCount : listed.length;
 
   return {
     customers,
@@ -226,19 +307,14 @@ export const getCustomersWithDues = async (
       owing: storeDues.owingCustomers,
       all: storeCount,
       totalDue: storeDues.totalDue,
-      deletedCustomersDue: storeDues.deletedCustomersDue,
     },
   };
 };
 
-/**
- * What the store has to collect: every unpaid bill, also of deleted customers, and the part
- * that deleted customers owe. Counts only customers who are not deleted.
- */
+/** What the store has to collect: the unpaid bills of customers who are not deleted, and how many of them owe. */
 export const getStoreDues = async (storeId: mongoose.Types.ObjectId) => {
   const [result] = await Sales.aggregate<{
     totalDue: number;
-    deletedCustomersDue: number;
     owingCustomers: number;
   }>([
     { $match: { storeId, isActive: true, dueAmount: { $gt: 0 } } },
@@ -255,21 +331,17 @@ export const getStoreDues = async (storeId: mongoose.Types.ObjectId) => {
         as: 'customer',
       },
     },
-    { $addFields: { isDeleted: { $eq: [{ $size: '$customer' }, 0] } } },
+    { $match: { customer: { $ne: [] } } },
     {
       $group: {
         _id: null,
         totalDue: { $sum: '$dueAmount' },
-        deletedCustomersDue: {
-          $sum: { $cond: ['$isDeleted', '$dueAmount', 0] },
-        },
-        owingCustomers: { $sum: { $cond: ['$isDeleted', 0, 1] } },
+        owingCustomers: { $sum: 1 },
       },
     },
   ]);
   return {
     totalDue: roundToPaise(result?.totalDue ?? 0),
-    deletedCustomersDue: roundToPaise(result?.deletedCustomersDue ?? 0),
     owingCustomers: result?.owingCustomers ?? 0,
   };
 };

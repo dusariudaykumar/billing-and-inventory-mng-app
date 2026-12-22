@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "B10 Bill saved: stock and price changes, take payment before sending, send options, start the next bill"
+name: "B10 Bill saved: no stock box, take payment before sending, send options, start the next bill"
 tags: [u3a, bill-flow]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -35,7 +35,7 @@ onFlowStart:
     id: "input-how-many"
 - eraseText: 30
 - inputText: "2"
-- tapOn: "Make ₹3,300 the usual price"
+- tapOn: "Make ₹3,300 the usual.price"
 - scrollUntilVisible:
     element: "Update line"
 - tapOn: "Update line"
@@ -48,14 +48,15 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Invoice #${S1_NEXT_INVOICE} is ready"
     timeout: 15000
-- assertVisible: "Ravi Teja Borewells · ₹14,000"
+- assertVisible: "Ravi Teja Borewells"
+- assertVisible: "₹14,000"
 - assertVisible: "Not paid yet"
 - scrollUntilVisible:
     element: "Getting paid now\\?"
 - assertVisible: "Getting paid now\\?"
 - scrollUntilVisible:
-    element: "Sends the invoice PDF to 98765 43210"
-- assertVisible: "Sends the invoice PDF to 98765 43210"
+    element: "Sends the invoice PDF to 98765.43210"
+- assertVisible: "Sends the invoice PDF to 98765.43210"
 - scrollUntilVisible:
     element: "Print"
 - assertVisible: "Print"
@@ -64,11 +65,10 @@ onFlowStart:
 - assertVisible: "Other apps"
 - scrollUntilVisible:
     element: "Start next bill"
-- assertVisible: "Stock updated"
-- assertVisible: "34 → 30"
-- assertVisible: "9 → 7"
-- assertVisible: "Drill rod 6 ft price"
-- assertVisible: "₹3,200 → ₹3,300"
+- assertNotVisible: "Stock updated"
+- assertNotVisible: "34 → 30"
+- assertNotVisible: "₹3,200 → ₹3,300"
+- assertNotVisible: "The usual price of .* did not change.*"
 - takeScreenshot: B10-saved
 - scrollUntilVisible:
     element: "Take payment"
@@ -96,6 +96,6 @@ onFlowStart:
     element: "Start next bill"
 - tapOn: "Start next bill"
 - extendedWaitUntil:
-    visible: "Search stock, or type a new item"
+    visible: "Find or add an item"
     timeout: 10000
 - assertNotVisible: "Button bit 45 mm"

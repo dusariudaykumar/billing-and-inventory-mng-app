@@ -34,7 +34,6 @@ export type CustomerInput = {
   customerID?: string;
 };
 export type Customer = RecordFields & CustomerInput & { customerID: string };
-export type Customers = Totals & { customers: Customer[]; currentPage: number };
 export type DueFilter = 'due' | 'all';
 export type CustomerWithDues = Customer & {
   dueAmount: number;
@@ -49,7 +48,6 @@ export type CustomerPage = Totals & {
     owing: number;
     all: number;
     totalDue: number;
-    deletedCustomersDue: number;
   };
 };
 export type SupplierInput = Omit<CustomerInput, 'customerID'>;
@@ -70,7 +68,7 @@ export type CustomerDetails = {
   email: string;
   phone: string;
   address: string;
-  status: string;
+  status: 'Active' | 'Inactive';
   customerSince: string;
   stats: {
     totalBusiness: number;
@@ -128,14 +126,16 @@ export type Sales = Totals & {
   sales: (Sale & { customerInfo?: Customer })[];
 };
 export type BillPage = Sales & { dayTotals: DayTotal[] };
+// isActive is false once the customer is deleted; their old bills keep pointing at them.
+type InvoiceCustomer = (Omit<Customer, 'createdAt' | 'updatedAt'> & { isActive: boolean }) | null;
 export type Invoice = Omit<Sale, 'customerId'> & {
-  customerId: Omit<Customer, 'createdAt' | 'updatedAt'> | null;
+  customerId: InvoiceCustomer;
+  customerDues: UnpaidInvoices;
 };
-export type ShareRequest = {
-  invoiceId: string;
-  invoiceNumber: string;
-  fileBase64: string;
-  fileType: 'pdf' | 'jpg';
+export type CreatedInvoice = Sale & {
+  customer: InvoiceCustomer;
+  customerDues: UnpaidInvoices;
+  stockAfterSave: Item[];
 };
 export type Dashboard = {
   stats: {

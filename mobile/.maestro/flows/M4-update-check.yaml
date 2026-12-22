@@ -12,7 +12,7 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Version 1\\.0\\.0"
 - extendedWaitUntil:
-    visible: "Up to date."
+    visible: "Up to date"
     timeout: 10000
 - assertNotVisible: "Update available"
 - runScript:
@@ -29,7 +29,7 @@ onFlowStart:
 - takeScreenshot: M4-update-available
 - tapOn: "Download update"
 - scrollUntilVisible:
-    element: ".*\\(HTTP 404\\).*"
+    element: "Could not download the update. Try again later."
     timeout: 20000
 - takeScreenshot: M4-download-failed
 - runScript:
@@ -41,4 +41,4 @@ onFlowStart:
 - scrollUntilVisible:
     element: ".*Could not check for updates.*"
 - assertNotVisible: "Update available"
-- assertNotVisible: "Up to date."
+- assertNotVisible: "Up to date"

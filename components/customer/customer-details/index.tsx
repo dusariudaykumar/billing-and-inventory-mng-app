@@ -4,8 +4,10 @@ import CustomerRecentSales from '@/components/customer/customer-details/customer
 import CustomerUnpaidInvoices from '@/components/customer/customer-details/customer-unpaid-invoices';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { StatCard } from '@/components/dashboard/stat-card';
 import { Card, CardContent } from '@/components/ui/card';
 import { currencyFormat } from '@/helpers/currency-format';
+import { formatCustomerTitle } from '@/helpers/customer-title';
 import { useGetCustomerDetailsQuery } from '@/store/services/customer';
 import {
   AlertCircle,
@@ -45,8 +47,8 @@ const CustomerDeatils = () => {
   }
 
   return (
-    <div className='flex h-full w-full flex-1 flex-col space-y-8 overflow-auto p-8'>
-      <div className='flex items-center justify-between'>
+    <div className='flex h-full w-full flex-1 flex-col space-y-8 overflow-auto p-4 md:p-8'>
+      <div className='flex items-center justify-between gap-2'>
         <h2 className='text-2xl font-bold tracking-tight'>Customer</h2>
         <Button variant='outline' onClick={() => router.push('/customers')}>
           <ArrowLeft className='mr-2 h-4 w-4' />
@@ -54,12 +56,12 @@ const CustomerDeatils = () => {
         </Button>
       </div>
 
-      <div className='container mx-auto px-4 py-8'>
+      <div className='container mx-auto px-0 py-4 md:px-4 md:py-8'>
         {/* Customer Profile Header */}
         <Card className='mb-8'>
           <CardContent className='p-6'>
             <div className='flex flex-col md:flex-row md:items-center md:justify-between'>
-              <div className='flex items-start space-x-6'>
+              <div className='flex min-w-0 items-start gap-4 md:gap-6'>
                 <div className='relative'>
                   <Avatar>
                     <AvatarFallback className='rounded-md'>
@@ -68,38 +70,44 @@ const CustomerDeatils = () => {
                   </Avatar>
                   <span className='absolute -right-2 -top-2 h-5 w-5 rounded-full border-2 border-white bg-green-500'></span>
                 </div>
-                <div>
-                  <div className='flex items-center space-x-3'>
-                    <h1 className='text-2xl font-bold text-gray-900'>
-                      {data?.companyName || ''} {data?.name || '---'}
+                <div className='min-w-0 flex-1'>
+                  <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+                    <h1 className='min-w-0 break-words text-xl font-bold text-gray-900 md:text-2xl'>
+                      {formatCustomerTitle(data?.companyName, data?.name)}
                     </h1>
-                    <span className='rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-700'>
+                    <span className='shrink-0 rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-700'>
                       {data?.status || '---'}
                     </span>
                   </div>
-                  <div className='mt-2 grid grid-cols-2 gap-2'>
-                    <div className='flex items-center text-gray-600'>
-                      <Building2 className='mr-2 h-4 w-4' />
-                      <span className='text-sm'>
+                  <div className='mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2'>
+                    <div className='flex min-w-0 items-start text-gray-600'>
+                      <Building2 className='mr-2 h-4 w-4 shrink-0' />
+                      <span className='min-w-0 break-words text-sm'>
                         {data?.companyName || '---'}
                       </span>
                     </div>
-                    <div className='flex items-center text-gray-600'>
-                      <Mail className='mr-2 h-4 w-4' />
-                      <span className='text-sm'>{data?.email || '---'}</span>
+                    <div className='flex min-w-0 items-start text-gray-600'>
+                      <Mail className='mr-2 h-4 w-4 shrink-0' />
+                      <span className='min-w-0 break-words text-sm'>
+                        {data?.email || '---'}
+                      </span>
                     </div>
-                    <div className='flex items-center text-gray-600'>
-                      <Phone className='mr-2 h-4 w-4' />
-                      <span className='text-sm'>{data?.phone || '---'}</span>
+                    <div className='flex min-w-0 items-start text-gray-600'>
+                      <Phone className='mr-2 h-4 w-4 shrink-0' />
+                      <span className='min-w-0 break-words text-sm'>
+                        {data?.phone || '---'}
+                      </span>
                     </div>
-                    <div className='flex items-center text-gray-600'>
-                      <MapPin className='mr-2 h-4 w-4' />
-                      <span className='text-sm'>{data?.address || '---'}</span>
+                    <div className='flex min-w-0 items-start text-gray-600'>
+                      <MapPin className='mr-2 h-4 w-4 shrink-0' />
+                      <span className='min-w-0 break-words text-sm'>
+                        {data?.address || '---'}
+                      </span>
                     </div>
                   </div>
                 </div>
               </div>
-              <div className='mt-6 text-right md:mt-0'>
+              <div className='mt-6 shrink-0 md:mt-0 md:text-right'>
                 <div className='text-sm text-gray-500'>Customer Since</div>
                 <div className='text-lg font-semibold text-gray-900'>
                   {data?.customerSince || '---'}
@@ -110,78 +118,31 @@ const CustomerDeatils = () => {
         </Card>
 
         {/* Stats Grid */}
-        <div className='mb-8 grid grid-cols-1 gap-6 md:grid-cols-4'>
-          <Card className='bg-white transition-shadow hover:shadow-lg'>
-            <CardContent className='p-6'>
-              <div className='flex items-center justify-between'>
-                <div>
-                  <p className='text-sm font-medium text-gray-500'>
-                    Total Bills
-                  </p>
-                  <h3 className='mt-2 text-2xl font-bold text-gray-900'>
-                    {currencyFormat(data?.stats.totalBusiness || 0)}
-                  </h3>
-                </div>
-                <div className='flex h-12 w-12 items-center justify-center rounded-full bg-blue-50'>
-                  <BadgeDollarSign className='h-6 w-6 text-blue-600' />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className='bg-white transition-shadow hover:shadow-lg'>
-            <CardContent className='p-6'>
-              <div className='flex items-center justify-between'>
-                <div>
-                  <p className='text-sm font-medium text-gray-500'>
-                    Due Amount
-                  </p>
-                  <h3 className='mt-2 text-2xl font-bold text-gray-900'>
-                    {currencyFormat(data?.stats?.dueAmount || 0)}
-                  </h3>
-                </div>
-                <div className='flex h-12 w-12 items-center justify-center rounded-full bg-red-50'>
-                  <AlertCircle className='h-6 w-6 text-red-600' />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className='bg-white transition-shadow hover:shadow-lg'>
-            <CardContent className='p-6'>
-              <div className='flex items-center justify-between'>
-                <div>
-                  <p className='text-sm font-medium text-gray-500'>
-                    Total Paid
-                  </p>
-                  <h3 className='mt-2 text-2xl font-bold text-gray-900'>
-                    {currencyFormat(data?.stats?.totalPaid || 0)}
-                  </h3>
-                </div>
-                <div className='flex h-12 w-12 items-center justify-center rounded-full bg-green-50'>
-                  <ArrowDownRight className='h-6 w-6 text-green-600' />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className='bg-white transition-shadow hover:shadow-lg'>
-            <CardContent className='p-6'>
-              <div className='flex items-center justify-between'>
-                <div>
-                  <p className='text-sm font-medium text-gray-500'>
-                    Total Invoices
-                  </p>
-                  <h3 className='mt-2 text-2xl font-bold text-gray-900'>
-                    {data?.stats?.totalInvoices || 0}
-                  </h3>
-                </div>
-                <div className='flex h-12 w-12 items-center justify-center rounded-full bg-purple-50'>
-                  <ArrowUpRight className='h-6 w-6 text-purple-600' />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+        <div className='mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+          <StatCard
+            label='Total Bills'
+            value={currencyFormat(data?.stats.totalBusiness || 0)}
+            icon={<BadgeDollarSign className='h-5 w-5 text-blue-600' />}
+            iconBackground='bg-blue-50'
+          />
+          <StatCard
+            label='Due Amount'
+            value={currencyFormat(data?.stats?.dueAmount || 0)}
+            icon={<AlertCircle className='h-5 w-5 text-red-600' />}
+            iconBackground='bg-red-50'
+          />
+          <StatCard
+            label='Total Paid'
+            value={currencyFormat(data?.stats?.totalPaid || 0)}
+            icon={<ArrowDownRight className='h-5 w-5 text-green-600' />}
+            iconBackground='bg-green-50'
+          />
+          <StatCard
+            label='Total Invoices'
+            value={data?.stats?.totalInvoices || 0}
+            icon={<ArrowUpRight className='h-5 w-5 text-purple-600' />}
+            iconBackground='bg-purple-50'
+          />
         </div>
 
         {/* Unpaid Invoices*/}

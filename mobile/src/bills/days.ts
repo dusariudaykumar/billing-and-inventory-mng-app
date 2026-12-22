@@ -7,12 +7,24 @@ export type BillRow =
   | { type: 'bill'; id: string; bill: Bill; first: boolean; last: boolean };
 
 const india = 'Asia/Kolkata';
-const date = new Intl.DateTimeFormat('en-IN', {
+const dayMonth = new Intl.DateTimeFormat('en-IN', {
+  timeZone: india,
+  day: 'numeric',
+  month: 'short',
+});
+const dayMonthYear = new Intl.DateTimeFormat('en-IN', {
   timeZone: india,
   day: 'numeric',
   month: 'short',
   year: 'numeric',
-  weekday: 'short',
+});
+const yearOnly = new Intl.DateTimeFormat('en-IN', {
+  timeZone: india,
+  year: 'numeric',
+});
+const weekday = new Intl.DateTimeFormat('en-IN', {
+  timeZone: india,
+  weekday: 'long',
 });
 const time = new Intl.DateTimeFormat('en-IN', {
   timeZone: india,
@@ -20,9 +32,20 @@ const time = new Intl.DateTimeFormat('en-IN', {
   minute: '2-digit',
 });
 
+function calendarDate(value: Date) {
+  const isThisYear = yearOnly.format(value) === yearOnly.format(new Date());
+  return (isThisYear ? dayMonth : dayMonthYear).format(value);
+}
+
 export function billDate(value: string) {
   const invoiceDate = new Date(value);
-  return date.format(invoiceDate) + ' · ' + time.format(invoiceDate);
+  return calendarDate(invoiceDate) + ', ' + time.format(invoiceDate);
+}
+
+/** When shown figures were loaded: the time alone today, else the date and time. */
+export function shownTime(timestamp: number) {
+  if (dayKey(timestamp) === dayKey(Date.now())) return time.format(timestamp);
+  return billDate(new Date(timestamp).toISOString());
 }
 
 function dayKey(timestamp: number) {
@@ -34,7 +57,8 @@ export function dayLabel(day: string) {
   const now = Date.now();
   if (day === dayKey(now)) return 'Today';
   if (day === dayKey(now - 86400000)) return 'Yesterday';
-  return date.format(new Date(day));
+  const date = new Date(day);
+  return weekday.format(date) + ', ' + calendarDate(date);
 }
 
 export function groupBills(pages: BillPage[]) {
@@ -53,7 +77,7 @@ export function groupBills(pages: BillPage[]) {
           return {
             rows: [],
             error: {
-              message: 'The server did not return the daily bill total.',
+              message: 'Could not load the daily bill total. Try again.',
             },
           };
         }

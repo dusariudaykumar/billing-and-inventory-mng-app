@@ -8,24 +8,27 @@ import Calendar from 'lucide-react-native/icons/calendar';
 import NotebookPen from 'lucide-react-native/icons/notebook-pen';
 import Hash from 'lucide-react-native/icons/hash';
 import { api } from '@/data/api';
-import { money } from '@/format';
+import { isCustomerDeleted } from '@/data/customer-status';
+import { useReloadOnReturn } from '@/data/reload-on-return';
+import { invoiceNumberText, money } from '@/format';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { Tile } from '@/ui/list';
+import { addShopDays, monthsShort, sameShopDay, shopDay } from './shop-date';
 import {
+  billSubtotal,
+  billTotal,
   customerTitle,
   lineAmount,
-  subtotal,
-  total,
   usualPriceChange,
   type BillMode,
   type Draft,
   type Line,
 } from './draft';
 import {
-  Chip,
+  LineName,
   CollapsingRow,
   formatPhone,
   Initials,
@@ -36,22 +39,12 @@ import {
 export type DetailSheet = 'discount' | 'vehicle' | 'date' | 'note' | 'number';
 
 function dateLabel(iso: string) {
-  const date = new Date(iso);
-  const day = date.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-  });
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) return 'Today, ' + day;
-  if (date.toDateString() === yesterday.toDateString())
-    return 'Yesterday, ' + day;
-  return date.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  const date = shopDay(new Date(iso));
+  const today = shopDay(new Date());
+  const day = `${date.day}\u00a0${monthsShort[date.month]}`;
+  if (sameShopDay(date, today)) return 'Today, ' + day;
+  if (sameShopDay(date, addShopDays(today, -1))) return 'Yesterday, ' + day;
+  return `${day} ${date.year}`;
 }
 
 function DetailRow({
@@ -91,6 +84,7 @@ function DetailRow({
 function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
   const details = api.useCustomerQuery(customerId);
   const { error, refetch } = details;
+  useReloadOnReturn(refetch);
   // Nothing else asks again after a dropped reply, so keep trying until the dues load.
   useEffect(() => {
     if (!error) return;
@@ -100,7 +94,13 @@ function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
   if (error)
     return (
       <Text variant='hint' className='text-red'>
-        Could not load what they owe: {error.message}
+        Could not load what they owe. {error.message}
+      </Text>
+    );
+  if (details.currentData && isCustomerDeleted(details.currentData))
+    return (
+      <Text variant='hint' className='text-red'>
+        Customer deleted
       </Text>
     );
   const due = details.currentData?.stats.dueAmount;
@@ -123,26 +123,26 @@ function ItemLine({ line, onPress }: { line: Line; onPress: () => void }) {
       accessibilityRole='button'
       onPress={onPress}
       android_ripple={{ color: '#80808033' }}
-      className='flex-row items-center gap-3 py-3.5'
+      className='gap-1 py-3.5'
     >
-      <View className='flex-1 gap-1'>
-        <View className='flex-row flex-wrap items-center gap-2'>
-          <Text variant='label' className='shrink'>
-            {line.name}
-          </Text>
-          {line.kind === 'service' && <Chip label='Service' />}
+      <View className='flex-row items-start gap-3'>
+        <View className='flex-1'>
+          <LineName line={line} />
         </View>
+        <Text variant='amount' className='shrink-0'>
+          {money(lineAmount(line) / 100)}
+        </Text>
+      </View>
+      {line.kind !== 'service' && (
         <Text variant='hint'>
           {rateText(line)}
           {newUsual && (
             <Text variant='hint' className='text-green'>
-              {' '}
-              · new usual price
+              {' · new usual\u00a0price'}
             </Text>
           )}
         </Text>
-      </View>
-      <Text variant='amount'>{money(lineAmount(line) / 100)}</Text>
+      )}
     </Pressable>
   );
 }
@@ -171,21 +171,28 @@ export function CheckStep({
   const customer = draft.customer;
   const paid = mode.kind === 'edit' ? Math.round(mode.customerPaid * 100) : 0;
   return (
-    <View className='gap-3.5'>
+    <View className='gap-3.5 px-5'>
       <Pressable
         accessibilityRole='button'
         onPress={onCustomer}
         className='border-border bg-card flex-row items-center gap-3 overflow-hidden rounded-[18px] border p-4'
       >
         {customer ? (
+          // Change sits under the initials, so the name keeps the full width and is never cut.
           <>
-            <Initials name={customerTitle(customer)} />
-            <View className='flex-1 gap-0.5'>
-              <Text variant='label'>{customerTitle(customer)}</Text>
-              <Text variant='hint'>{formatPhone(customer.phone)}</Text>
+            <View className='items-center gap-1 self-start'>
+              <Initials name={customerTitle(customer)} />
+              <Text variant='link'>Change</Text>
+            </View>
+            <View className='min-w-0 flex-1 gap-0.5'>
+              <Text variant='label' textBreakStrategy='balanced'>
+                {customerTitle(customer)}
+              </Text>
+              {!!customer.phone && (
+                <Text variant='hint'>{formatPhone(customer.phone)}</Text>
+              )}
               <Owes customerId={customer.id} mode={mode} />
             </View>
-            <Text variant='link'>Change</Text>
           </>
         ) : (
           <>
@@ -223,7 +230,7 @@ export function CheckStep({
       <Card className='gap-2.5 p-4'>
         <View className='flex-row items-center justify-between gap-2'>
           <Text>Subtotal</Text>
-          <Text>{money(subtotal(draft.lines) / 100)}</Text>
+          <Text>{money(billSubtotal(draft, mode) / 100)}</Text>
         </View>
         <Pressable
           accessibilityRole='button'
@@ -248,9 +255,9 @@ export function CheckStep({
             Total
           </Text>
           <RollingText
-            value={money(total(draft) / 100)}
+            value={money(billTotal(draft, mode) / 100)}
             variant='title'
-            className='font-display text-[21px] leading-[31px] tabular-nums'
+            className='font-display text-[21px] tabular-nums leading-[31px]'
           />
         </View>
         {paid > 0 && (
@@ -264,7 +271,7 @@ export function CheckStep({
                 Balance due
               </Text>
               <Text variant='amount' className='text-orange'>
-                {money(Math.max(total(draft) - paid, 0) / 100)}
+                {money(Math.max(billTotal(draft, mode) - paid, 0) / 100)}
               </Text>
             </View>
           </>
@@ -298,7 +305,7 @@ export function CheckStep({
         <DetailRow
           icon={Hash}
           title='Invoice number'
-          value={invoiceNumber ? '#' + invoiceNumber : 'Not set'}
+          value={invoiceNumber ? invoiceNumberText(invoiceNumber).shown : 'Not set'}
           action='Change'
           onPress={() => onDetail('number')}
         />

@@ -1,4 +1,7 @@
 'use client';
+import { currencyFormat } from '@/helpers/currency-format';
+import { formatStockLeft } from '@/helpers/dashboard-labels';
+import { cn } from '@/lib/utils';
 
 import {
   DropdownMenu,
@@ -17,6 +20,16 @@ import { Edit, MoreHorizontalIcon, Trash } from 'lucide-react';
 
 type InventoryColumn = Inventory;
 
+// Negative stock reads as a shortfall, in the dashboard's words.
+const StockCell = ({ item }: { item: Inventory }) =>
+  item.quantity < 0 ? (
+    <span className='text-destructive whitespace-nowrap'>
+      {formatStockLeft(item.quantity, item.units)}
+    </span>
+  ) : (
+    <span className='whitespace-nowrap'>{item.quantity}</span>
+  );
+
 export const getInventoryColumns = (
   handleEdit: (item: Inventory) => void,
   handleDelete: (id: string) => void
@@ -24,6 +37,8 @@ export const getInventoryColumns = (
   const columns: ColumnDef<InventoryColumn>[] = [
     {
       id: 'select',
+      // Selection has no action yet, so phones give its width to the row.
+      meta: { className: 'hidden md:table-cell' },
       header: ({ table }) => (
         <Checkbox
           checked={
@@ -51,7 +66,16 @@ export const getInventoryColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Item' />
       ),
-      cell: ({ row }) => <div>{row.getValue('name')}</div>,
+      cell: ({ row }) => (
+        <div className='break-words'>
+          {row.getValue('name')}
+          {/* Phone: units and purchase price sit under the name, as their own columns are hidden there. */}
+          <p className='text-muted-foreground mt-1 text-xs md:hidden'>
+            {row.original.units} · Purchase{' '}
+            {currencyFormat(row.original.purchasePrice)}
+          </p>
+        </div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },
@@ -60,6 +84,7 @@ export const getInventoryColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Units' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => <div>{row.getValue('units')}</div>,
       enableSorting: true,
       enableHiding: true,
@@ -69,9 +94,8 @@ export const getInventoryColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Quantity' />
       ),
-      cell: ({ row }) => {
-        return <div>{row.getValue('quantity')}</div>;
-      },
+      meta: { className: 'hidden md:table-cell' },
+      cell: ({ row }) => <StockCell item={row.original} />,
       enableSorting: true,
       enableHiding: true,
     },
@@ -80,7 +104,12 @@ export const getInventoryColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Purchase Price' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('purchasePrice')}</div>,
+      meta: { className: 'hidden md:table-cell' },
+      cell: ({ row }) => (
+        <div className='whitespace-nowrap'>
+          {currencyFormat(row.getValue<number>('purchasePrice'))}
+        </div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },
@@ -89,13 +118,29 @@ export const getInventoryColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Sales Price' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('sellingPrice')}</div>,
+      cell: ({ row }) => (
+        <div className='whitespace-nowrap text-right md:text-left'>
+          {currencyFormat(row.getValue<number>('sellingPrice'))}
+          <p
+            className={cn(
+              'text-muted-foreground mt-1 text-xs md:hidden',
+              row.original.quantity < 0 && 'text-destructive'
+            )}
+          >
+            {formatStockLeft(row.original.quantity, row.original.units)}
+          </p>
+        </div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },
     {
       id: 'actions',
-      header: () => <div className='text-right'>Actions</div>,
+      header: () => (
+        <div className='text-right'>
+          <span className='sr-only md:not-sr-only'>Actions</span>
+        </div>
+      ),
       cell: ({ row }) => {
         const customer = row.original;
 

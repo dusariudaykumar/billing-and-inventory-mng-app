@@ -8,7 +8,8 @@ import { PortalHost } from '@rn-primitives/portal';
 import { useResolveClassNames } from 'uniwind';
 import { DataProvider } from '@/data/provider';
 import { useSession } from '@/data/session';
-import { stackToaster, Toaster } from '@/ui/toaster';
+import { FontScaleProvider } from '@/ui/font-scale';
+import { Toaster } from '@/ui/toaster';
 
 // @gorhom/bottom-sheet passes web-only hook dependencies; the debug banner then covers the tab bar and sheet footers.
 LogBox.ignoreLogs(['Dependencies should only be used on the web']);
@@ -25,7 +26,8 @@ export default function RootLayout() {
   } as const;
   return (
     <GestureHandlerRootView className='flex-1'>
-      <StatusBar style='dark' />
+      <StatusBar style='auto' />
+      <FontScaleProvider>
       <DataProvider>
         <Stack
           screenOptions={{
@@ -45,7 +47,6 @@ export default function RootLayout() {
               name='bill/saved'
               options={{ gestureEnabled: false }}
             />
-            <Stack.Screen name='bill/collect' />
             <Stack.Screen name='bills/[id]/edit' />
             <Stack.Screen name='bills/[id]/pay' />
             <Stack.Screen name='bills/[id]/send' />
@@ -63,9 +64,9 @@ export default function RootLayout() {
           </Stack.Protected>
         </Stack>
         <Toaster />
-        <Toaster id={stackToaster} />
         <PortalHost />
       </DataProvider>
+      </FontScaleProvider>
     </GestureHandlerRootView>
   );
 }

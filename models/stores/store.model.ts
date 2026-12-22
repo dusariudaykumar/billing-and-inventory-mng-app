@@ -28,6 +28,13 @@ const storeSchema = new mongoose.Schema<IStoreDoc, IStoreModel>(
       required: false,
       default: true,
     },
+    // Only written, by bill saves, so that two saves of one store conflict and are retried one after the other.
+    billNumberLock: {
+      type: Number,
+      required: false,
+      default: 0,
+      select: false,
+    },
   },
   {
     timestamps: true,

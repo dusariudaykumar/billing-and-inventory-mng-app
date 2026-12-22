@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from 'react';
 import { toPaise } from '@/format';
 import type {
   Customer,
@@ -9,6 +8,7 @@ import type {
   Item,
 } from '@/data/types';
 import type { PriceChangeInput } from './after-save';
+import { keepsSavedLines, keepsSavedMoney } from './saved-money';
 
 // Money in the draft is whole paise, so totals never drift by a rounding step.
 export type StockSnapshot = Pick<
@@ -31,8 +31,12 @@ export type StockLine = LineBase & {
   makeUsual: boolean;
   removedFromStock?: string;
 };
-export type ServiceLine = LineBase & { kind: 'service'; itemId?: string };
-export type Line = StockLine | ServiceLine;
+// Both are saved as the web's custom lines (isCustomService); a Service has quantity 0 and costs its price.
+export type CustomLine = LineBase & {
+  kind: 'custom' | 'service';
+  itemId?: string;
+};
+export type Line = StockLine | CustomLine;
 
 export type BillCustomer = {
   id: string;
@@ -58,6 +62,9 @@ export type BillMode =
       invoiceId: string;
       updatedAt: string;
       customerPaid: number;
+      // As the server sent them: the total in rupees, the discount in paise.
+      savedTotalAmount: number;
+      savedDiscount: number;
       savedLineCount: number;
       // Quantity of each stock item the saved bill already took, so the stock note counts it back.
       savedQuantities: Record<string, number>;
@@ -82,6 +89,7 @@ export function emptyDraft(): Draft {
 // Whole paise times whole grams (or thousandths of a piece), so ₹399 × 0.205 is ₹81.80, not ₹81.79.
 export function lineAmount(line: Line) {
   if (line.saved) return toPaise(line.saved.amount);
+  if (line.kind === 'service') return line.price;
   return Math.round((line.price * Math.round(line.quantity * 1000)) / 1000);
 }
 
@@ -91,6 +99,17 @@ export function subtotal(lines: Line[]) {
 
 export function total(draft: Draft) {
   return subtotal(draft.lines) - draft.discount;
+}
+
+/** The total in paise that the save keeps, which is what the screen shows. */
+export function billTotal(draft: Draft, mode: BillMode) {
+  return keepsSavedMoney(draft, mode)
+    ? toPaise(mode.savedTotalAmount)
+    : total(draft);
+}
+
+export function billSubtotal(draft: Draft, mode: BillMode) {
+  return billTotal(draft, mode) + draft.discount;
 }
 
 export function changeLine<T extends Line>(
@@ -162,17 +181,9 @@ export function toInvoiceLines(lines: Line[]): InvoiceLine[] {
         sellingPrice: line.price / 100,
         amount: lineAmount(line) / 100,
         discount: 0,
-        isCustomService: line.kind === 'service',
+        isCustomService: line.kind !== 'stock',
       }
   );
-}
-
-export function nextInvoiceNumber(last: string | undefined) {
-  if (last === undefined) return '1';
-  const match = /^(.*?)(\d+)$/.exec(last.trim());
-  if (!match) return null;
-  const [, prefix, digits] = match;
-  return prefix + String(Number(digits) + 1).padStart(digits.length, '0');
 }
 
 export type CreatePayload = InvoiceInput & { clientRequestId: string };
@@ -201,6 +212,7 @@ export function editPayload(
   mode: Extract<BillMode, { kind: 'edit' }>
 ) {
   const fields = {
+    clientRequestId: newKey(),
     id: mode.invoiceId,
     updatedAt: mode.updatedAt,
     invoiceNumber,
@@ -209,14 +221,13 @@ export function editPayload(
     discount: draft.discount / 100,
     vehicleNumber: draft.vehicleNumber.trim() || null,
     notes: draft.notes.trim(),
-    totalAmount: total(draft) / 100,
+    totalAmount: keepsSavedMoney(draft, mode)
+      ? mode.savedTotalAmount
+      : total(draft) / 100,
   };
-  const itemsChanged =
-    draft.lines.length !== mode.savedLineCount ||
-    draft.lines.some((line) => !line.saved);
-  return itemsChanged
-    ? { ...fields, items: toInvoiceLines(draft.lines) }
-    : fields;
+  return keepsSavedLines(draft.lines, mode)
+    ? fields
+    : { ...fields, items: toInvoiceLines(draft.lines) };
 }
 
 export function customerFromRecord(customer: Customer): BillCustomer {
@@ -258,7 +269,11 @@ export function draftFromInvoice(invoice: Invoice): {
       saved: item,
     };
     return item.isCustomService
-      ? { ...base, kind: 'service', itemId: String(item.itemId) }
+      ? {
+          ...base,
+          kind: item.quantity === 0 ? 'service' : 'custom',
+          itemId: String(item.itemId),
+        }
       : {
           ...base,
           kind: 'stock',
@@ -297,76 +312,28 @@ export function draftFromInvoice(invoice: Invoice): {
       invoiceId: invoice._id,
       updatedAt: invoice.updatedAt,
       customerPaid: invoice.customerPaid,
+      savedTotalAmount: invoice.totalAmount,
+      savedDiscount: toPaise(invoice.discount ?? 0),
       savedLineCount: lines.length,
       savedQuantities,
     },
   };
 }
 
-// The unsaved new bill lives here, so leaving the screen or a failed Generate never loses it.
-// One clientRequestId belongs to one send of these exact details. While its result is
-// unknown the details stay frozen; a later save with other details gets a new key.
+// The unsaved new bill of each user and store, also kept on the phone so an app close loses nothing.
+// One clientRequestId belongs to one send of these details; while its result is unknown they stay frozen.
 export type CreateAttempt = {
   payload: CreatePayload;
+  changes: PriceChangeInput[];
+};
+export type EditAttempt = {
+  payload: ReturnType<typeof editPayload>;
   changes: PriceChangeInput[];
 };
 export type NewBill = {
   id: string;
   draft: Draft;
   attempt: CreateAttempt | null;
+  // The date the bill started with; a different invoiceDate means the worker set it.
+  automaticDate: string;
 };
-const newBills = new Map<string, NewBill>();
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function publish(storeId: string, next: NewBill | null) {
-  if (next) newBills.set(storeId, next);
-  else newBills.delete(storeId);
-  listeners.forEach((listener) => listener());
-}
-
-export function useNewBill(storeId: string) {
-  return useSyncExternalStore(subscribe, () => newBills.get(storeId) ?? null);
-}
-
-export function hasUnsavedBill(storeId: string) {
-  const bill = newBills.get(storeId);
-  return (
-    !!bill &&
-    (bill.attempt !== null ||
-      bill.draft.lines.length > 0 ||
-      bill.draft.customer !== null)
-  );
-}
-
-export function startNewBill(storeId: string) {
-  publish(storeId, { id: newKey(), draft: emptyDraft(), attempt: null });
-}
-
-export function updateNewBill(
-  storeId: string,
-  update: (draft: Draft) => Draft
-) {
-  const bill = newBills.get(storeId);
-  if (!bill) throw new Error('There is no new bill for this store.');
-  if (bill.attempt)
-    throw new Error('This bill is being saved and cannot change now.');
-  publish(storeId, { ...bill, draft: update(bill.draft) });
-}
-
-export function setCreateAttempt(
-  storeId: string,
-  attempt: CreateAttempt | null
-) {
-  const bill = newBills.get(storeId);
-  if (!bill) throw new Error('There is no new bill for this store.');
-  publish(storeId, { ...bill, attempt });
-}
-
-export function clearNewBill(storeId: string) {
-  publish(storeId, null);
-}

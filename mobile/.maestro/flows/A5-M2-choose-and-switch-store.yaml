@@ -39,9 +39,9 @@ onFlowStart:
     timeout: 20000
 - assertVisible: "Bills, stock and customers are kept separate for each store. You can switch any time from Home."
 - assertVisible: "Pedda Amberpet"
-- assertVisible: "(?i).*code SRD-01.*"
+- assertVisible: "(?i).*code SRD-.?01.*"
 - assertVisible: "Srikakulam"
-- assertVisible: "(?i).*code SRD-02.*"
+- assertVisible: "(?i).*code SRD-.?02.*"
 - takeScreenshot: A5-picker
 - tapOn: "Pedda Amberpet"
 - extendedWaitUntil:

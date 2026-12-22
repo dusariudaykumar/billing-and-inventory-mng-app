@@ -9,7 +9,7 @@ Redroid phone ──adb reverse──> netctl.mjs proxy (3421) ──> backend n
                                 netctl.mjs control (3521): network modes, Mongo pause, update file, reset
 ```
 
-- `reset.sh --fresh` wipes the database, runs `$SRD_TOOLS/seed.mjs`, saves a snapshot (`mongodump`) and writes `.state/expected.env` (values that depend on today's date: today's bills, this month, day headers, bill dates, next invoice number).
+- `reset.sh --fresh` wipes the database, runs `$SRD_TOOLS/seed.mjs` with the Mongo container (sign-up needs a signed-in user, so the first user goes straight into Mongo), saves a snapshot (`mongodump`) and writes `.state/expected.env` (values that depend on today's date: today's bills, this month, day headers, bill dates, next invoice number).
 - Every flow starts with `scripts/reset.js`, which asks netctl to run `reset.sh`: it restores the snapshot (about 2 s), turns the network back to normal, clears the app's data, sets the phone to India time and keeps the `adb reverse` ports.
 - `scripts/act.js` is what flows call for things a user cannot do from the phone: cut the network (`net-down`), lose a reply after the server saved (`net-dropreply`), make the server answer 401 (`net-badtoken`) or 503 (`mongo-pause`), change data "on another device" (`rename-item`, `reprice-item`, `note-bill`, `delete-bill`, `delete-item`), and check the server after a step (`assert-stock`, `assert-bill-count`, …).
 - `checks/D1-apk-abis.sh <apk>` and `checks/X5-hermes-bundle.sh <apk>` check the APK file itself.
@@ -72,7 +72,7 @@ Two differences from a test APK:
 - Act like a shop worker: tap visible text, type plain values, assert what the screen shows. Use `copy.md` wording and seed values; add new sentences to `copy.md` in the same change.
 - Wait with `extendedWaitUntil` (never `sleep`); scroll with `scrollUntilVisible`.
 - Test at both screen sizes: 640 dp tall (`wm size 720x1280; wm density 320`, the Redroid default) and 914 dp (`wm size 1080x2400; wm density 420`). Before each check or tap on something that can be below the fold, `scrollUntilVisible` that element itself, not one above it: Maestro counts a node that only peeks above a footer or tab bar as visible, so the things under it stay off screen. Sheet buttons (`Update line`, `Done`, `Save …`) too: at 640 dp they are below the fold.
-- After typing into a search box, pick the result with a relation, for example `below: "Stock matching .*"`: the search box holds the typed text and is the first match.
+- After typing into a search box, pick the result by a label only the result has, for example the `Add <item name>` button: the search box holds the typed text and is the first match.
 - To empty a filled field use `subflows/clear-field.yaml`: `eraseText` deletes only before the cursor, and a tap puts the cursor where it lands.
 - Text selectors match the whole text of a node. Where the app draws two pieces in one text (`₹1,900 × 2 · new usual price`), match with `.*` or allow both forms (`6( pcs)?`).
 - Text selectors are regular expressions: escape `? . ( ) +` as `\\?` in YAML double quotes.

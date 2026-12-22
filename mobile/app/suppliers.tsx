@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,28 +12,64 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
+import { isResultUnknown } from '@/data/api-error';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Supplier } from '@/data/types';
 import { Avatar } from '@/customers/avatar';
 import { displayPhone } from '@/customers/contact';
 import { SupplierSheet } from '@/suppliers/supplier-sheet';
 import { CardRow } from '@/ui/card-row';
-import { ConfirmDelete } from '@/ui/confirm-delete';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { ListRow } from '@/ui/list';
 import { SearchBox, useSearch } from '@/ui/search';
 import { SafeAreaView } from '@/ui/tab-screen';
-import { overHeader, useToastAfterSheet } from '@/ui/toaster';
+import { useToastAboveControl, useToastAfterSheet } from '@/ui/toaster';
 
 const List = withUniwind(FlashList) as typeof FlashList;
+
+/** The whole business name; the phone first on the line under it, as it tells two suppliers apart for sure. */
+function SupplierRow({
+  supplier,
+  onPress,
+}: {
+  supplier: Supplier;
+  onPress: () => void;
+}) {
+  const detail = [
+    displayPhone(supplier.contactDetails?.phone ?? ''),
+    supplier.name,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <Pressable
+      accessibilityRole='button'
+      onPress={onPress}
+      android_ripple={{ color: '#80808033' }}
+      className='bg-card min-h-[66px] flex-row items-center gap-3 px-4 py-3'
+    >
+      <Avatar name={supplier.companyName} />
+      <View className='min-w-0 flex-1 gap-0.5'>
+        <Text variant='label'>{supplier.companyName}</Text>
+        {!!detail && (
+          <Text variant='hint' numberOfLines={1}>
+            {detail}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
 
 /** Which sheet is open: none, a new supplier, or an existing one to edit. */
 type Editing = { supplier?: Supplier } | null;
 
+const fabSpaceBelow = 16;
+
 export default function Suppliers() {
   const [editing, setEditing] = useState<Editing>(null);
-  const [deleting, setDeleting] = useState<Supplier | null>(null);
   const [failedDelete, setFailedDelete] = useState<Supplier | null>(null);
   const insets = useSafeAreaInsets();
+  const placeToastAbove = useToastAboveControl(fabSpaceBelow);
   const toastAfterSheet = useToastAfterSheet(!!editing);
   const search = useSearch();
   const list = useRef<FlashListRef<Supplier>>(null);
@@ -42,7 +78,9 @@ export default function Suppliers() {
   }, [search.search]);
 
   const query = api.useSuppliersInfiniteQuery({ search: search.search });
+  useReloadOnReturn(query.refetch);
   const [remove, removed] = api.useDeleteSupplierMutation();
+  const deleteSent = useRef(false);
   const { data, currentData, error, isFetching, isFetchingNextPage } = query;
   const rows = data?.pages.flatMap((page) => page.suppliers) ?? [];
   const pending = search.typing || (isFetching && !currentData);
@@ -55,11 +93,13 @@ export default function Suppliers() {
   }
 
   async function confirmDelete(supplier: Supplier) {
-    setDeleting(null);
+    if (deleteSent.current) return;
+    deleteSent.current = true;
     setFailedDelete(null);
     const result = await remove(supplier._id);
+    deleteSent.current = false;
     if (result.error) setFailedDelete(supplier);
-    else toast('Supplier deleted.', overHeader);
+    else toast('Supplier deleted.');
   }
 
   return (
@@ -92,7 +132,11 @@ export default function Suppliers() {
         )}
         {removed.error && failedDelete && (
           <ErrorCard
-            error={removed.error}
+            error={{
+              message: isResultUnknown(removed.error)
+                ? `Could not confirm that ${failedDelete.companyName} was deleted. ${removed.error.message}`
+                : `${failedDelete.companyName} was not deleted. ${removed.error.message}`,
+            }}
             retry={() => void confirmDelete(failedDelete)}
           />
         )}
@@ -114,15 +158,8 @@ export default function Suppliers() {
         ItemSeparatorComponent={Separator}
         renderItem={({ item, index }) => (
           <CardRow first={index === 0} last={index === rows.length - 1}>
-            <ListRow
-              title={item.companyName}
-              subtitle={[
-                item.name,
-                displayPhone(item.contactDetails?.phone ?? ''),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              leading={<Avatar name={item.companyName} />}
+            <SupplierRow
+              supplier={item}
               onPress={() => setEditing({ supplier: item })}
             />
           </CardRow>
@@ -137,11 +174,7 @@ export default function Suppliers() {
               onPress={search.clear}
             />
           ) : (
-            <EmptyState
-              message='No suppliers yet.'
-              label='Add supplier'
-              onPress={() => setEditing({})}
-            />
+            <EmptyState message='No suppliers yet.' />
           )
         }
         ListFooterComponent={
@@ -153,7 +186,11 @@ export default function Suppliers() {
           </View>
         }
       />
-      <View className='absolute right-4' style={{ bottom: insets.bottom + 16 }}>
+      <View
+        onLayout={placeToastAbove}
+        className='absolute right-4'
+        style={{ bottom: insets.bottom + fabSpaceBelow }}
+      >
         <Button size='fab' onPress={() => setEditing({})}>
           <Icon as={Plus} size={22} className='text-primary-foreground' />
           <Text numberOfLines={1}>Add supplier</Text>
@@ -163,22 +200,14 @@ export default function Suppliers() {
         <SupplierSheet
           key={editing.supplier?._id ?? 'new'}
           supplier={editing.supplier}
-          onSaved={() => toastAfterSheet('Supplier saved.', overHeader)}
+          onSaved={() => toastAfterSheet('Supplier saved.')}
           onDelete={(supplier) => {
             setEditing(null);
-            setDeleting(supplier);
+            void confirmDelete(supplier);
           }}
           onClose={() => setEditing(null)}
         />
       )}
-      <ConfirmDelete
-        open={!!deleting}
-        thing='supplier'
-        title={'Delete ' + (deleting?.companyName ?? '') + '?'}
-        description='They leave the Suppliers list. You cannot undo this.'
-        onCancel={() => setDeleting(null)}
-        onConfirm={() => deleting && void confirmDelete(deleting)}
-      />
     </SafeAreaView>
   );
 }

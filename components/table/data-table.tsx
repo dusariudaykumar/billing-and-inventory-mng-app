@@ -53,6 +53,10 @@ interface Props<T extends object> {
   emptyState?: React.ReactNode;
 }
 
+// A column may set meta.className, for example to hide it on a phone where another cell shows its value.
+const columnClassName = (columnDef: { meta?: unknown }) =>
+  (columnDef.meta as { className?: string } | undefined)?.className;
+
 export const DataTable = <T extends object>({
   columns,
   data,
@@ -90,7 +94,10 @@ export const DataTable = <T extends object>({
                   return (
                     <TableHead
                       key={header.id}
-                      className='sticky top-0 bg-white'
+                      className={cn(
+                        'sticky top-0 bg-white',
+                        columnClassName(header.column.columnDef)
+                      )}
                     >
                       {header.isPlaceholder
                         ? null
@@ -112,7 +119,10 @@ export const DataTable = <T extends object>({
                   data-state={row.getIsSelected() && 'selected'}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell
+                      key={cell.id}
+                      className={columnClassName(cell.column.columnDef)}
+                    >
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext()
@@ -133,8 +143,8 @@ export const DataTable = <T extends object>({
           </TableBody>
         </Table>
       </div>
-      <div className='flex items-center justify-end space-x-2 px-4 py-2'>
-        <div className='text-muted-foreground flex-1 text-sm'>
+      <div className='flex items-center justify-between gap-2 px-2 py-2 sm:px-4'>
+        <div className='text-muted-foreground whitespace-nowrap text-sm'>
           Showing: {data.length} of {totalCount}
         </div>
         <div className='flex justify-end'>

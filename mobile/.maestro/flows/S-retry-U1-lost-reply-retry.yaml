@@ -12,12 +12,12 @@ onFlowStart:
 - tapOn: "Button bit 38 mm"
 - extendedWaitUntil: { visible: "In stock", timeout: 15000 }
 - tapOn: "Add stock"
-- extendedWaitUntil: { visible: "Button bit 38 mm · 6 pcs now", timeout: 15000 }
+- extendedWaitUntil: { visible: "6 pcs in stock now", timeout: 15000 }
 - tapOn: "\\+5"
 - runScript: { file: ../scripts/act.js, env: { ACTION: net-dropreply } }
 - tapOn: "Save"
 - extendedWaitUntil: { visible: "Retry", timeout: 30000 }
-- assertVisible: "Could not reach the server. Check your connection."
+- assertVisible: "Changes not confirmed\\. Could not reach the server\\. Check your connection and try again\\. Retry checks it and never changes the stock twice\\."
 # The screen under the sheet may show its own load error; count only the sheet's Retry buttons.
 - assertNotVisible: { text: "Retry", index: 1, below: "Remove" }
 - assertVisible: { id: "input-quantity", text: "5" }

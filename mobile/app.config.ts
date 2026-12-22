@@ -37,14 +37,14 @@ const config: ExpoConfig = {
   name: test ? 'SRD Test' : 'SRD Billing',
   slug: 'srd',
   scheme: test ? 'srd-test' : 'srd',
-  version: '1.0.0',
+  version: '1.1.0',
   platforms: ['android'],
   orientation: 'portrait',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
   android: {
     package: test ? 'in.srd.billing.test' : 'in.srd.billing',
-    versionCode: 1,
+    versionCode: 2,
     permissions: updateUrl
       ? ['android.permission.REQUEST_INSTALL_PACKAGES']
       : [],
@@ -69,6 +69,8 @@ const config: ExpoConfig = {
         android: {
           usesCleartextTraffic: test,
           buildArchs: test ? ['x86_64'] : ['arm64-v8a', 'x86_64'],
+          // Android 11+ hides other apps unless listed; the WhatsApp send checks which ones are installed.
+          manifestQueries: { package: ['com.whatsapp', 'com.whatsapp.w4b'] },
         },
       },
     ],
@@ -78,6 +80,10 @@ const config: ExpoConfig = {
         image: './assets/splash-icon.png',
         imageWidth: 180,
         backgroundColor: '#F4F4F0',
+        dark: {
+          image: './assets/splash-icon-dark.png',
+          backgroundColor: '#101418',
+        },
       },
     ],
     [
@@ -90,6 +96,9 @@ const config: ExpoConfig = {
         ],
       },
     ],
+    './plugins/with-prepared-text-layout.js',
+    './plugins/with-display-config-changes.js',
+    './plugins/with-night-mode-navigation-bar.js',
   ],
 };
 

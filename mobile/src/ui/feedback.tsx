@@ -1,30 +1,73 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useIsFocused } from 'expo-router';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
-import { conflict } from '@/data/api';
+import { isChangedElsewhere } from '@/data/api-error';
+import { claimErrorSignal, isNewFailure, type Failure } from './error-signal';
+
+/** The one error vibration of an outage; error cards that show it soon after stay silent. */
+function signalFailure(failure: Failure) {
+  if (claimErrorSignal(failure, Date.now()))
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+}
+
+// A dialog portaled to the app root sits outside every screen, where useIsFocused throws; it is in view.
+function useIsInView() {
+  try {
+    return useIsFocused();
+  } catch {
+    return true;
+  }
+}
 
 export function ErrorCard({
   error,
   retry,
+  isAutomatic,
 }: {
-  error: { message?: string };
+  /** Keep the request's status when the message is rewritten, so one outage vibrates once. */
+  error: { status?: unknown; message?: string; code?: string };
   // Leave out for a refusal that the same request would only get again.
   retry?: () => void;
+  /** For work the worker did not start, such as a background check: it vibrates only when Retry fails again. */
+  isAutomatic?: boolean;
 }) {
+  const message = error.message || 'Could not finish this. Try again.';
+  const signalledMessage = useRef<string | null>(null);
+  const retried = useRef(false);
+  const isInView = useIsInView();
+  // A refetch gives a new error object with the same message; only a new failure on the screen in view vibrates.
   useEffect(() => {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-  }, [error]);
+    const isNew = isNewFailure({
+      signalledMessage: signalledMessage.current,
+      message,
+      retried: retried.current,
+    });
+    const wasRetried = retried.current;
+    signalledMessage.current = message;
+    retried.current = false;
+    if (!isNew || !isInView || (isAutomatic && !wasRetried)) return;
+    if (wasRetried) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    else signalFailure({ status: error.status, message });
+  }, [error, message, isInView, isAutomatic]);
   return (
     <View className='bg-rose flex-row items-center gap-3 rounded-2xl p-3.5'>
       <Text accessibilityLiveRegion='polite' className='text-destructive flex-1'>
-        {error.message || 'The request failed. Please try again.'}
+        {message}
       </Text>
-      {retry && error.message !== conflict && (
-        <Button variant='secondary' size='sm' onPress={retry}>
+      {retry && !isChangedElsewhere(error) && (
+        <Button
+          variant='secondary'
+          size='sm'
+          onPress={() => {
+            retried.current = true;
+            retry();
+          }}
+        >
           <Text>Retry</Text>
         </Button>
       )}
@@ -32,21 +75,24 @@ export function ErrorCard({
   );
 }
 
+/** Leave out label and onPress when the screen's floating button already does that action. */
 export function EmptyState({
   message,
   label,
   onPress,
 }: {
   message: string;
-  label: string;
-  onPress: () => void;
+  label?: string;
+  onPress?: () => void;
 }) {
   return (
     <Card className='gap-4 p-5'>
       <Text>{message}</Text>
-      <Button onPress={onPress}>
-        <Text>{label}</Text>
-      </Button>
+      {label && onPress && (
+        <Button onPress={onPress}>
+          <Text>{label}</Text>
+        </Button>
+      )}
     </Card>
   );
 }

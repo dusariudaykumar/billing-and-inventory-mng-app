@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "C3 Customer detail: phone, call, WhatsApp, owes total, reminder message, totals, bills with dues with Take payment, paid bills, new bill for them"
+name: "C3 Customer detail: phone, call, WhatsApp, owes total, reminder button with no message preview, totals, bills with dues with Take payment, paid bills, new bill for them"
 tags: [u4b, customers]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -9,7 +9,7 @@ onFlowStart:
     env:
       STORE: "Pedda Amberpet"
 - tapOn: "Customers"
-- tapOn: "All · 12"
+- tapOn: "All, 12"
 - tapOn: "Name or phone number"
 - inputText: "Gopal"
 - extendedWaitUntil:
@@ -26,7 +26,7 @@ onFlowStart:
 - assertVisible: "₹9,170"
 - assertVisible: "on 3 bills · oldest from ${S1_DATE_0011}"
 - assertVisible: "Send reminder on WhatsApp"
-- assertVisible: ".*Namaste\\. ₹9,170 is pending on 3 bills at SRD Pedda Amberpet\\. Please pay when you can\\..*"
+- assertNotVisible: "Message:.*"
 - assertVisible: "Business"
 - assertVisible: "₹26,870"
 - assertVisible: "₹17,700"
@@ -34,32 +34,49 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Bills with dues"
 - scrollUntilVisible:
-    element: "#0011 · ${S1_DATE_0011}"
-- assertVisible: "#0020 · ${S1_DATE_0020}"
-- assertVisible: ".*₹320.*not paid.*"
-- assertVisible: "#0019 · ${S1_DATE_0019}"
-- assertVisible: ".*₹6,650.*₹3,950 due.*"
-- assertVisible: ".*₹8,100.*₹4,900 due.*"
+    element: "#0011"
+    centerElement: true
+- assertVisible:
+    text: "${S1_DATE_0011}"
+    rightOf: "#0011"
+- assertVisible:
+    text: "${S1_DATE_0020}"
+    rightOf: "#0020"
+- assertVisible: "Not paid"
+- assertVisible: "· Bill ₹320"
+- assertVisible:
+    text: "${S1_DATE_0019}"
+    rightOf: "#0019"
+- assertVisible: "₹3,950 due"
+- assertVisible: "of ₹6,650"
+- assertVisible: "₹4,900 due"
+- assertVisible: "of ₹8,100"
+# Centred, so the tap does not land on the fixed button bar under the list.
 - scrollUntilVisible:
-    element: "#0022 · ${S1_DATE_0022}"
+    element: "#0022, ${S1_DATE_0022} · 3 items, ₹11,800, Paid"
+    centerElement: true
 - assertVisible: "Paid bills"
-- assertVisible: "Last 10 shown"
+# Gopal has one paid bill; copy.md shows the count line only when more are paid than shown.
+- assertNotVisible: "Last.*shown"
 - assertVisible: "₹11,800"
 - takeScreenshot: C3-bills
-- tapOn: "#0022 · ${S1_DATE_0022}"
+- tapOn: "#0022, ${S1_DATE_0022} · 3 items, ₹11,800, Paid"
 - extendedWaitUntil:
     visible: "Bill #0022"
     timeout: 15000
 - back
 - scrollUntilVisible:
-    element: "#0020 · ${S1_DATE_0020}"
+    element: "#0020"
     direction: UP
 - tapOn:
     text: "Take payment"
     index: 0
 - extendedWaitUntil:
-    visible: "Invoice #0020 · Gopal Drilling"
+    visible: "Invoice #0020"
     timeout: 15000
+- assertVisible:
+    text: "Gopal Drilling"
+    below: "Invoice #0020"
 - back
 - scrollUntilVisible:
     element: "New bill"
@@ -73,7 +90,7 @@ onFlowStart:
     env:
       QUERY: "Drill rod 6"
       ITEM: "Drill rod 6 ft"
-- tapOn: "Next: customer"
+- tapOn: "Next"
 - extendedWaitUntil:
-    visible: "Already owes ₹9,170"
+    visible: "Already owes.₹9,170"
     timeout: 10000

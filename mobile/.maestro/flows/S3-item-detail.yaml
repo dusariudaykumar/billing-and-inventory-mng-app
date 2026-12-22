@@ -21,7 +21,7 @@ onFlowStart:
 - assertVisible: "Running low"
 - assertVisible: "6( pcs)?"
 - assertVisible: "(6 )?pcs"
-- assertVisible: "Items below 10 show on Home under Running low."
+- assertVisible: "Items below 10 show on Home under Running.low\\."  # no-break space in "Running low"
 - assertVisible: "Add stock"
 - assertVisible: "Remove"
 - scrollUntilVisible:
@@ -37,11 +37,16 @@ onFlowStart:
     element: "₹1,120"
 - assertVisible: "₹1,120"
 - scrollUntilVisible:
-    element: "Profit per piece"
-- assertVisible: "Profit per piece"
+    element: "Profit per.piece"
+- assertVisible: "Profit per.piece"
 - scrollUntilVisible:
-    element: "₹330 · 23%"
-- assertVisible: "₹330 · 23%"
+    element: "23%"
+- assertVisible:
+    text: "₹330"
+    rightOf: "Profit per.piece"
+- assertVisible:
+    text: "23%"
+    below: "₹330"
 - scrollUntilVisible:
     element: "Stock value at buying price"
 - assertVisible: "Stock value at buying price"
@@ -51,9 +56,6 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Delete item"
 - assertVisible: "Delete item"
-- scrollUntilVisible:
-    element: "Old bills keep their lines"
-- assertVisible: "Old bills keep their lines"
 - takeScreenshot: S3-item
 - back
 - tapOn:
@@ -77,10 +79,10 @@ onFlowStart:
     element: "Delete item"
 - tapOn: "Delete item"
 - extendedWaitUntil:
-    visible: "Delete Grinding cup\\?"
+    visible: "Delete item\\?"
     timeout: 5000
-- assertVisible: "Old bills keep their lines."
-- tapOn: "Keep item"
+- assertVisible: "Old bills keep their lines. You cannot undo this."
+- tapOn: "Cancel"
 - assertVisible: "In stock"
 - tapOn: "Delete item"
 - tapOn:
@@ -102,4 +104,4 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Grinding cup"
     timeout: 15000
-- assertVisible: "₹650 × 1.*"
+- assertVisible: "₹650.×.1.*"

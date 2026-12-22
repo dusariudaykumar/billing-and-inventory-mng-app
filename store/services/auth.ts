@@ -17,7 +17,7 @@ export const authApi = createApi({
         body: payload,
       }),
     }),
-    signup: builder.mutation<
+    addUser: builder.mutation<
       UserAPIResponse,
       { name: string; email: string; password: string }
     >({
@@ -41,5 +41,5 @@ export const {
   useLogoutMutation,
   useVerifyUserQuery,
   useLazyVerifyUserQuery,
-  useSignupMutation,
+  useAddUserMutation,
 } = authApi;

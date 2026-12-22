@@ -10,11 +10,11 @@ onFlowStart:
       STORE: "Pedda Amberpet"
 - tapOn: "Stock"
 - extendedWaitUntil:
-    visible: "16 items are running low"
+    visible: "16 items are running.low"
     timeout: 15000
 - assertVisible: "Air filter element"
 - assertVisible: "₹1,650 each"
-- assertVisible: "8 left"
+- assertVisible: "8 pcs left"
 - assertVisible: "Drill grease"
 - assertVisible: "29 KG"
 - takeScreenshot: S1-stock
@@ -25,7 +25,11 @@ onFlowStart:
 - assertNotVisible: "Drill grease"
 - scrollUntilVisible:
     element: "Coupling sleeve R32"
-- assertVisible: "0 left"
+    centerElement: true
+# copy.md: a row at zero says Out.
+- assertVisible:
+    text: "Out"
+    below: "Coupling sleeve R32"
 - tapOn: "Show all"
 - tapOn: "Search stock"
 - inputText: "grinding"

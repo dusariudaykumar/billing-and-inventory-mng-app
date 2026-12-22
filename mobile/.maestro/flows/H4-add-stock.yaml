@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "H4 Add stock on a Running low row opens Change stock; All stock opens the low-stock list"
+name: "H4 Add stock on a Running low row opens Change stock; All stock opens the complete Stock list"
 tags: [u4a, home, stock]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -11,13 +11,12 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Coupling sleeve R32"
     centerElement: true
-- tapOn:
-    text: "Add stock"
-    index: 0
+# The row itself opens Change stock; it has no "Add stock" label.
+- tapOn: "Coupling sleeve R32"
 - extendedWaitUntil:
     visible: "Change stock"
     timeout: 10000
-- assertVisible: "Coupling sleeve R32 · 0 pcs now"
+- assertVisible: "0 pcs in stock now"
 - tapOn: "\\+5"
 - assertVisible: "5 pcs"
 - assertVisible: "after saving"
@@ -34,10 +33,15 @@ onFlowStart:
       QUANTITY: "5"
 - tapOn: "All stock"
 - extendedWaitUntil:
-    visible: "16 items are running low"
+    visible: "16 items are running.low"
     timeout: 15000
-- assertVisible: "Show all"
-- assertNotVisible: "Button bit 45 mm"
+- assertNotVisible: "Show all"
+# Row 24 of 25: an injected swipe on Redroid has no fling, so the walk down takes longer than the 20 s default.
+- scrollUntilVisible:
+    element: "Button bit 45 mm"
+    timeout: 60000
 - scrollUntilVisible:
     element: "Coupling sleeve R32"
+    direction: UP
     centerElement: true
+    timeout: 60000

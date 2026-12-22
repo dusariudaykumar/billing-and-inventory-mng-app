@@ -16,7 +16,8 @@ import {
 import logger from '@/lib/logger';
 import { useLogoutMutation } from '@/store/services/auth';
 
-import { ChevronsUpDown, LogOut } from 'lucide-react';
+import { ChevronsUpDown, LogOut, UserPlus } from 'lucide-react';
+import Link from 'next/link';
 
 export function NavUser({
   user,
@@ -45,18 +46,19 @@ export function NavUser({
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size='lg'
-              className='data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground'
+              className='data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-auto min-h-12'
             >
               <Avatar className='h-8 w-8 rounded-lg'>
                 <AvatarFallback className='rounded-lg'>
                   {user?.name?.slice(0, 2).toLocaleUpperCase()}
                 </AvatarFallback>
               </Avatar>
-              <div className='grid flex-1 text-left text-sm leading-tight'>
-                <span className='truncate font-semibold capitalize'>
+              {/* The menu button cuts its last span; a wrapping div keeps a long name and email whole. */}
+              <div className='grid min-w-0 flex-1 text-left text-sm leading-tight'>
+                <span className='break-words font-semibold capitalize'>
                   {user?.name}
                 </span>
-                <span className='truncate text-xs'>{user?.email}</span>
+                <span className='break-all text-xs'>{user?.email}</span>
               </div>
               <ChevronsUpDown className='ml-auto size-4' />
             </SidebarMenuButton>
@@ -83,6 +85,12 @@ export function NavUser({
               </div>
             </DropdownMenuLabel> */}
             {/* <DropdownMenuSeparator /> */}
+            <DropdownMenuItem asChild>
+              <Link href='/add-user'>
+                <UserPlus />
+                Add a user
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={logoutHandler}>
               <LogOut />
               Log out

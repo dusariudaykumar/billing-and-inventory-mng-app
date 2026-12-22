@@ -22,7 +22,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Change stock"
     timeout: 5000
-- assertVisible: "Button bit 38 mm · 6 pcs now"
+- assertVisible: "6 pcs in stock now"
 - assertVisible: "Add"
 - assertVisible: "Remove"
 - assertVisible: "\\+20"
@@ -69,10 +69,8 @@ onFlowStart:
     id: "input-quantity"
 - eraseText: 30
 - inputText: "30"
-- tapOn: "Save"
-- extendedWaitUntil:
-    visible: ".*Only 17 in stock\\. Cannot remove 30\\..*"
-    timeout: 15000
+- assertVisible: "Only 17 pcs in stock."
+- assertVisible: { text: "Save", enabled: false }
 - runScript:
     file: ../scripts/act.js
     env:

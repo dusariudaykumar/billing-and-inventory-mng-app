@@ -31,7 +31,17 @@ export const Paginator: React.FC<Props> = ({
             />
           </PaginationItem>
         ) : null}
-        {generatePaginationItems(currentPage, totalPages, onPageChange)}
+        {/* Phone: page numbers do not fit beside Previous and Next, so the page is said in words. */}
+        {totalPages ? (
+          <li className='whitespace-nowrap px-1 text-sm sm:hidden'>
+            Page {currentPage} of {totalPages}
+          </li>
+        ) : null}
+        <li className='hidden sm:block'>
+          <ul className='flex flex-row items-center gap-1'>
+            {generatePaginationItems(currentPage, totalPages, onPageChange)}
+          </ul>
+        </li>
         {showPreviousNext && totalPages ? (
           <PaginationItem>
             <PaginationNext

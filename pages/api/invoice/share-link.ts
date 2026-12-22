@@ -80,9 +80,7 @@ async function handler(req: ShareLinkRequest, res: NextApiResponse) {
     });
     return res.status(500).json({
       success: false,
-      message: `The bill image could not be uploaded for sharing: ${
-        error?.message || 'the upload failed'
-      }. Try again.`,
+      message: 'The bill image could not be uploaded for sharing. Try again.',
     });
   }
 }
@@ -96,4 +94,8 @@ export const config = {
   },
 };
 
-export default withAuth(handler, { hasDatabaseDeadline: false });
+// It uploads to Cloudinary and writes nothing to the database.
+export default withAuth(handler, {
+  hasDatabaseDeadline: false,
+  writingMethods: [],
+});

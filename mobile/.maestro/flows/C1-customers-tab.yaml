@@ -10,9 +10,9 @@ onFlowStart:
       STORE: "Pedda Amberpet"
 - tapOn: "Customers"
 - extendedWaitUntil:
-    visible: "Owe money · 8"
+    visible: "Owe money, 8"
     timeout: 15000
-- assertVisible: "All · 12"
+- assertVisible: "All, 12"
 - assertVisible: "Total to collect"
 - assertVisible: "₹57,880"
 - assertVisible: "Venkata Ramana Rigs"
@@ -24,7 +24,7 @@ onFlowStart:
 - assertVisible: "₹5,330"
 - assertNotVisible: "Ravi Teja Borewells"
 - takeScreenshot: C1-owe-money
-- tapOn: "All · 12"
+- tapOn: "All, 12"
 - tapOn: "Name or phone number"
 - inputText: "Ravi"
 - extendedWaitUntil:

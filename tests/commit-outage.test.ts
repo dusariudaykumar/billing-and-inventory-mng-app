@@ -75,12 +75,15 @@ describe('when commits lose their connection', () => {
     expect(await countBills('commit-recovers')).toBe(1);
   });
 
-  it('answers 503 within 10 seconds when every commit fails, and a later retry saves the bill once', async () => {
+  it('answers 504 "may already be saved" within 10 seconds when every commit fails, and a later retry saves the bill once', async () => {
     await setCommitFailure('alwaysOn');
     const failed = await timedCreate(sellTwo('commit-outage'));
     await setCommitFailure('off');
 
-    expect(failed.status).toBe(503);
+    expect([failed.status, failed.body.message]).toEqual([
+      504,
+      'The server did not finish in time. The change may already be saved. Try again to check it safely.',
+    ]);
     expect(failed.seconds).toBeLessThan(10);
     expect(await store.getStock(item._id)).toBe(10);
 

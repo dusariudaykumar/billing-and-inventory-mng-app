@@ -11,7 +11,7 @@ onFlowStart:
 - assertVisible: "8 customers"
 - tapOn: "See who owes"
 - extendedWaitUntil:
-    visible: "Owe money · 8"
+    visible: "Owe money, 8"
     timeout: 15000
 - assertVisible: "Total to collect"
 - assertVisible: "Venkata Ramana Rigs"

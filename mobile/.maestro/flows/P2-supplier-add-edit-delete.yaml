@@ -35,7 +35,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Kurnool Compressors"
     timeout: 15000
-- assertVisible: "Ramesh Babu · 98480 44444"
+- assertVisible: "98480 44444 · Ramesh Babu"
 - tapOn: "Vizag Pneumatics"
 - extendedWaitUntil:
     visible: "Edit supplier"
@@ -46,17 +46,22 @@ onFlowStart:
 - inputText: "9848055555"
 - tapOn: "Save supplier"
 - extendedWaitUntil:
-    visible: "Murali Krishna · 98480 55555"
+    visible: "98480 55555 · Murali Krishna"
     timeout: 15000
 - tapOn: "Deccan Drill Spares"
 - extendedWaitUntil:
     visible: "Edit supplier"
     timeout: 5000
+# The button sits under the sheet footer until scrolled fully into view.
+- scrollUntilVisible:
+    element: "Delete supplier"
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn: "Delete supplier"
 - extendedWaitUntil:
-    visible: "Delete Deccan Drill Spares\\?"
+    visible: "Delete supplier\\?"
     timeout: 5000
-- assertVisible: "They leave the Suppliers list. You cannot undo this."
+- assertVisible: "This supplier leaves the Suppliers list\\. You cannot undo this\\."
 - tapOn:
     id: "confirm-delete-supplier"
 - extendedWaitUntil:

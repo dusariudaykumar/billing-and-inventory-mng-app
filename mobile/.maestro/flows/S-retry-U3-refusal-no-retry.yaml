@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "U4a fix 2: a refused removal offers no Retry; editing the amount saves"
+name: "U4a fix 2: removing more than in stock is refused on the phone with no Retry; editing the amount saves"
 tags: [u4a, stock]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -12,11 +12,11 @@ onFlowStart:
 - tapOn: "Button bit 38 mm"
 - extendedWaitUntil: { visible: "In stock", timeout: 15000 }
 - tapOn: "Remove"
-- extendedWaitUntil: { visible: "Button bit 38 mm · 6 pcs now", timeout: 15000 }
+- extendedWaitUntil: { visible: "6 pcs in stock now", timeout: 15000 }
 - tapOn: { id: "input-quantity" }
 - inputText: "10"
-- tapOn: "Save"
-- extendedWaitUntil: { visible: ".*Only 6 in stock\\. Cannot remove 10\\..*", timeout: 15000 }
+- assertVisible: "Only 6 pcs in stock."
+- assertVisible: { text: "Save", enabled: false }
 - assertNotVisible: "Retry"
 - takeScreenshot: U3-refused-no-retry
 - tapOn: { id: "input-quantity" }

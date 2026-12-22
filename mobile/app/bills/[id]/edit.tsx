@@ -3,19 +3,21 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useDispatch } from 'react-redux';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Invoice } from '@/data/types';
 import { toast } from 'sonner-native';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SafeAreaView } from '@/ui/tab-screen';
-import { applyPrice } from '@/bill/after-save';
+import { applyPrice, loadStock } from '@/bill/after-save';
 import { draftFromInvoice, type BillMode, type Draft } from '@/bill/draft';
 import { BillFlow } from '@/bill/flow';
 
 export default function EditBill() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const invoice = api.useInvoiceQuery(id);
+  useReloadOnReturn(invoice.refetch);
   const dispatch = useDispatch();
   const [bill, setBill] = useState<{
     draft: Draft;
@@ -65,8 +67,8 @@ export default function EditBill() {
         if (fresh.data) load(fresh.data);
         else
           toast(
-            'Could not load the newer bill: ' +
-              (fresh.error?.message ?? 'no reply.')
+            'Could not load the newer bill. ' +
+              (fresh.error?.message ?? 'Close the bill and open it again.')
           );
       }}
       onEdited={async (_saved, changes) => {
@@ -75,9 +77,14 @@ export default function EditBill() {
           toast('Bill saved.');
           return;
         }
-        const results = await Promise.all(
-          changes.map((change) => applyPrice(dispatch, change))
+        const stock = await loadStock(dispatch).catch(
+          (error: { message?: string }) => error
         );
+        const results = Array.isArray(stock)
+          ? await Promise.all(
+              changes.map((change) => applyPrice(dispatch, change, stock))
+            )
+          : [{ error: 'Could not load the stock. ' + stock.message }];
         const failed = results.find((result) => typeof result === 'object');
         toast(
           failed && typeof failed === 'object'

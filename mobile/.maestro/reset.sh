@@ -24,7 +24,7 @@ curl -fs -X POST "$control/update/same" >/dev/null
 
 if [ "${1:-}" = --fresh ]; then
   docker exec "$MONGO_CONTAINER" mongosh --quiet srd --eval 'db.getCollectionNames().forEach((name) => db[name].deleteMany({}))' >/dev/null
-  node "$tools/seed.mjs" "$backend" >"$here/.state/seed.log"
+  node "$tools/seed.mjs" "$backend" "$MONGO_CONTAINER" >"$here/.state/seed.log"
   docker exec "$MONGO_CONTAINER" mongodump --quiet --db srd --archive="$snapshot"
   node "$here/expected.mjs" "$backend" >"$here/.state/expected.env"
   echo "Seeded and saved the snapshot; expected values in $here/.state/expected.env"

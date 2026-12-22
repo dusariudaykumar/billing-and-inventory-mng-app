@@ -4,6 +4,7 @@ import { nativeApplicationVersion } from 'expo-application';
 import Info from 'lucide-react-native/icons/info';
 import { skipToken } from '@reduxjs/toolkit/query';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import {
   openInstaller,
   UpdateDownloadError,
@@ -19,6 +20,9 @@ export function Version() {
   const { data, error, isLoading, refetch } = api.useVersionQuery(
     updateUrl || skipToken
   );
+  useReloadOnReturn(() => {
+    if (updateUrl) refetch();
+  });
   const available = error ? null : data;
   const download = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,14 +39,15 @@ export function Version() {
     try {
       await openInstaller(available, controller.signal);
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : String(cause);
+      // The raw reason (a Java exception) is for the developer log, not the worker.
+      if (!(cause instanceof UpdateDownloadError)) console.warn('Update install failed', cause);
       setFailure(
         new Error(
           controller.signal.aborted
-            ? 'The update download timed out.'
+            ? 'The update download took too long. Check your connection and try again.'
             : cause instanceof UpdateDownloadError
-            ? message
-            : 'Could not install the update. ' + message
+            ? cause.message
+            : 'Could not open the installer. Try again.'
         )
       );
     } finally {
@@ -61,7 +66,7 @@ export function Version() {
             : available
             ? 'Update available'
             : !error && data === null
-            ? 'Up to date.'
+            ? 'Up to date'
             : undefined
         }
         leading={
@@ -70,7 +75,11 @@ export function Version() {
           </Tile>
         }
       />
-      {error && <ErrorCard error={error} retry={refetch} />}
+      {error && (
+        <View className='px-4 pb-4'>
+          <ErrorCard error={error} retry={refetch} isAutomatic />
+        </View>
+      )}
       {available && (
         <View className='gap-3 px-4 pb-4'>
           <Text>

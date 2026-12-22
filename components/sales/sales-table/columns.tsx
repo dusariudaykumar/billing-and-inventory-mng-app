@@ -1,5 +1,6 @@
 'use client';
 
+import { SaleStatusBadge } from '@/components/sales/sale-status-badge';
 import { DataTableColumnHeader } from '@/components/table/data-table-column-header';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -9,7 +10,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { InvoiceStatus, Sale } from '@/interfaces/response.interface';
+import { currencyFormat } from '@/helpers/currency-format';
+import { Sale } from '@/interfaces/response.interface';
 import { ColumnDef } from '@tanstack/react-table';
 import { Edit, MoreHorizontal, Trash } from 'lucide-react';
 import Link from 'next/link';
@@ -21,6 +23,8 @@ export const getSalesColumns = (
   const columns: ColumnDef<Sale>[] = [
     {
       id: 'select',
+      // Selection has no action yet, so phones give its width to the row.
+      meta: { className: 'hidden md:table-cell' },
       header: ({ table }) => (
         <Checkbox
           checked={
@@ -48,12 +52,13 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='# Invoice' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => (
         <Link
           href={`/view-invoice/${row.original._id}`}
           className='text-sm text-blue-600 underline underline-offset-2'
         >
-          0{row.getValue('invoiceNumber')}
+          {row.getValue('invoiceNumber')}
         </Link>
       ),
       enableSorting: true,
@@ -67,7 +72,16 @@ export const getSalesColumns = (
       cell: ({ row }) => {
         return (
           <div className='flex items-center gap-2'>
-            <p className='text-sm'>{row.original?.customerInfo?.name}</p>
+            <div className='text-sm'>
+              {/* Phone: the bill number leads the cell, as its own column is hidden there. */}
+              <Link
+                href={`/view-invoice/${row.original._id}`}
+                className='text-blue-600 underline underline-offset-2 md:hidden'
+              >
+                {row.original.invoiceNumber}
+              </Link>
+              <p>{row.original?.customerInfo?.name}</p>
+            </div>
           </div>
         );
       },
@@ -79,7 +93,17 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Total Amount' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('totalAmount')}</div>,
+      cell: ({ row }) => (
+        <div className='whitespace-nowrap'>
+          {currencyFormat(row.getValue<number>('totalAmount'))}
+          {/* Phone: paid, due and status sit under the total, as their own columns are hidden there. */}
+          <div className='text-muted-foreground mt-1 space-y-1 text-xs md:hidden'>
+            <p>Paid {currencyFormat(row.original.customerPaid)}</p>
+            <p>Due {currencyFormat(row.original.dueAmount)}</p>
+            <SaleStatusBadge status={row.original.status} />
+          </div>
+        </div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },
@@ -88,7 +112,12 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Customer Paid' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('customerPaid')}</div>,
+      meta: { className: 'hidden md:table-cell' },
+      cell: ({ row }) => (
+        <div className='whitespace-nowrap'>
+          {currencyFormat(row.getValue<number>('customerPaid'))}
+        </div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },
@@ -97,7 +126,12 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Due Amount' />
       ),
-      cell: ({ row }) => <div>₹{row.getValue('dueAmount')}</div>,
+      meta: { className: 'hidden md:table-cell' },
+      cell: ({ row }) => (
+        <div className='whitespace-nowrap'>
+          {currencyFormat(row.getValue<number>('dueAmount'))}
+        </div>
+      ),
       enableSorting: true,
       enableHiding: true,
     },
@@ -106,22 +140,8 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Status' />
       ),
-      cell: ({ row }) => {
-        const status = row.getValue('status');
-        return (
-          <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-              status === InvoiceStatus.PAID
-                ? 'bg-green-100 text-green-800'
-                : status === InvoiceStatus.PARTIALLY_PAID
-                ? 'bg-yellow-100 text-yellow-800'
-                : 'bg-red-100 text-red-800'
-            }`}
-          >
-            {status as string}
-          </span>
-        );
-      },
+      meta: { className: 'hidden md:table-cell' },
+      cell: ({ row }) => <SaleStatusBadge status={row.original.status} />,
       enableSorting: true,
       enableHiding: true,
     },

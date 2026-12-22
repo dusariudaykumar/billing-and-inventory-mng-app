@@ -60,10 +60,12 @@ export const customerApi = createApi({
                   originalArgs,
                   (draft) => {
                     if (draft.data) {
+                      // A customer just made has no bills yet.
+                      const listed = { ...updatedCustomer.data!, dueAmount: 0 };
                       if (draft.data?.customers) {
-                        draft.data.customers.unshift(updatedCustomer.data!);
+                        draft.data.customers.unshift(listed);
                       } else {
-                        draft.data.customers = [updatedCustomer.data!];
+                        draft.data.customers = [listed];
                       }
                     }
                   }

@@ -3,7 +3,6 @@ import Box from 'lucide-react-native/icons/box';
 import House from 'lucide-react-native/icons/house';
 import ReceiptText from 'lucide-react-native/icons/receipt-text';
 import Users from 'lucide-react-native/icons/users';
-import * as Haptics from 'expo-haptics';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -63,7 +62,7 @@ function NavigationBar({
             accessibilityRole='tab'
             accessibilityState={{ selected: active }}
             className='flex-1 items-center gap-1 py-2.5'
-            android_ripple={{ color: '#10141811' }}
+            android_ripple={{ color: '#80808022' }}
             onPress={() => {
               const event = emitter.emit({
                 type: 'tabPress',
@@ -73,17 +72,21 @@ function NavigationBar({
               if (!active && !event.defaultPrevented) {
                 navigateToTab(route.key);
                 dispatch(api.util.invalidateTags(['Offline']));
-                void Haptics.selectionAsync();
               }
             }}
           >
             <View className='h-8 justify-center'>
-              <Icon as={TabIcon} size={23} className={ink} />
+              <Icon
+                as={TabIcon}
+                size={23}
+                className={active ? 'text-accent-foreground' : ink}
+              />
             </View>
+            {/* A quarter of the screen fits "Customers" up to font size 1.3, so larger sizes stop there. */}
             <Text
               variant='label'
               numberOfLines={1}
-              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.3}
               className={cn('text-xs', ink)}
             >
               {label}

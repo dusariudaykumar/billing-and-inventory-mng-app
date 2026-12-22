@@ -104,7 +104,7 @@ describe('adding a payment', () => {
       pay(invoice._id, 0),
       pay(invoice._id, -5),
       store.call('PATCH', `/api/sales?id=${invoice._id}`, {
-        amount: '10',
+        amount: 'ten',
         paymentMethod: 'Cash',
         clientRequestId: 'pay-text-amount',
       }),

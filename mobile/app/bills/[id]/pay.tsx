@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   ScrollView,
@@ -15,8 +15,10 @@ import CreditCard from 'lucide-react-native/icons/credit-card';
 import Landmark from 'lucide-react-native/icons/landmark';
 import type { LucideIcon } from 'lucide-react-native';
 import { api } from '@/data/api';
+import { isResultUnknown } from '@/data/api-error';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Invoice, InvoiceStatus, PaymentMethod } from '@/data/types';
-import { money, toPaise } from '@/format';
+import { invoiceNumberText, money, toPaise } from '@/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -32,7 +34,9 @@ import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { customerTitle, newKey } from '@/bill/draft';
 import { BottomBar, StatusChip } from '@/bill/parts';
-import { parseRupees, rupeesText } from '@/bill/sheets';
+import { groupIndian, readPaise, rupeesText } from '@/numbers';
+import { amountTyped } from '@/bills/amount-typed';
+import { useFontScale } from '@/ui/font-scale';
 
 const methods: { method: PaymentMethod; label: string; icon: LucideIcon }[] = [
   { method: 'Cash', label: 'Cash', icon: Banknote },
@@ -48,80 +52,86 @@ type Attempt = {
     clientRequestId: string;
   };
   // What the sheet showed when it was sent; a refresh after a lost reply may already include it.
-  shown: {
-    invoice: Invoice;
-    owed: number | null;
-    otherBills: number | undefined;
-  };
+  shown: { invoice: Invoice };
 };
 
-// No reply, or the server's deadline answered first: the payment may already be saved.
-function isResultUnknown(status: unknown) {
-  return (
-    status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR' || status === 503
+function customerDuesOf(invoice: Invoice) {
+  return {
+    owed: toPaise(invoice.customerDues.stats.totalDueAmount),
+    otherBills: invoice.customerDues.invoices.filter(
+      (bill) => bill.id !== invoice._id && bill.dueAmount > 0,
+    ).length,
+  };
+}
+
+const largestAmountSize = 48;
+const smallestAmountSize = 16;
+
+// The amount is the one figure here that may shrink, so a crore amount stays on one line.
+function fitAmountSize(width: number, characters: number, scale: number) {
+  if (!width) return largestAmountSize;
+  // 72 is the ₹ sign, the gap and the padding; a digit is about 0.62 em wide.
+  const size = (width - 72 * scale) / (Math.max(characters, 4) * 0.62 * scale);
+  return Math.max(
+    smallestAmountSize,
+    Math.min(largestAmountSize, Math.floor(size)),
   );
 }
 
 export default function TakePayment() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const [openedAt] = useState(Date.now);
+  const fontScale = useFontScale();
+  const isLargeText = fontScale > 1.25;
   // Load fresh each time the sheet opens, so the due includes a payment whose reply was lost.
   const fresh = { refetchOnMountOrArgChange: true } as const;
   const invoice = api.useInvoiceQuery(id, fresh);
+  useReloadOnReturn(invoice.refetch);
   const loaded = (invoice.fulfilledTimeStamp ?? 0) >= openedAt;
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const data =
     attempt?.shown.invoice ?? (loaded ? invoice.currentData : undefined);
-  const customerId = data?.customerId?._id;
-  const customer = api.useCustomerQuery(customerId ?? '', {
-    skip: !customerId,
-    ...fresh,
-  });
-  const unpaid = api.useUnpaidInvoicesQuery(customerId ?? '', {
-    skip: !customerId,
-    ...fresh,
-  });
   const [pay, payment] = api.useAddPaymentMutation();
   const [amount, setAmount] = useState<string>();
   const [method, setMethod] = useState<PaymentMethod>('Cash');
   const [problem, setProblem] = useState<string>();
+  const [fieldWidth, setFieldWidth] = useState(0);
   const sending = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
+  const [scrollHeight, setScrollHeight] = useState(0);
+  const amountY = useRef(0);
+  const methodsBottom = useRef(0);
+  const amountFocused = useRef(false);
   // The result sits below the methods on short phones; bring it into view once the choice is made.
   const showResult = () =>
     requestAnimationFrame(() => scroll.current?.scrollToEnd());
 
+  // After the amount is typed, the method choice comes next; show it whole with its heading.
+  useEffect(() => {
+    const listener = Keyboard.addListener('keyboardDidHide', () => {
+      if (!amountFocused.current) return;
+      amountFocused.current = false;
+      const hidden = methodsBottom.current - scrollHeight;
+      if (hidden > 0) scroll.current?.scrollTo({ y: hidden + 16 });
+    });
+    return () => listener.remove();
+  }, [scrollHeight]);
+
   const due = data ? toPaise(data.dueAmount) : 0;
   if (data && amount === undefined) setAmount(rupeesText(due));
 
-  const paise = attempt
-    ? toPaise(attempt.request.amount)
-    : parseRupees(amount ?? '');
-  const tooMuch = !attempt && paise !== null && paise > due;
-  const valid = paise !== null && paise > 0 && !tooMuch;
+  const typed = readPaise(amount ?? '', { aboveZero: true });
+  const paise = attempt ? toPaise(attempt.request.amount) : typed.value;
+  const tooMuch = !attempt && paise !== undefined && paise > due;
+  const valid = paise !== undefined && !tooMuch;
   const left = valid ? Math.max(due - paise, 0) : due;
   const result: InvoiceStatus = left === 0 ? 'Paid' : 'Partially Paid';
-  const owed = attempt
-    ? attempt.shown.owed
-    : customer.currentData
-    ? toPaise(customer.currentData.stats.dueAmount)
-    : null;
-  const otherBills = attempt
-    ? attempt.shown.otherBills
-    : unpaid.currentData?.invoices.filter(
-        (bill) => bill.id !== id && bill.dueAmount > 0
-      ).length;
   const name = data?.customerId
     ? customerTitle(data.customerId)
     : 'The customer';
 
-  function owesText() {
-    if (owed === null || otherBills === undefined) {
-      const error = customer.error ?? unpaid.error;
-      return error
-        ? `Could not load what ${name} owes: ${error.message}`
-        : `Loading what ${name} owes…`;
-    }
+  function owesText(shown: Invoice) {
+    const { owed, otherBills } = customerDuesOf(shown);
     const after = owed - (valid ? paise : 0);
     const bills = otherBills + (left > 0 ? 1 : 0);
     return after > 0 && bills > 0
@@ -138,15 +148,7 @@ export default function TakePayment() {
       void send(attempt);
       return;
     }
-    if (!valid) {
-      setProblem(
-        tooMuch
-          ? `That is more than the ${money(due / 100)} due.`
-          : 'Enter the amount received, above ₹0.'
-      );
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
+    if (!valid) return;
     setProblem(undefined);
     // One key belongs to one sent amount and method; kept only while its result is unknown.
     const next = {
@@ -155,7 +157,7 @@ export default function TakePayment() {
         paymentMethod: method,
         clientRequestId: newKey(),
       },
-      shown: { invoice: data, owed, otherBills },
+      shown: { invoice: data },
     };
     setAttempt(next);
     void send(next);
@@ -167,36 +169,52 @@ export default function TakePayment() {
     sending.current = false;
     if (outcome.error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const status = 'status' in outcome.error ? outcome.error.status : null;
-      const message = outcome.error.message ?? 'The request failed.';
-      if (isResultUnknown(status)) {
+      if (isResultUnknown(outcome.error)) {
         setProblem(
-          `${message} The payment may already be saved. Try again saves it once, never twice.`
+          'The payment may already be saved. Tap Try again to check it safely.',
         );
       } else {
         setAttempt(null);
-        setProblem(message);
+        setProblem(
+          outcome.error.message ?? 'The payment was not saved. Try again.',
+        );
       }
+      // The failure shows above the amount; bring it and the payment it is about into view.
+      requestAnimationFrame(() => scroll.current?.scrollTo({ y: 0 }));
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     toast(
       outcome.data.dueAmount
         ? 'Payment saved.'
-        : 'Payment saved. This bill is paid.'
+        : 'Payment saved. This bill is paid.',
     );
     if (from === 'home') router.dismissTo('/');
     else router.back();
   }
 
   const shownMethod = attempt?.request.paymentMethod ?? method;
-  const warning =
-    problem ??
-    (tooMuch ? `That is more than the ${money(due / 100)} due.` : null);
+  const shownAmount = groupIndian(
+    attempt ? rupeesText(paise!) : (amount ?? ''),
+  );
+  const amountSize = fitAmountSize(fieldWidth, shownAmount.length, fontScale);
+  const fieldError = attempt
+    ? null
+    : tooMuch
+      ? `That is more than the ${money(due / 100)} due.`
+      : (typed.error ?? null);
+  const shownMethodLabel = methods.find(
+    (option) => option.method === shownMethod,
+  )?.label;
+
+  // Keep the field and its reason above the keyboard when the reason appears.
+  useEffect(() => {
+    if (fieldError) scroll.current?.scrollTo({ y: amountY.current });
+  }, [fieldError]);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
-      <View className='flex-row items-center justify-between gap-2 px-5 pt-2'>
+      <View className='border-border flex-row items-center justify-between gap-2 border-b px-5 pb-2 pt-2'>
         <Button
           size='icon'
           variant='outline'
@@ -205,56 +223,96 @@ export default function TakePayment() {
         >
           <Icon as={ArrowLeft} size={22} />
         </Button>
-        <Text variant='label' className='text-lg'>
-          Take payment
-        </Text>
-        <View className='w-[46px]' />
+        <View className='min-w-0 flex-1 items-center'>
+          <Text variant='label' className='text-lg'>
+            Take payment
+          </Text>
+          {data && (
+            <Text
+              variant='hint'
+              className='text-center'
+              accessibilityLabel={'Invoice ' + invoiceNumberText(data.invoiceNumber).spoken}
+            >
+              Invoice {invoiceNumberText(data.invoiceNumber).shown}
+            </Text>
+          )}
+        </View>
+        <View className='w-12' />
       </View>
       <ScrollView
         ref={scroll}
+        onLayout={(event) => setScrollHeight(event.nativeEvent.layout.height)}
         keyboardShouldPersistTaps='handled'
-        contentContainerClassName='gap-4 p-5'
+        contentContainerClassName='gap-3 px-5 pb-4 pt-2'
       >
         {invoice.error && !data && (
           <ErrorCard error={invoice.error} retry={invoice.refetch} />
         )}
         {!data && !invoice.error && <SkeletonRows count={3} />}
+        {data && problem && (
+          <View className='bg-rose gap-1 rounded-2xl p-3.5'>
+            {attempt && (
+              <Text variant='label'>
+                {money(attempt.request.amount)} by {shownMethodLabel} for
+                invoice {invoiceNumberText(data.invoiceNumber).shown}
+              </Text>
+            )}
+            <Text accessibilityLiveRegion='polite' className='text-destructive'>
+              {problem}
+            </Text>
+          </View>
+        )}
         {data && (
           <>
             <View className='items-center gap-1'>
-              <Text className='text-muted-foreground'>
-                Invoice #{data.invoiceNumber} · {name}
+              <Text
+                variant='label'
+                textBreakStrategy='balanced'
+                className={cn(
+                  'text-center',
+                  !data.customerId && 'text-muted-foreground',
+                )}
+              >
+                {data.customerId ? name : 'Customer deleted'}
               </Text>
               {data.customerPaid > 0 ? (
-                <View className='flex-row items-center gap-1.5'>
-                  <Text>Still due</Text>
+                <Text className='text-center'>
+                  {'Still due '}
                   <Text variant='label' className='text-orange'>
                     {money(data.dueAmount)}
                   </Text>
-                  <Text>of {money(data.totalAmount)}</Text>
-                </View>
+                  {' of\u00A0' + money(data.totalAmount)}
+                </Text>
               ) : (
-                <View className='flex-row items-center gap-1.5'>
-                  <Text>To pay</Text>
+                <Text className='text-center'>
+                  {'To pay '}
                   <Text variant='label'>{money(data.totalAmount)}</Text>
-                </View>
+                </Text>
               )}
             </View>
             {due === 0 ? (
               <Card className='items-center gap-2 p-4'>
                 <StatusChip status='Paid' className='self-center' />
-                <Text>This bill is fully paid. Nothing is left to collect.</Text>
+                <Text>
+                  This bill is fully paid. Nothing is left to collect.
+                </Text>
               </Card>
             ) : (
               <>
-                <View className='items-center gap-2.5'>
+                <View
+                  onLayout={(event) => {
+                    setFieldWidth(event.nativeEvent.layout.width);
+                    amountY.current = event.nativeEvent.layout.y;
+                  }}
+                  className='items-center gap-2'
+                >
                   <Text variant='label' className='text-body text-[15px]'>
                     Received now
                   </Text>
                   <View
                     className={cn(
                       'flex-row items-center gap-2 border-b-2 px-3',
-                      problem ? 'border-red' : 'border-foreground'
+                      fieldError ? 'border-red' : 'border-foreground',
                     )}
                   >
                     <Text variant='title' className='text-muted-foreground'>
@@ -264,19 +322,33 @@ export default function TakePayment() {
                       accessibilityLabel='Received now'
                       testID='input-received-now'
                       editable={!attempt}
-                      value={attempt ? rupeesText(paise!) : amount}
+                      value={shownAmount}
                       onChangeText={(value) => {
-                        setAmount(value);
+                        const next = amountTyped(value, due);
+                        if (next === null) return;
+                        setAmount(next);
                         setProblem(undefined);
+                      }}
+                      onFocus={() => {
+                        amountFocused.current = true;
                       }}
                       keyboardType='decimal-pad'
                       selectTextOnFocus
-                      className='font-display h-auto min-h-0 w-auto min-w-[140px] rounded-none border-0 bg-transparent p-0 text-center text-5xl leading-[64px]'
+                      style={{
+                        fontSize: amountSize,
+                        lineHeight: Math.round(amountSize * 1.33),
+                      }}
+                      // A payment waiting for Try again is read-only, not wrong, so it keeps full colour.
+                      className='font-display h-auto min-h-0 w-auto min-w-12 rounded-none border-0 bg-transparent p-0 text-left opacity-100'
                     />
                   </View>
+                  {fieldError && (
+                    <Text className='text-red text-center'>{fieldError}</Text>
+                  )}
                   <Button
                     variant='secondary'
                     size='sm'
+                    className='min-h-12'
                     disabled={!!attempt}
                     onPress={() => {
                       setAmount(rupeesText(due));
@@ -285,63 +357,94 @@ export default function TakePayment() {
                   >
                     <Text>{'Full ' + money(due / 100)}</Text>
                   </Button>
-                  {warning && (
-                    <Text className='text-red text-center'>{warning}</Text>
-                  )}
                 </View>
-                <Text variant='label' className='text-[15px]'>
-                  How did they pay?
-                </Text>
-                <ToggleGroup
-                  type='single'
-                  variant='outline'
-                  value={shownMethod}
-                  disabled={!!attempt}
-                  onValueChange={(value) => {
-                    // Tapping the chosen method again sends no value; the choice stays.
-                    const chosen = methods.find(
-                      (option) => option.method === value
-                    );
-                    if (chosen) setMethod(chosen.method);
-                    showResult();
-                    void Haptics.selectionAsync();
-                  }}
-                  className='gap-2'
-                >
-                  {methods.map(({ method: value, label, icon }) => (
-                    <ToggleGroupItem
-                      key={value}
-                      value={value}
-                      accessibilityLabel={label}
-                      className={cn(
-                        'border-input flex-1 flex-col gap-1.5 rounded-[14px] border py-3.5 active:scale-[0.96]',
-                        value === shownMethod && 'border-foreground'
-                      )}
-                    >
-                      <ToggleGroupIcon as={icon} className='size-[22px]' />
-                      <Text className='font-label text-base'>{label}</Text>
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
                 <View
-                  className={cn(
-                    'gap-1.5 rounded-[18px] border p-4',
-                    result === 'Paid'
-                      ? 'bg-mint border-green/25'
-                      : 'bg-peach border-orange/25'
-                  )}
+                  onLayout={(event) => {
+                    const { y, height } = event.nativeEvent.layout;
+                    methodsBottom.current = y + height;
+                  }}
+                  className='gap-3'
                 >
-                  <View className='flex-row items-center justify-between gap-2'>
-                    <Text variant='label'>This invoice will be</Text>
-                    <StatusChip status={result} />
-                  </View>
-                  {result !== 'Paid' && (
-                    <Text variant='title' className='text-orange'>
-                      {money(left / 100)} still due
-                    </Text>
-                  )}
-                  <Text>{owesText()}</Text>
+                  <Text variant='label' className='text-[15px]'>
+                    How did they pay?
+                  </Text>
+                  <ToggleGroup
+                    type='single'
+                    variant='outline'
+                    value={shownMethod}
+                    disabled={!!attempt}
+                    onValueChange={(value) => {
+                      // Tapping the chosen method again sends no value; the choice stays, with no tick.
+                      const chosen = methods.find(
+                        (option) => option.method === value,
+                      );
+                      if (!chosen || chosen.method === method) return;
+                      setMethod(chosen.method);
+                      showResult();
+                      void Haptics.selectionAsync();
+                    }}
+                    className='gap-2'
+                  >
+                    {methods.map(({ method: value, label, icon }) => (
+                      <ToggleGroupItem
+                        key={value}
+                        value={value}
+                        accessibilityLabel={label}
+                        className={cn(
+                          'border-input flex-1 flex-col gap-1.5 rounded-[14px] border px-1 py-2.5 active:scale-[0.96]',
+                          value === shownMethod && 'border-foreground',
+                        )}
+                      >
+                        <ToggleGroupIcon as={icon} className='size-[22px]' />
+                        <Text
+                          numberOfLines={1}
+                          className='font-label text-base'
+                        >
+                          {label}
+                        </Text>
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
                 </View>
+                {valid && (
+                  <View
+                    className={cn(
+                      'gap-1.5 rounded-[18px] border p-4',
+                      result === 'Paid'
+                        ? 'bg-mint border-green/25'
+                        : 'bg-peach border-orange/25',
+                    )}
+                  >
+                    <View className='flex-row flex-wrap items-center justify-between gap-2'>
+                      <Text variant='label'>
+                        {result === 'Paid'
+                          ? 'This invoice will be'
+                          : 'Due after this payment'}
+                      </Text>
+                      {/* The card is the chip's own tint, so the chip takes the card colour to stand out. */}
+                      <StatusChip
+                        status={result}
+                        className={cn(
+                          'ml-auto',
+                          result !== 'Paid' &&
+                            'bg-card border-orange/25 border',
+                        )}
+                      />
+                    </View>
+                    {result !== 'Paid' && (
+                      // The one figure that may shrink, and only as the last step, so it stays whole.
+                      <Text
+                        variant='title'
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        className='text-orange'
+                      >
+                        {money(left / 100)}
+                      </Text>
+                    )}
+                    <Text>{owesText(data)}</Text>
+                  </View>
+                )}
               </>
             )}
           </>
@@ -349,14 +452,26 @@ export default function TakePayment() {
       </ScrollView>
       {data && due > 0 && (
         <BottomBar>
-          <Button busy={payment.isLoading} onPress={save}>
+          <Button
+            busy={payment.isLoading}
+            disabled={!attempt && !valid}
+            onPress={save}
+          >
             <Text>
               {attempt && !payment.isLoading ? 'Try again' : 'Save payment'}
             </Text>
           </Button>
-          <Text variant='hint' className='text-center text-[13px]'>
-            The invoice updates. Send it again so they get the new copy.
-          </Text>
+          {/* At large text the methods need the room; the hint also says nothing while a save failed. */}
+          {!problem && !isLargeText && (
+            <Text
+              variant='hint'
+              textBreakStrategy='balanced'
+              className='text-center text-[13px]'
+            >
+              The invoice updates. Send it again so they get the new{'\u00A0'}
+              copy.
+            </Text>
+          )}
         </BottomBar>
       )}
     </SafeAreaView>

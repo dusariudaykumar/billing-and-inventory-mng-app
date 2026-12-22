@@ -1,17 +1,15 @@
 import { sendErrorResponse } from '@/lib/api-error';
 import { InvoiceStatus } from '@/interfaces/response.interface';
 import { generateCustomerId } from '@/lib/generateCustomerId';
-import { textToMongoRegExpStatements } from '@/lib/mongo-funs';
-import { toPhoneConditions } from '@/lib/phone-search';
+import { toCustomerSearchFilter } from '@/lib/customer-search';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import Sales from '@/models/sales/sales.modal';
 import { getUnpaidInvoicesByCustomerId } from '@/models/sales/sales.service';
 import {
   createCustomer,
-  deleteCustomer,
+  deleteCustomerWithoutDues,
   getAllCustomers,
   getCustomerById,
-  getCustomerDue,
   getCustomersWithDues,
   getRecentPaidSales,
   isCustomerExists,
@@ -20,15 +18,6 @@ import {
 import { ICustomer } from 'models/customers/interface';
 import mongoose from 'mongoose';
 import { NextApiRequest, NextApiResponse } from 'next';
-
-/** "₹9,170", or "₹850.50" when there are paise. */
-const rupees = (amount: number) =>
-  new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(amount);
 
 /**
  * Handles fetching all customers with optional search and pagination.
@@ -57,19 +46,14 @@ export const getCustomersHandler = async (
     } = req.query;
 
     if (typeof search === 'string') {
-      const searchQuery = [
-        ...textToMongoRegExpStatements('name', search),
-        ...textToMongoRegExpStatements('companyName', search),
-        ...toPhoneConditions(search),
-      ];
-      if (searchQuery.length > 0) baseQuery = { $or: searchQuery };
+      baseQuery = toCustomerSearchFilter(search) ?? {};
     }
 
     if (withDues === 'true') {
-      if (filter !== 'due' && filter !== 'all') {
+      if (filter !== 'due' && filter !== 'all' && filter !== 'recent') {
         return res.status(400).json({
           success: false,
-          message: 'filter must be "due" or "all".',
+          message: 'filter must be "due", "all" or "recent".',
         });
       }
       const pageSize = Number(limit);
@@ -100,7 +84,8 @@ export const getCustomersHandler = async (
       storeObjectId,
       baseQuery,
       Number(limit),
-      Number(page)
+      Number(page),
+      typeof search === 'string' ? search : undefined
     );
     return res.status(200).json({ success: true, data: customers });
   } catch (error) {
@@ -203,22 +188,16 @@ export const getCustomerDetailsHandler = async (
         .json({ success: false, message: 'Customer not found' });
     }
 
-    // Get customer's sales history
-    const sales = await Sales.find({
+    const customerSales = {
       storeId: storeObjectId,
       customerId: new mongoose.Types.ObjectId(id as string),
       isActive: true,
-    })
-      .sort({ invoiceDate: -1 })
-      .limit(10); // Get last 10 sales
-
-    // Calculate customer statistics
-    const allSales = await Sales.find({
-      storeId: storeObjectId,
-      customerId: new mongoose.Types.ObjectId(id as string),
-      isActive: true,
-    });
-    const paidSales = await getRecentPaidSales(storeObjectId, id as string);
+    };
+    const [sales, allSales, paidSales] = await Promise.all([
+      Sales.find(customerSales).sort({ invoiceDate: -1 }).limit(10),
+      Sales.find(customerSales),
+      getRecentPaidSales(storeObjectId, id as string),
+    ]);
 
     const stats = {
       totalBusiness: allSales.reduce((sum, sale) => sum + sale.totalAmount, 0),
@@ -347,27 +326,7 @@ export const deleteCustomerHandler = async (
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
 
-    const existingCustomer = await getCustomerById(storeObjectId, id as string);
-    if (!existingCustomer) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Customer not found' });
-    }
-
-    const { dueAmount, dueBills } = await getCustomerDue(
-      storeObjectId,
-      id as string
-    );
-    if (dueBills > 0) {
-      return res.status(409).json({
-        success: false,
-        message: `This customer owes ${rupees(dueAmount)} on ${dueBills} ${
-          dueBills === 1 ? 'bill' : 'bills'
-        }. Clear the dues before you delete the customer.`,
-      });
-    }
-
-    await deleteCustomer(storeObjectId, id as string);
+    await deleteCustomerWithoutDues(storeObjectId, id as string);
     return res
       .status(200)
       .json({ success: true, message: 'Customer deleted successfully' });
@@ -402,28 +361,11 @@ export const getCustomerUnpaidInvoicesHandler = async (
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
 
-    const { invoices, stats } = await getUnpaidInvoicesByCustomerId(
+    const unpaidInvoices = await getUnpaidInvoicesByCustomerId(
       storeObjectId,
       id as string
     );
-
-    const formattedInvoices = invoices.map((invoice) => ({
-      id: invoice._id,
-      invoiceNumber: invoice.invoiceNumber,
-      date: invoice.invoiceDate,
-      totalAmount: invoice.totalAmount,
-      customerPaid: invoice.customerPaid,
-      dueAmount: invoice.dueAmount,
-      status: invoice.status,
-    }));
-
-    return res.status(200).json({
-      success: true,
-      data: {
-        invoices: formattedInvoices,
-        stats,
-      },
-    });
+    return res.status(200).json({ success: true, data: unpaidInvoices });
   } catch (error) {
     return sendErrorResponse(res, error, 'Customers API Error:');
   }

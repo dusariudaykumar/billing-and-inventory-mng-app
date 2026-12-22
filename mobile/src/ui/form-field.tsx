@@ -31,14 +31,22 @@ export function FormField<Values extends FieldValues>({
   help?: string;
 }) {
   const [focused, setFocused] = useState(false);
+  // Android opens a long value scrolled to its end; hold the cursor at the start until the first tap.
+  const [touched, setTouched] = useState(false);
   const reveal = useContext(RevealFocusedInput);
   const inputRef = useRef<InputHandle | null>(null);
+  const box = useRef<React.ComponentRef<typeof View>>(null);
   return (
     <Controller
       control={control}
       name={name}
       render={({ field, fieldState: { error } }) => (
-        <View className='gap-1.5'>
+        <View
+          ref={box}
+          className='gap-1.5'
+          // A message that appears while typing must stay above the footer too.
+          onLayout={() => focused && reveal?.(box.current)}
+        >
           <Label nativeID={name} onPress={() => inputRef.current?.focus()}>
             {label}
           </Label>
@@ -65,10 +73,12 @@ export function FormField<Values extends FieldValues>({
               className='min-h-[50px] flex-1 rounded-none border-0 bg-transparent px-0'
               value={String(field.value ?? '')}
               onChangeText={field.onChange}
+              selection={touched ? undefined : { start: 0, end: 0 }}
               {...input}
               onFocus={(event) => {
                 setFocused(true);
-                if (reveal) setTimeout(reveal, 300);
+                setTouched(true);
+                if (reveal) setTimeout(() => reveal(box.current), 300);
                 input.onFocus?.(event);
               }}
               onBlur={(event) => {

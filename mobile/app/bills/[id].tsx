@@ -13,15 +13,21 @@ import Trash2 from 'lucide-react-native/icons/trash-2';
 import Truck from 'lucide-react-native/icons/truck';
 import { BillSummary } from '@/bills/summary';
 import { DeleteBillDialog } from '@/bills/delete-dialog';
+import { billDeletedToast, deleteBillHint } from '@/bills/delete-words';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
+import { invoiceNumberText } from '@/format';
 import { Text } from '@/components/ui/text';
 import { api, invoiceTags } from '@/data/api';
+import { cn } from '@/lib/utils';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
+import { useToastAboveControl } from '@/ui/toaster';
+import { useFontScale } from '@/ui/font-scale';
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -35,11 +41,17 @@ export default function BillDetail() {
     error,
     refetch,
     isLoading,
+    isFetching,
   } = api.useInvoiceQuery(id);
+  const isLargeText = useFontScale() >= 1.4;
+  const placeToastAbove = useToastAboveControl();
+  useReloadOnReturn(refetch);
   const [confirm, setConfirm] = useState(false);
   const [remove, deletion] = api.useDeleteInvoiceMutation();
   // Two fast taps on Delete bill must send one request.
   const deleting = useRef(false);
+  // Read before the delete, since the bill is gone from the cache after it.
+  const deletedToast = useRef('Bill deleted.');
   const dispatch = useDispatch();
   const missing = error && 'status' in error && error.status === 404;
   const alreadyDeleted =
@@ -54,9 +66,7 @@ export default function BillDetail() {
     useCallback(() => {
       if (deleted) {
         toast(
-          deletion.isSuccess
-            ? 'Bill deleted. Stock updated.'
-            : 'This bill was deleted.'
+          deletion.isSuccess ? deletedToast.current : 'This bill was deleted.'
         );
         goBack();
         if (deletion.isUninitialized)
@@ -71,8 +81,9 @@ export default function BillDetail() {
   }
 
   async function deleteBill() {
-    if (deleting.current) return;
+    if (deleting.current || !bill) return;
     deleting.current = true;
+    deletedToast.current = billDeletedToast(bill);
     const result = await remove(id);
     if (result.error) deleting.current = false;
   }
@@ -88,8 +99,12 @@ export default function BillDetail() {
         >
           <Icon as={ArrowLeft} size={22} />
         </Button>
-        <Text variant='label' numberOfLines={1} className='flex-1 text-center'>
-          {bill ? 'Bill #' + bill.invoiceNumber : 'Bill'}
+        <Text
+          variant='label'
+          className='min-w-0 flex-1 text-center'
+          accessibilityLabel={bill ? 'Bill ' + invoiceNumberText(bill.invoiceNumber).spoken : 'Bill'}
+        >
+          {bill ? 'Bill ' + invoiceNumberText(bill.invoiceNumber).shown : 'Bill'}
         </Text>
         {bill && (
           <Button
@@ -104,7 +119,10 @@ export default function BillDetail() {
       </View>
       <ScrollView contentContainerClassName='gap-3 p-5'>
         {isLoading && <SkeletonRows count={5} />}
-        {error && !missing && <ErrorCard error={error} retry={refetch} />}
+        {/* A refetch, such as after a payment, may clear the error, so the card waits for its result. */}
+        {error && !missing && !isFetching && (
+          <ErrorCard error={error} retry={refetch} />
+        )}
         {bill && (
           <>
             <BillSummary bill={bill} />
@@ -125,7 +143,11 @@ export default function BillDetail() {
               )}
               <ListRow
                 title='Edit bill'
-                subtitle='Change items, prices or customer'
+                subtitle={
+                  <Text variant='hint' textBreakStrategy='balanced'>
+                    Change items, prices or customer
+                  </Text>
+                }
                 leading={
                   <Tile>
                     <Icon as={Pencil} size={22} className='text-body' />
@@ -139,7 +161,13 @@ export default function BillDetail() {
               <Separator />
               <ListRow
                 title='Delete bill'
-                subtitle='Stock for its items goes back'
+                subtitle={
+                  deleteBillHint(bill) && (
+                    <Text variant='hint' textBreakStrategy='balanced'>
+                      {deleteBillHint(bill)}
+                    </Text>
+                  )
+                }
                 leading={
                   <Tile className='bg-rose'>
                     <Icon as={Trash2} size={22} className='text-red' />
@@ -153,18 +181,38 @@ export default function BillDetail() {
       </ScrollView>
       {bill && (
         <>
-          <View className='bg-card flex-row items-center gap-3 px-5 py-3'>
-            <Button onPress={send} className='bg-whatsapp flex-1'>
-              <Icon as={MessageCircle} size={20} />
-              <Text>Send</Text>
+          {/* One row at every text size: at large text the icons give their room to the labels. */}
+          <View
+            onLayout={placeToastAbove}
+            className='bg-card flex-row items-center gap-3 px-5 py-3'
+          >
+            <Button
+              onPress={send}
+              className={cn(
+                'bg-whatsapp',
+                bill.status === 'Paid'
+                  ? 'flex-1'
+                  : !isLargeText && 'min-w-[38%]'
+              )}
+            >
+              {!isLargeText && (
+                <Icon
+                  as={MessageCircle}
+                  size={20}
+                  className='text-whatsapp-foreground'
+                />
+              )}
+              <Text numberOfLines={1} className='text-whatsapp-foreground'>
+                Send
+              </Text>
             </Button>
             {bill.status !== 'Paid' && (
               <Button
                 onPress={() => router.push(`/bills/${id}/pay`)}
-                className='flex-2'
+                className='flex-1'
               >
-                <Icon as={Banknote} size={20} />
-                <Text>Take payment</Text>
+                {!isLargeText && <Icon as={Banknote} size={20} />}
+                <Text numberOfLines={1}>Take payment</Text>
               </Button>
             )}
           </View>

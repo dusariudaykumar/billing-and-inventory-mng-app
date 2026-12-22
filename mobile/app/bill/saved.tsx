@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,10 +8,10 @@ import Banknote from 'lucide-react-native/icons/banknote';
 import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Printer from 'lucide-react-native/icons/printer';
 import Share2 from 'lucide-react-native/icons/share-2';
-import Box from 'lucide-react-native/icons/box';
 import Plus from 'lucide-react-native/icons/plus';
 import { api } from '@/data/api';
-import { money } from '@/format';
+import { useReloadOnReturn } from '@/data/reload-on-return';
+import { invoiceNumberText, money } from '@/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -19,130 +19,144 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
-import { SafeAreaView } from '@/ui/tab-screen';
-import { retryPrice, useAfterSave } from '@/bill/after-save';
+import { useToastAboveControl } from '@/ui/toaster';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { cn } from '@/lib/utils';
+import { retryPrice, useSavedPriceChanges, type PriceChange } from '@/bill/after-save';
 import { customerTitle } from '@/bill/draft';
-import { countText, formatPhone, StatusChip } from '@/bill/parts';
+import { formatPhone, StatusChip } from '@/bill/parts';
 import { useSendInvoice } from '@/bill/send';
+import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
 
-function StockCard({ invoiceId }: { invoiceId: string }) {
-  const after = useAfterSave(invoiceId);
+function PriceError({
+  invoiceId,
+  change,
+}: {
+  invoiceId: string;
+  change: PriceChange & { state: { error: string } };
+}) {
   const dispatch = useDispatch();
-  if (!after || (after.stock.length === 0 && after.prices.length === 0))
-    return null;
+  const message = `The usual price of ${change.name} did not change. ${change.state.error}`;
+  const error = useMemo(() => ({ message }), [message]);
   return (
-    <Card className='bg-muted gap-2 p-4'>
-      <View className='flex-row items-center gap-2'>
-        <Icon as={Box} size={18} />
-        <Text variant='label'>Stock updated</Text>
-      </View>
-      {after.stock.map((change) => (
-        <View
+    <ErrorCard
+      error={error}
+      retry={() => void retryPrice(dispatch, invoiceId, change.itemId)}
+    />
+  );
+}
+
+function PriceErrors({ invoiceId }: { invoiceId: string }) {
+  const prices = useSavedPriceChanges(invoiceId) ?? [];
+  return prices.map(
+    (change) =>
+      typeof change.state === 'object' && (
+        <PriceError
           key={change.itemId}
-          className='flex-row items-center justify-between gap-2'
-        >
-          <Text className='flex-1' numberOfLines={1}>
-            {change.name}
-          </Text>
-          <Text className='tabular-nums'>
-            {change.after === undefined
-              ? countText(-change.sold)
-              : `${countText(change.after + change.sold)} → ${countText(
-                  change.after
-                )}`}
-          </Text>
-        </View>
-      ))}
-      {after.stockError && (
-        <Text variant='hint' className='text-red'>
-          {after.stockError}
-        </Text>
-      )}
-      {after.prices.map((change) => (
-        <Fragment key={'price' + change.itemId}>
-          <View className='flex-row items-center justify-between gap-2'>
-            <Text className='flex-1' numberOfLines={1}>
-              {change.name} price
-            </Text>
-            <Text>
-              {change.state === 'saving'
-                ? 'Saving…'
-                : `${money(change.from / 100)} → ${money(change.to / 100)}`}
-            </Text>
-          </View>
-          {typeof change.state === 'object' && (
-            <View className='flex-row items-start gap-3'>
-              <Text variant='hint' className='text-red flex-1'>
-                The usual price did not change. {change.state.error}
-              </Text>
-              <Text
-                accessibilityRole='button'
-                variant='link'
-                className='py-1'
-                onPress={() =>
-                  void retryPrice(dispatch, invoiceId, change.itemId)
-                }
-              >
-                Try again
-              </Text>
-            </View>
-          )}
-        </Fragment>
-      ))}
-    </Card>
+          invoiceId={invoiceId}
+          change={{ ...change, state: change.state }}
+        />
+      )
   );
 }
 
 export default function BillSaved() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const invoice = api.useInvoiceQuery(id);
+  const { id, number } = useLocalSearchParams<{
+    id: string;
+    number?: string;
+  }>();
+  // The bill is already in the cache from the create reply.
+  const invoice = api.useInvoiceQuery(id, { refetchOnMountOrArgChange: false });
+  useReloadOnReturn(invoice.refetch);
   const data = invoice.currentData;
   const send = useSendInvoice(data);
   const customer = data?.customerId;
   const phone = customer?.contactDetails?.phone;
+  // Insets from context are known before the first paint; a native safe-area view jumped down after it.
+  const insets = useSafeAreaInsets();
+  const [scrolled, setScrolled] = useState(false);
+  const placeToastAbove = useToastAboveControl();
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
-      <ScrollView contentContainerClassName='grow gap-4 p-5'>
+    <View
+      className='bg-background flex-1'
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+    >
+      <View
+        className={cn(
+          'bg-background items-end border-b px-5 pb-2 pt-2',
+          scrolled ? 'border-border' : 'border-transparent'
+        )}
+      >
         <Button
           variant='secondary'
           size='sm'
-          className='self-end'
-          onPress={() => router.back()}
+          className='min-h-12'
+          // Opened from a link, the screen has nothing under it to go back to.
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace('/')
+          }
         >
           <Text>Done</Text>
         </Button>
+      </View>
+      <ScrollView
+        contentContainerClassName='grow gap-3 p-5 pt-0'
+        scrollEventThrottle={32}
+        onScroll={(event) =>
+          setScrolled(event.nativeEvent.contentOffset.y > 0)
+        }
+      >
         <View className='items-center gap-2'>
           <Animated.View
             entering={ZoomIn.duration(motion.check)}
-            className='bg-mint size-[76px] items-center justify-center rounded-full'
+            className='bg-mint size-12 items-center justify-center rounded-full'
           >
-            <Icon as={Check} size={36} strokeWidth={2.5} className='text-green' />
+            <Icon
+              as={Check}
+              size={26}
+              strokeWidth={2.5}
+              className='text-green'
+            />
           </Animated.View>
           {data ? (
             <>
               <Text
                 variant='title'
                 className='text-center'
-                adjustsFontSizeToFit
-                numberOfLines={1}
+                accessibilityLabel={`Invoice ${invoiceNumberText(data.invoiceNumber).spoken} is ready`}
               >
-                Invoice #{data.invoiceNumber} is ready
+                Invoice {invoiceNumberText(data.invoiceNumber).shown} is ready
               </Text>
-              <Text>
-                {customer ? customerTitle(customer) : 'Customer'} ·{' '}
-                {money(data.totalAmount)}
+              <Text className='text-center' textBreakStrategy='balanced'>
+                {customer ? customerTitle(customer) : 'Customer'}
               </Text>
-              {data.status === 'Unpaid' ? (
-                <Badge variant='destructive' className='self-center'>
-                  <Text>Not paid yet</Text>
-                </Badge>
-              ) : (
-                <StatusChip status={data.status} className='self-center' />
-              )}
+              {/* Amount and status share a row, so Send on WhatsApp shows without scrolling. */}
+              <View className='flex-row flex-wrap items-center justify-center gap-x-2.5 gap-y-1'>
+                <Text variant='label'>{money(data.totalAmount)}</Text>
+                {data.status === 'Unpaid' ? (
+                  <Badge variant='destructive'>
+                    <Text>Not paid yet</Text>
+                  </Badge>
+                ) : (
+                  <StatusChip status={data.status} />
+                )}
+              </View>
             </>
           ) : (
-            <Text variant='title'>Invoice is ready</Text>
+            <Text
+              variant='title'
+              className='text-center'
+              accessibilityLabel={
+                number
+                  ? `Invoice ${invoiceNumberText(number).spoken} is ready`
+                  : 'Invoice is ready'
+              }
+            >
+              {number
+                ? `Invoice ${invoiceNumberText(number).shown} is ready`
+                : 'Invoice is ready'}
+            </Text>
           )}
         </View>
         {invoice.error && (
@@ -150,12 +164,11 @@ export default function BillSaved() {
         )}
         {!data && !invoice.error && <SkeletonRows count={2} />}
         {data && data.status !== 'Paid' && (
-          <Card className='border-foreground gap-3.5 border-2 p-4'>
-            <View className='gap-1'>
+          <Card className='border-foreground gap-2.5 border-2 p-3.5'>
+            <View className='gap-0.5'>
               <Text variant='label'>Getting paid now?</Text>
-              <Text variant='hint'>
-                Optional. Take it before you send, so the invoice shows the
-                payment.
+              <Text variant='hint' textBreakStrategy='balanced'>
+                {'Take it before you send, so the invoice shows\u00a0it.'}
               </Text>
             </View>
             <Button onPress={() => router.push(`/bills/${id}/pay`)}>
@@ -165,58 +178,71 @@ export default function BillSaved() {
           </Card>
         )}
         {data && (
-          <View className='gap-2'>
+          <View className='flex-row flex-wrap gap-2'>
+            <Button
+              variant='secondary'
+              className='grow'
+              busy={send.busy === 'print'}
+              onPress={() => send.run('print')}
+            >
+              <Icon as={Printer} size={22} />
+              <Text>Print</Text>
+            </Button>
+            <Button
+              variant='secondary'
+              className='grow'
+              busy={send.busy === 'share'}
+              onPress={() => send.run('share')}
+            >
+              <Icon as={Share2} size={22} />
+              <Text>Other apps</Text>
+            </Button>
+          </View>
+        )}
+        <PriceErrors invoiceId={id} />
+      </ScrollView>
+      {/* Sending is the usual next step, so it stays in view at any font size and name length. */}
+      <View
+        onLayout={placeToastAbove}
+        className='border-border bg-background gap-2 border-t px-5 pb-3 pt-3'
+      >
+        {send.error && (
+          <ErrorCard
+            error={send.error}
+            retry={() => send.run(send.error!.action)}
+          />
+        )}
+        {data && (
+          <>
             <Button
               className='bg-whatsapp'
               busy={send.busy === 'whatsapp'}
               onPress={() => send.run('whatsapp')}
             >
-              <Icon as={MessageCircle} size={22} />
-              <Text>Send on WhatsApp</Text>
+              <Icon
+                as={MessageCircle}
+                size={22}
+                className='text-whatsapp-foreground'
+              />
+              <Text className='text-whatsapp-foreground'>Send on WhatsApp</Text>
             </Button>
             <Text variant='hint' className='text-center'>
               {phone
-                ? 'Sends the invoice PDF to ' + formatPhone(phone)
+                ? 'Sends the invoice PDF to ' +
+                  formatPhone(phone).replace(/ /g, '\u00a0')
                 : 'This customer has no phone number. WhatsApp asks who to send to.'}
             </Text>
-            <View className='flex-row items-center gap-2'>
-              <Button
-                variant='secondary'
-                className='flex-1'
-                busy={send.busy === 'print'}
-                onPress={() => send.run('print')}
-              >
-                <Icon as={Printer} size={22} />
-                <Text>Print</Text>
-              </Button>
-              <Button
-                variant='secondary'
-                className='flex-1'
-                busy={send.busy === 'share'}
-                onPress={() => send.run('share')}
-              >
-                <Icon as={Share2} size={22} />
-                <Text>Other apps</Text>
-              </Button>
-            </View>
-            {send.error && (
-              <ErrorCard
-                error={send.error}
-                retry={() => send.run(send.error!.action)}
-              />
-            )}
-          </View>
+          </>
         )}
-        <StockCard invoiceId={id} />
         <Button
           variant='secondary'
-          className='mt-auto'
           onPress={() => router.replace('/bill/new')}
         >
           <Icon as={Plus} size={22} />
           <Text>Start next bill</Text>
         </Button>
-      </ScrollView>
-    </SafeAreaView>
+      </View>
+      <WhatsAppChoiceDialog {...send.whatsAppChoice} />
+    </View>
   );
 }

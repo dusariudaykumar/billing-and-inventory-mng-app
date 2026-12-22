@@ -1,90 +1,52 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { router } from 'expo-router';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { withUniwind } from 'uniwind';
 import Search from 'lucide-react-native/icons/search';
 import X from 'lucide-react-native/icons/x';
-import { dayLabel, groupBills, type BillRow } from '@/bills/days';
-import { StatusBadge } from '@/bills/status';
+import { BillCard, DayHeader } from '@/bills/bill-row';
+import { groupBills, shownTime, type BillRow } from '@/bills/days';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
-import { money } from '@/format';
-import { cn } from '@/lib/utils';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { ListRow } from '@/ui/list';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
+import { useFontScale } from '@/ui/font-scale';
 
 const List = withUniwind(FlashList) as typeof FlashList;
 
-function Row({ item, searching }: { item: BillRow; searching: boolean }) {
+function staleReason(error: { status?: unknown; message?: string }) {
+  const offline =
+    error.status === 'FETCH_ERROR' || error.status === 'TIMEOUT_ERROR';
+  return offline
+    ? 'Could not reach the server.'
+    : (error.message ?? 'Could not load the latest bills.');
+}
+
+function Row({ item, search }: { item: BillRow; search: string }) {
   if (item.type === 'day') {
     return (
-      <View className='flex-row items-center justify-between gap-2 pb-2.5 pt-5'>
-        <Text variant='label' numberOfLines={1} className='shrink'>
-          {dayLabel(item.id)}
-        </Text>
-        <Text variant='hint' numberOfLines={1}>
-          {searching ? 'Day total ' : ''}
-          {money(item.day.totalAmount)}
-        </Text>
-      </View>
+      <DayHeader day={item.id} total={item.day.totalAmount} search={search} />
     );
   }
-  const { bill, first, last } = item;
-  const count = bill.items.length;
   return (
-    <Card
-      className={cn(
-        !first && 'rounded-t-none',
-        !last && 'rounded-b-none border-b-0'
-      )}
-    >
-      <ListRow
-        title={
-          bill.customerInfo?.companyName ||
-          bill.customerInfo?.name ||
-          'Customer unavailable'
-        }
-        subtitle={
-          <View className='flex-row'>
-            <Text variant='hint' numberOfLines={1} className='shrink'>
-              {'#' +
-                bill.invoiceNumber +
-                ' · ' +
-                count +
-                (count === 1 ? ' item' : ' items')}
-            </Text>
-            {bill.status === 'Partially Paid' && (
-              <>
-                <Text variant='hint'>{' · '}</Text>
-                <Text variant='hint' numberOfLines={1} className='text-orange'>
-                  {money(bill.dueAmount) + ' due'}
-                </Text>
-              </>
-            )}
-          </View>
-        }
-        onPress={() => router.push(`/bills/${bill._id}`)}
-        trailing={
-          <View className='max-w-[48%] items-end gap-1'>
-            <Text variant='amount' numberOfLines={1} adjustsFontSizeToFit>
-              {money(bill.totalAmount)}
-            </Text>
-            <StatusBadge status={bill.status} />
-          </View>
-        }
-      />
-    </Card>
+    <BillCard
+      bill={item.bill}
+      first={item.first}
+      last={item.last}
+      search={search}
+    />
   );
 }
 
 export default function Bills() {
   const list = useRef<FlashListRef<BillRow>>(null);
+  // The full hint is cut in the box at large text.
+  const isLargeText = useFontScale() >= 1.4;
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
   const input = text.trim().replace(/^#/, '');
@@ -107,6 +69,7 @@ export default function Bills() {
     refetch,
     fetchNextPage,
   } = query;
+  useReloadOnReturn(refetch, !!requestError);
   const { rows, error: totalError } = useMemo(
     () => groupBills(data?.pages ?? []),
     [data]
@@ -122,14 +85,16 @@ export default function Bills() {
   }
 
   return (
-    <TabScreen label='New bill' onPress={newBill}>
+    <TabScreen label='New bill' iconOnly onPress={newBill}>
       <View className='gap-4 p-5 pb-0'>
         <Text variant='title'>Bills</Text>
         <Card className='flex-row items-center gap-3 rounded-[14px] px-3.5'>
           <Icon as={Search} size={22} className='text-muted-foreground' />
           <Input
             accessibilityLabel='Search bills'
-            placeholder='Bill number, name or phone'
+            placeholder={
+              isLargeText ? 'Search bills' : 'Bill number, name or phone'
+            }
             value={text}
             onChangeText={setText}
             returnKeyType='search'
@@ -142,7 +107,7 @@ export default function Bills() {
               variant='ghost'
               accessibilityLabel='Clear search'
               onPress={clear}
-              hitSlop={10}
+              hitSlop={13}
               className='min-h-0 px-0'
             >
               <Icon as={X} size={22} className='text-body' />
@@ -150,7 +115,21 @@ export default function Bills() {
           )}
         </Card>
         {error && !query.isFetchNextPageError && (
-          <ErrorCard error={error} retry={refetch} />
+          <ErrorCard
+            error={
+              currentData && query.fulfilledTimeStamp
+                ? {
+                    status: 'status' in error ? error.status : undefined,
+                    message:
+                      'Showing bills from ' +
+                      shownTime(query.fulfilledTimeStamp) +
+                      '. ' +
+                      staleReason(error),
+                  }
+                : error
+            }
+            retry={refetch}
+          />
         )}
       </View>
       <List
@@ -166,21 +145,22 @@ export default function Bills() {
         onEndReachedThreshold={0.5}
         onRefresh={refetch}
         refreshing={!!currentData && isFetching && !isFetchingNextPage}
-        renderItem={({ item }) => <Row item={item} searching={!!search} />}
+        renderItem={({ item }) => <Row item={item} search={search} />}
         ListEmptyComponent={
           <View className='pt-4'>
             {pending || query.isLoading ? (
               <SkeletonRows />
             ) : (
-              !error && (
-                <EmptyState
-                  message={
-                    search ? 'No bills match your search.' : 'No bills yet.'
-                  }
-                  label={search ? 'Clear search' : 'New bill'}
-                  onPress={search ? clear : newBill}
-                />
-              )
+              !error &&
+              (search ? (
+                // The X in the search box clears it.
+                <EmptyState message='No bills match your search.' />
+              ) : (
+                // The floating New bill button is the one way to add.
+                <Card className='p-5'>
+                  <Text>No bills yet.</Text>
+                </Card>
+              ))
             )}
           </View>
         }

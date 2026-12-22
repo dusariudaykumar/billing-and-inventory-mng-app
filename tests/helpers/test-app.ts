@@ -1,3 +1,4 @@
+import { getBillTotals, getLineAmount } from '@/helpers/invoice-amounts';
 import bcrypt from 'bcryptjs';
 import http from 'http';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -10,8 +11,14 @@ const ROUTE_LOADERS = {
   '/api/customers': () => import('@/pages/api/customers'),
   '/api/dashboard': () => import('@/pages/api/dashboard'),
   '/api/inventory': () => import('@/pages/api/inventory'),
+  '/api/migrate/clone-inventory': () =>
+    import('@/pages/api/migrate/clone-inventory'),
+  '/api/migrate/store-data': () => import('@/pages/api/migrate/store-data'),
   '/api/invoice/share-link': () => import('@/pages/api/invoice/share-link'),
   '/api/sales': () => import('@/pages/api/sales'),
+  '/api/stores': () => import('@/pages/api/stores'),
+  '/api/sales/next-invoice-number': () =>
+    import('@/pages/api/sales/next-invoice-number'),
 };
 
 export const TEST_USER = {
@@ -158,10 +165,28 @@ export const createStoreClient = (app: TestApp, token: string) => {
   const storeId = new mongoose.Types.ObjectId().toString();
   // A retry resends the same body, so the invoice date must not change between two calls.
   const invoiceDate = new Date().toISOString();
+  // A store refuses a used bill number, so each new bill gets the next one; a retry of a key keeps its number.
+  let lastInvoiceNumber = 100;
+  const numbersByRequestKey = new Map<unknown, string>();
+  const invoiceNumberFor = (clientRequestId: unknown) => {
+    if (clientRequestId === undefined) return String(++lastInvoiceNumber);
+    if (!numbersByRequestKey.has(clientRequestId)) {
+      numbersByRequestKey.set(clientRequestId, String(++lastInvoiceNumber));
+    }
+    return numbersByRequestKey.get(clientRequestId);
+  };
   const withStore = (path: string) =>
     `${path}${path.includes('?') ? '&' : '?'}storeId=${storeId}`;
-  const call = (method: string, path: string, body?: unknown) =>
-    app.request(method, withStore(path), { body, bearerToken: token });
+  // A bill save writes to its store's record, so the store must exist.
+  let storeSaved: Promise<unknown> | undefined;
+  const saveStore = async () => {
+    const Store = (await import('@/models/stores/store.model')).default;
+    return Store.create({ _id: storeId, name: 'Test store', code: storeId });
+  };
+  const call = async (method: string, path: string, body?: unknown) => {
+    await (storeSaved ??= saveStore());
+    return app.request(method, withStore(path), { body, bearerToken: token });
+  };
 
   const addItem = async (overrides: Record<string, unknown> = {}) => {
     const response = await call('POST', '/api/inventory', {
@@ -222,21 +247,25 @@ export const createStoreClient = (app: TestApp, token: string) => {
       name: item.name,
       quantity,
       sellingPrice: item.sellingPrice,
-      amount: item.sellingPrice * quantity,
+      amount: getLineAmount({ sellingPrice: item.sellingPrice, quantity }),
       discount: 0,
       units: item.units,
       isCustomService: false,
     }));
-    const totalAmount = lines.reduce((sum, line) => sum + line.amount, 0);
+    const discount = Number(overrides.discount ?? 0);
+    const totalAmount = getBillTotals(
+      lines.map((line) => line.amount),
+      discount
+    ).afterDiscountTotalAmount;
     return {
-      invoiceNumber: '101',
+      invoiceNumber: invoiceNumberFor(overrides.clientRequestId),
       invoiceDate,
       customerId: customer._id,
       items: lines,
       totalAmount,
       customerPaid: 0,
       dueAmount: totalAmount,
-      discount: 0,
+      discount,
       status: 'Unpaid',
       paymentMethod: 'Cash',
       notes: '',

@@ -29,8 +29,8 @@ onFlowStart:
     visible: "Bill #0030"
     timeout: 15000
 - assertVisible: "Drill rod 4 ft"
-- assertVisible: "₹2,450 × 2.*"
+- assertVisible: "₹2,450.×.2.*"
 - assertVisible: "₹4,900"
 - assertNotVisible: "Drill rod 4 feet"
-- assertNotVisible: "₹2,600 × 2.*"
+- assertNotVisible: "₹2,600.×.2.*"
 - takeScreenshot: B16-old-bill

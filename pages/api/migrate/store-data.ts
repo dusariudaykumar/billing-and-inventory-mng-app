@@ -1,10 +1,10 @@
-import dbConnect from '@/lib/dbConnect';
 import Customer from '@/models/customers/customer.model';
 import Inventory from '@/models/inventory/inventory.model';
 import Purchases from '@/models/purchases/purchases.modal';
 import Sales from '@/models/sales/sales.modal';
 import Store from '@/models/stores/store.model';
 import Supplier from '@/models/suppliers/supplier.modal';
+import { withAuth } from '@/middleware/with-auth-api-middleware';
 import { NextApiRequest, NextApiResponse } from 'next';
 
 const DEFAULT_STORE_CODE = 'SRD-01'; // Peedhamberpet
@@ -13,10 +13,7 @@ const DEFAULT_STORE_CODE = 'SRD-01'; // Peedhamberpet
  * Migration endpoint - POST /api/migrate/store-data
  * This will assign all existing records without storeId to the Peedhamberpet store
  */
-export default async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
+async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({
       success: false,
@@ -25,8 +22,6 @@ export default async function handler(
   }
 
   try {
-    await dbConnect();
-
     // Find the default store
     const defaultStore = await Store.findOne({ code: DEFAULT_STORE_CODE });
 
@@ -109,3 +104,10 @@ export default async function handler(
     });
   }
 }
+
+// A migration walks whole collections, so it gets no 9 s database deadline.
+export default withAuth(handler, {
+  hasDatabaseDeadline: false,
+  requiresExistingUser: true,
+  writingMethods: ['POST'],
+});

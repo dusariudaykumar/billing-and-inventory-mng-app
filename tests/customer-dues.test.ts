@@ -99,8 +99,7 @@ describe('listing customers with their dues', () => {
     expect(summary).toEqual({
       owing: 2,
       all: 4,
-      totalDue: 5800,
-      deletedCustomersDue: 700,
+      totalDue: 5100,
     });
   });
 
@@ -127,8 +126,7 @@ describe('listing customers with their dues', () => {
     expect(summary).toEqual({
       owing: 1,
       all: 3,
-      totalDue: 1800,
-      deletedCustomersDue: 700,
+      totalDue: 1100,
     });
 
     const first = await store.call(
@@ -178,8 +176,7 @@ describe('listing customers with their dues', () => {
     expect(response.body.data.summary).toEqual({
       owing: 1,
       all: 3,
-      totalDue: 1800,
-      deletedCustomersDue: 700,
+      totalDue: 1100,
     });
   });
 
@@ -190,7 +187,9 @@ describe('listing customers with their dues', () => {
     );
 
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe('filter must be "due" or "all".');
+    expect(response.body.message).toBe(
+      'filter must be "due", "all" or "recent".'
+    );
   });
 
   it.each([
@@ -279,21 +278,21 @@ describe('the total to collect', () => {
     };
   };
 
-  it('stays the same on Home and Customers when a customer who owes was deleted', async () => {
+  it('leaves out what a deleted customer owes, on Home and Customers alike', async () => {
     const ravi = await addCustomer('Ravi Borewells', '9876543210');
     const sita = await addCustomer('Sita Quarries', '9000000002');
     await addBill(ravi, 1000, 400, '2026-12-02T10:00:00.000Z');
     await addBill(sita, 800, 0, '2026-12-03T10:00:00.000Z');
     expect(await totals()).toEqual({
       home: { totalDue: 1400, owing: 2 },
-      customers: { owing: 2, all: 2, totalDue: 1400, deletedCustomersDue: 0 },
+      customers: { owing: 2, all: 2, totalDue: 1400 },
     });
 
     await deleteBeforeTheOwingRule(sita);
 
     expect(await totals()).toEqual({
-      home: { totalDue: 1400, owing: 1 },
-      customers: { owing: 1, all: 1, totalDue: 1400, deletedCustomersDue: 800 },
+      home: { totalDue: 600, owing: 1 },
+      customers: { owing: 1, all: 1, totalDue: 600 },
     });
   });
 });

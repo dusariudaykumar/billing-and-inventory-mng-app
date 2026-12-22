@@ -2,7 +2,7 @@
 
 import { CirclePlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import { toastRequestError } from '@/helpers/request-error-toast';
 
 import logger from '@/lib/logger';
 
@@ -25,6 +25,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import {
   CreateCustomerPayload,
   Customer,
+  ListedCustomer,
 } from '@/interfaces/response.interface';
 
 const CustomerTable = () => {
@@ -91,10 +92,7 @@ const CustomerTable = () => {
       await deleteCustomer(customerToDelete).unwrap();
     } catch (error) {
       logger(error);
-      toast.error(
-        (error as { data?: { message?: string } })?.data?.message ||
-          'The customer was not deleted. Try again.'
-      );
+      toastRequestError(error, 'The customer was not deleted. Try again.');
     } finally {
       hideLoader();
       setDeleteDialogOpen(false);
@@ -134,7 +132,7 @@ const CustomerTable = () => {
           />
         </div>
 
-        <DataTable<Customer>
+        <DataTable<ListedCustomer>
           data={data?.data?.customers || []}
           columns={getCustomerColumns(handleEdit, handleDelete)}
           containerClassname='rounded-t-none'

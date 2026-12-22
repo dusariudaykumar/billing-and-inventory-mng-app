@@ -3,19 +3,8 @@ import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { toast } from 'sonner-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
-import Minus from 'lucide-react-native/icons/minus';
 import Pencil from 'lucide-react-native/icons/pencil';
-import Plus from 'lucide-react-native/icons/plus';
 import Trash from 'lucide-react-native/icons/trash-2';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -24,28 +13,38 @@ import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import { money, quantity, toPaise, unitLabel } from '@/format';
 import { cn } from '@/lib/utils';
+import { AdjustButtons } from '@/stock/adjust-buttons';
 import { ItemRoute, type ItemState } from '@/stock/item-route';
 import { LowBadge } from '@/stock/low-badge';
 import { lowThreshold, roundQuantity } from '@/stock/quantity';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard } from '@/ui/feedback';
-import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
 
 function Price({
   label,
   value,
+  detail,
   className,
 }: {
   label: string;
   value: string;
+  detail?: string;
   className?: string;
 }) {
   return (
-    <View className='flex-row items-center justify-between gap-2'>
+    <View className='flex-row items-start justify-between gap-3'>
       <Text className='shrink'>{label}</Text>
-      <Text variant='label' className={className}>
-        {value}
-      </Text>
+      <View className='shrink-0 items-end'>
+        <Text variant='label' className={className}>
+          {value}
+        </Text>
+        {!!detail && (
+          <Text variant='hint' className={className}>
+            {detail}
+          </Text>
+        )}
+      </View>
     </View>
   );
 }
@@ -94,104 +93,83 @@ function Details({ item, loadError }: ItemState) {
         {low && <LowBadge value={inStock} />}
         <Text variant='title'>{name}</Text>
         <Card className='items-center gap-2 p-4'>
-          <Text variant='hint' className='text-muted-foreground'>
-            In stock
+          <Text
+            variant='hint'
+            className={inStock < 0 ? 'text-red' : 'text-muted-foreground'}
+          >
+            {inStock < 0 ? 'Short' : 'In stock'}
           </Text>
-          <View className='max-w-full flex-row items-baseline gap-2'>
+          <View className='max-w-full flex-row flex-wrap items-baseline justify-center gap-x-2'>
             <Text
               variant='title'
-              numberOfLines={1}
-              adjustsFontSizeToFit
               className={cn(
-                'shrink text-[60px] leading-[76px]',
-                inStock <= 0 ? 'text-destructive' : low && 'text-amber'
+                'text-[60px] leading-[76px]',
+                inStock <= 0 ? 'text-red' : low && 'text-amber'
               )}
             >
-              {quantity(inStock)}
+              {quantity(Math.abs(inStock))}
             </Text>
             <Text className='text-muted-foreground text-2xl leading-8'>
               {unit}
             </Text>
           </View>
-          <Text variant='hint' className='text-muted-foreground text-center'>
-            Items below {lowThreshold} show on Home under Running low.
+          <Text
+            variant='hint'
+            textBreakStrategy='balanced'
+            className='text-muted-foreground text-center'
+          >
+            {'Items below ' + lowThreshold + ' show on Home under Running\u00A0low.'}
           </Text>
-          <View className='mt-2 flex-row gap-3'>
-            <Button
-              className='flex-[1.3] px-2'
-              onPress={() => router.push(path + '/adjust')}
-            >
-              <Icon as={Plus} size={20} className='text-primary-foreground' />
-              <Text>Add stock</Text>
-            </Button>
-            <Button
-              variant='secondary'
-              className='flex-1 px-2'
-              onPress={() => router.push(path + '/adjust?mode=remove')}
-            >
-              <Icon as={Minus} size={20} />
-              <Text>Remove</Text>
-            </Button>
-          </View>
+          <AdjustButtons path={path} />
         </Card>
         <Card className='gap-4 p-4'>
           <Price label='Selling price' value={money(sellingPrice)} />
           <Price label='Buying price' value={money(purchasePrice)} />
           <Price
-            label={'Profit per ' + (unit === 'pcs' ? 'piece' : unit)}
-            value={
-              money(profit / 100) +
-              (price ? ' · ' + Math.round((100 * profit) / price) + '%' : '')
+            label={'Profit per\u00A0' + (unit === 'pcs' ? 'piece' : unit)}
+            value={money(profit / 100)}
+            detail={
+              price
+                ? Math.round((100 * profit) / price) + '%'
+                : undefined
             }
-            className={profit < 0 ? 'text-destructive' : 'text-green'}
+            className={profit < 0 ? 'text-red' : 'text-green'}
           />
-          <Separator />
-          <Price
-            label='Stock value at buying price'
-            value={money(inStock * purchasePrice)}
-          />
+          {/* A value of stock below zero means nothing to the owner. */}
+          {inStock >= 0 && (
+            <>
+              <Separator />
+              <Price
+                label='Stock value at buying price'
+                value={money(inStock * purchasePrice)}
+              />
+            </>
+          )}
         </Card>
-        <Card>
-          <ListRow
-            title={isLoading ? 'Deleting…' : 'Delete item'}
-            subtitle='Old bills keep their lines'
-            onPress={isLoading ? undefined : () => setConfirming(true)}
-            leading={
-              <Tile className='bg-rose'>
-                <Icon as={Trash} size={21} className='text-destructive' />
-              </Tile>
-            }
-          />
-        </Card>
+        <Button
+          variant='destructive'
+          className='mt-2'
+          busy={isLoading}
+          onPress={() => setConfirming(true)}
+        >
+          <Icon as={Trash} className='text-destructive' />
+          <Text>Delete item</Text>
+        </Button>
         {error && <ErrorCard error={error} retry={deleteItem} />}
       </ScrollView>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className='font-display text-[21px] font-normal'>
-              {'Delete ' + name + '?'}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Old bills keep their lines.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>
-              <Text>Keep item</Text>
-            </AlertDialogCancel>
-            <Button
-              variant='destructive'
-              testID='confirm-delete-item'
-              onPress={() => {
-                setConfirming(false);
-                deleteItem();
-              }}
-            >
-              <Text>Delete item</Text>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming}
+        title='Delete item?'
+        body='Old bills keep their lines. You cannot undo this.'
+        action='Delete'
+        destructive
+        testID='confirm-delete-item'
+        onConfirm={() => {
+          setConfirming(false);
+          deleteItem();
+        }}
+        onCancel={() => setConfirming(false)}
+      />
     </SafeAreaView>
   );
 }

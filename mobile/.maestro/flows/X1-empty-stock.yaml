@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "X1 An empty store: Stock shows its empty state with Add item"
+name: "X1 An empty store: Stock shows its empty message; the floating Add item is the one way to add"
 tags: [u4a, states]
 onFlowStart:
   - runScript: ../scripts/reset.js

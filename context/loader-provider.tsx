@@ -21,8 +21,7 @@ export function LoaderProvider({ children }: { children: React.ReactNode }) {
   const showLoader = () => setIsLoading(true);
   const hideLoader = () => setIsLoading(false);
 
-  const skipVerification =
-    pathname === '/login' || router.pathname === '/signup';
+  const skipVerification = pathname === '/login';
   const [verifyUser] = useLazyVerifyUserQuery();
 
   useEffect(() => {

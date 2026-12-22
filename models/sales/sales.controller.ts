@@ -3,6 +3,7 @@ import {
   CLIENT_REQUEST_ID_MESSAGE,
   isClientRequestId,
 } from '@/lib/client-request-id';
+import { parseOptionalRequestNumber } from '@/lib/request-numbers';
 import { convertStoreIdToObjectId } from '@/lib/store-id-helper';
 import { PaymentMethods } from '@/models/sales/interface';
 import { isNonNegativeAmount, toPaise } from '@/models/sales/invoice-money';
@@ -74,7 +75,10 @@ export const handleGetInvoice = async (
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
     const objId = new mongoose.Types.ObjectId(id);
-    const sales = await salesService.getSalesById(storeObjectId, objId);
+    const sales =
+      req.query.withCustomerDues === 'true'
+        ? await salesService.getInvoiceWithCustomerDues(storeObjectId, objId)
+        : await salesService.getSalesById(storeObjectId, objId);
 
     if (!sales) {
       return res
@@ -120,13 +124,13 @@ export const handleCreateInvoice = async (
     }
 
     const storeObjectId = convertStoreIdToObjectId(storeId);
-    const { invoice, isRepeat } = await salesService.createInvoice(
+    const { invoice, extras, isRepeat } = await salesService.createInvoice(
       storeObjectId,
-      payload
+      salesService.toCheckedBillNumbers(payload)
     );
     return res.status(isRepeat ? 200 : 201).json({
       success: true,
-      data: invoice,
+      data: { ...invoice.toJSON(), ...extras },
       message: isRepeat
         ? 'Invoice already saved.'
         : 'Invoice created successfully.',
@@ -173,16 +177,35 @@ export const handleUpdateInvoice = async (
         message: 'Send the new totalAmount with the new items.',
       });
     }
+    if (req.body.discount !== undefined && req.body.totalAmount === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'Send the new totalAmount with the new discount.',
+      });
+    }
+    if (
+      req.body.clientRequestId !== undefined &&
+      !isClientRequestId(req.body.clientRequestId)
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, message: CLIENT_REQUEST_ID_MESSAGE });
+    }
 
-    const updatedInvoice = await salesService.updateInvoice(
+    const { invoice, isRepeat } = await salesService.updateInvoice(
       storeObjectId,
       invoiceId,
-      { ...req.body, updatedAt: loadedUpdatedAt }
+      {
+        ...salesService.toCheckedBillNumbers(req.body),
+        updatedAt: loadedUpdatedAt,
+      }
     );
     return res.status(200).json({
       success: true,
-      data: updatedInvoice,
-      message: 'Invoice updated successfully.',
+      data: invoice,
+      message: isRepeat
+        ? 'Changes already saved.'
+        : 'Invoice updated successfully.',
     });
   } catch (error) {
     return sendErrorResponse(res, error, 'Error while updating invoice');
@@ -195,7 +218,8 @@ export const handleAddPayment = async (
 ) => {
   try {
     const { storeObjectId, invoiceId } = readInvoiceTarget(req);
-    const { amount, paymentMethod, clientRequestId } = req.body ?? {};
+    const { paymentMethod, clientRequestId } = req.body ?? {};
+    const amount = parseOptionalRequestNumber(req.body?.amount, 'amount');
     if (!isClientRequestId(clientRequestId)) {
       return res
         .status(400)
@@ -245,5 +269,27 @@ export const handleDeleteInvoiceById = async (
       .json({ success: true, message: 'Invoice deleted successfully.' });
   } catch (error) {
     return sendErrorResponse(res, error, 'Error while deleting invoice');
+  }
+};
+
+export const handleGetNextInvoiceNumber = async (
+  req: NextApiRequest,
+  res: NextApiResponse
+) => {
+  try {
+    const storeId = req.query.storeId as string;
+    if (!storeId) {
+      throw new ApiRequestError(400, 'Store ID is required');
+    }
+    const invoiceNumber = await salesService.getNextInvoiceNumber(
+      convertStoreIdToObjectId(storeId)
+    );
+    return res.status(200).json({ success: true, data: { invoiceNumber } });
+  } catch (error) {
+    return sendErrorResponse(
+      res,
+      error,
+      'Error while finding the next bill number'
+    );
   }
 };

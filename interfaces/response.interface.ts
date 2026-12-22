@@ -45,8 +45,11 @@ interface PaginatedResponse {
   totalResults: number;
 }
 
+/** A row of the web customer list: the customer and what they owe on active bills. */
+export type ListedCustomer = Customer & { dueAmount: number };
+
 export type GetAllCustomersAPIResponse = IResponse<
-  PaginatedResponse & { customers: Customer[] }
+  PaginatedResponse & { customers: ListedCustomer[] }
 >;
 
 // create customer

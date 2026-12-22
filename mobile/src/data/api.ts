@@ -2,9 +2,10 @@ import {
   createApi,
   fetchBaseQuery,
   type FetchArgs,
-  type FetchBaseQueryError,
   type BaseQueryFn,
 } from '@reduxjs/toolkit/query/react';
+import { describeError, type ApiError } from './api-error';
+import { readReply } from './reply';
 import { checkVersion, type UpdateInfo } from './update';
 import { expireSession, type Session } from './session';
 import type {
@@ -19,13 +20,12 @@ import type {
   DayTotal,
   Sale,
   Invoice,
+  CreatedInvoice,
   InvoiceInput,
   PaymentMethod,
-  ShareRequest,
   Inventory,
   Item,
   ItemInput,
-  Customers,
   Customer,
   CustomerInput,
   CustomerDetails,
@@ -42,33 +42,6 @@ const request = fetchBaseQuery({
   credentials: 'omit',
   timeout: 15000,
 });
-
-type ApiError = { status: FetchBaseQueryError['status']; message: string };
-export const conflict = 'Changed on another device. Reload.';
-
-function describeError(error: FetchBaseQueryError): ApiError {
-  const status =
-    error.status === 'PARSING_ERROR' ? error.originalStatus : error.status;
-  if (typeof status !== 'number')
-    return {
-      status,
-      message: 'Could not reach the server. Check your connection.',
-    };
-  const data = error.data;
-  if (
-    data &&
-    typeof data === 'object' &&
-    'message' in data &&
-    typeof data.message === 'string' &&
-    data.message.trim()
-  ) {
-    return { status, message: data.message };
-  }
-  if (status === 409) return { status, message: conflict };
-  if (status === 503)
-    return { status, message: 'The server is unavailable. Please try again.' };
-  return { status, message: `The request failed (HTTP ${status}).` };
-}
 
 const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
   args,
@@ -96,31 +69,18 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
     if (error.status === 401 && session) expireSession(session);
     return { error };
   }
-  const response = result.data as {
-    success: boolean;
-    data?: unknown;
-    message?: string;
-  };
-  if (
-    !response?.success ||
-    (response.data == null &&
-      args.method !== 'DELETE' &&
-      api.endpoint !== 'signup')
-  ) {
-    return {
-      error: {
-        status: 'CUSTOM_ERROR',
-        message:
-          response?.message || 'The server returned an incomplete response.',
-      },
-    };
-  }
-  return { data: api.endpoint === 'signup' ? response.message : response.data };
+  return readReply(result.data, { method: args.method, endpoint: api.endpoint });
 };
 
 const saleTags = ['Sales', 'Dashboard', 'Customers'] as const;
 export const invoiceTags = [...saleTags, 'Inventory'] as const;
 const itemTags = ['Inventory', 'Dashboard'] as const;
+type DataTag =
+  | (typeof invoiceTags)[number]
+  | { type: (typeof invoiceTags)[number]; id: string };
+// Lists carry this id, so a new bill reloads them without reloading every open bill or customer.
+const billLists = { type: 'Sales', id: 'LIST' } as const;
+const customerLists = { type: 'Customers', id: 'LIST' } as const;
 type Update<T> = { id: string; updatedAt: string } & Partial<T>;
 
 function customerPages(filter: DueFilter) {
@@ -146,17 +106,19 @@ function customerPages(filter: DueFilter) {
         limit: 25,
       },
     }),
-    providesTags: ['Customers' as const],
+    providesTags: [customerLists],
   };
 }
 
-type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> &
-  (
+// The key makes a resend of the same edit safe: the server answers it as already saved.
+export type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> & {
+  clientRequestId: string;
+} & (
     | Pick<InvoiceInput, 'items' | 'totalAmount'>
     | { items?: never; totalAmount?: number }
   );
 
-function queryTags(...tags: (typeof invoiceTags)[number][]) {
+function queryTags(...tags: DataTag[]) {
   return (_data: unknown, error?: ApiError) => {
     if (
       error &&
@@ -173,7 +135,6 @@ function queryTags(...tags: (typeof invoiceTags)[number][]) {
 export const api = createApi({
   baseQuery,
   refetchOnMountOrArgChange: true,
-  refetchOnFocus: true,
   tagTypes: [...invoiceTags, 'Offline', 'Suppliers'],
   endpoints: (build) => ({
     version: build.query<UpdateInfo | null, string>({ queryFn: checkVersion }),
@@ -211,7 +172,7 @@ export const api = createApi({
           return {
             error: {
               status: 'CUSTOM_ERROR',
-              message: 'The server did not return daily bill totals.',
+              message: 'Could not load the daily bill totals. Try again.',
             },
           };
         }
@@ -223,11 +184,7 @@ export const api = createApi({
           },
         };
       },
-      providesTags: queryTags('Sales'),
-    }),
-    sales: build.query<Sales, Page & { sort?: 'invoiceDate' | 'createdAt' }>({
-      query: (params) => ({ url: 'sales', params }),
-      providesTags: queryTags('Sales'),
+      providesTags: queryTags(billLists),
     }),
     billPages: build.infiniteQuery<BillPage, { search: string }, number>({
       infiniteQueryOptions: {
@@ -239,23 +196,43 @@ export const api = createApi({
         url: 'sales',
         params: { ...queryArg, page: pageParam, sort: 'invoiceDate' },
       }),
-      providesTags: queryTags('Sales'),
+      providesTags: queryTags(billLists),
     }),
-    lastInvoice: build.query<Sale | null, void>({
-      query: () => ({ url: 'sales', params: { page: 1, limit: 1 } }),
-      transformResponse: (data: Sales) => data.sales[0] ?? null,
-      providesTags: ['Sales'],
+    // null when the next number would be too long to save; the shop then types one.
+    nextInvoiceNumber: build.query<string | null, void>({
+      query: () => ({ url: 'sales/next-invoice-number' }),
+      transformResponse: (data: { invoiceNumber: string | null }) =>
+        data.invoiceNumber,
+      providesTags: [billLists],
     }),
     invoice: build.query<Invoice, string>({
-      query: (id) => ({ url: 'sales', params: { id } }),
-      providesTags: queryTags('Sales'),
+      query: (id) => ({
+        url: 'sales',
+        params: { id, withCustomerDues: true },
+      }),
+      providesTags: (data, error, id) =>
+        queryTags({ type: 'Sales', id })(data, error),
     }),
     createInvoice: build.mutation<
-      Sale,
+      CreatedInvoice,
       InvoiceInput & { clientRequestId: string }
     >({
       query: (body) => ({ url: 'sales', method: 'POST', body }),
-      invalidatesTags: invoiceTags,
+      // Stock and the new bill are written from the reply in showCreatedInvoice.
+      invalidatesTags: (created, _error, input) =>
+        created
+          ? [
+              'Dashboard',
+              billLists,
+              customerLists,
+              { type: 'Customers', id: input.customerId },
+            ]
+          : [...invoiceTags],
+      async onQueryStarted(_input, { dispatch, getState, queryFulfilled }) {
+        const outcome = await queryFulfilled.catch(() => null);
+        // A failed create reaches the screen through the mutation result.
+        if (outcome) showCreatedInvoice(outcome.data, dispatch, getState);
+      },
     }),
     updateInvoice: build.mutation<Sale, InvoiceUpdate>({
       query: ({ id, ...body }) => ({
@@ -287,14 +264,13 @@ export const api = createApi({
       query: (id) => ({ url: 'sales', method: 'DELETE', params: { id } }),
       invalidatesTags: invoiceTags,
     }),
-    shareLink: build.mutation<
-      { shareableLink: string; fileName: string },
-      ShareRequest
-    >({
-      query: (body) => ({ url: 'invoice/share-link', method: 'POST', body }),
-    }),
     inventory: build.query<Inventory, Page>({
       query: (params) => ({ url: 'inventory', params }),
+      providesTags: queryTags('Inventory'),
+    }),
+    stock: build.query<Item[], void>({
+      query: () => ({ url: 'inventory', params: { all: true } }),
+      transformResponse: (data: Inventory) => data.items,
       providesTags: queryTags('Inventory'),
     }),
     createItem: build.mutation<Item, ItemInput>({
@@ -326,10 +302,6 @@ export const api = createApi({
       query: (id) => ({ url: 'inventory', method: 'DELETE', params: { id } }),
       invalidatesTags: itemTags,
     }),
-    customers: build.query<Customers, Page>({
-      query: (params) => ({ url: 'customers', params }),
-      providesTags: queryTags('Customers'),
-    }),
     owingCustomers: build.infiniteQuery<
       CustomerPage,
       { search: string },
@@ -338,16 +310,27 @@ export const api = createApi({
     allCustomers: build.infiniteQuery<CustomerPage, { search: string }, number>(
       customerPages('all')
     ),
+    billCustomers: build.query<CustomerPage, string>({
+      query: (search) => ({
+        url: 'customers',
+        params: search
+          ? { search, filter: 'all', withDues: true, page: 1, limit: 20 }
+          : { filter: 'recent', withDues: true, page: 1, limit: 5 },
+      }),
+      providesTags: queryTags(customerLists),
+    }),
     customer: build.query<CustomerDetails, string>({
       query: (id) => ({ url: 'customers', params: { id } }),
-      providesTags: queryTags('Customers'),
+      providesTags: (data, error, id) =>
+        queryTags({ type: 'Customers', id })(data, error),
     }),
     unpaidInvoices: build.query<UnpaidInvoices, string>({
       query: (id) => ({
         url: 'customers',
         params: { id, unpaidInvoices: true },
       }),
-      providesTags: queryTags('Customers'),
+      providesTags: (data, error, id) =>
+        queryTags({ type: 'Customers', id })(data, error),
     }),
     createCustomer: build.mutation<Customer, CustomerInput>({
       query: (body) => ({ url: 'customers', method: 'POST', body }),
@@ -400,7 +383,59 @@ export const api = createApi({
     }),
     deleteSupplier: build.mutation<void, string>({
       query: (id) => ({ url: 'suppliers', method: 'DELETE', params: { id } }),
-      invalidatesTags: ['Suppliers'],
+      // A failed delete changed nothing; a reload would only fail again with a second card.
+      invalidatesTags: (_result, error) => (error ? [] : ['Suppliers']),
     }),
   }),
 });
+
+type CacheDispatch = (action: unknown) => unknown;
+
+/** Shows a new bill without another call: the bill goes into its cache, and its items' new counts into every stock list.
+ * Other open bills of the customer reload, because their dues changed. */
+function showCreatedInvoice(
+  created: CreatedInvoice,
+  dispatch: CacheDispatch,
+  getState: () => unknown
+) {
+  const { customer, customerDues, stockAfterSave, ...sale } = created;
+  dispatch(
+    api.util.upsertQueryEntries([
+      {
+        endpointName: 'invoice',
+        arg: created._id,
+        value: { ...sale, customerId: customer, customerDues },
+      },
+    ])
+  );
+  const state = getState() as Parameters<
+    typeof api.util.selectCachedArgsForQuery
+  >[0];
+  const otherBillsOfCustomer = api.util
+    .selectCachedArgsForQuery(state, 'invoice')
+    .filter(
+      (id) =>
+        id !== created._id &&
+        api.endpoints.invoice.select(id)(state).data?.customerId?._id ===
+          customer?._id
+    );
+  dispatch(
+    api.util.invalidateTags(
+      otherBillsOfCustomer.map((id) => ({ type: 'Sales', id }))
+    )
+  );
+  const counted = new Map(stockAfterSave.map((item) => [item._id, item]));
+  const withNewCounts = (items: Item[]) =>
+    items.forEach((item, index) => {
+      const after = counted.get(item._id);
+      if (after) items[index] = after;
+    });
+  dispatch(api.util.updateQueryData('stock', undefined, withNewCounts));
+  for (const page of api.util.selectCachedArgsForQuery(state, 'inventory')) {
+    dispatch(
+      api.util.updateQueryData('inventory', page, (inventory) =>
+        withNewCounts(inventory.items)
+      )
+    );
+  }
+}

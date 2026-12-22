@@ -1,42 +1,85 @@
 @import 'tailwindcss';
 @import 'uniwind';
 
+@layer theme {
+  :root {
+    @variant light {
+      --color-background: #f4f4f0;
+      --color-foreground: #101418;
+      --color-card: #ffffff;
+      --color-card-foreground: #101418;
+      --color-popover: #ffffff;
+      --color-popover-foreground: #101418;
+      --color-primary: #101418;
+      --color-primary-foreground: #ffffff;
+      --color-secondary: #ffffff;
+      --color-secondary-foreground: #101418;
+      --color-muted: #f0f0ea;
+      --color-muted-foreground: #5e656f;
+      --color-accent: #ffd84a;
+      --color-accent-foreground: #101418;
+      --color-destructive: #b42318;
+      --color-destructive-foreground: #ffffff;
+      --color-border: #e4e4de;
+      --color-input: #d0d0c9;
+      --color-ring: #101418;
+      --color-body: #3f4650;
+      --color-yellow: #ffd84a;
+      --color-yellow-foreground: #3a3000;
+      --color-green: #11703a;
+      --color-mint: #e3f4e8;
+      --color-orange: #a3400d;
+      --color-peach: #ffede1;
+      --color-red: #b42318;
+      --color-rose: #fdecea;
+      --color-amber: #744e00;
+      --color-cream: #fff0c7;
+      --color-blue: #2346d1;
+      --color-sky: #e9eeff;
+      --color-whatsapp: #0e7a43;
+      --color-whatsapp-foreground: #ffffff;
+    }
+
+    @variant dark {
+      --color-background: #0f1217;
+      --color-foreground: #eceef2;
+      --color-card: #171b22;
+      --color-card-foreground: #eceef2;
+      --color-popover: #1c2129;
+      --color-popover-foreground: #eceef2;
+      --color-primary: #f4f4f0;
+      --color-primary-foreground: #101418;
+      --color-secondary: #20252d;
+      --color-secondary-foreground: #eceef2;
+      --color-muted: #20252d;
+      --color-muted-foreground: #9aa2ae;
+      --color-accent: #ffd84a;
+      --color-accent-foreground: #101418;
+      --color-destructive: #ff7b72;
+      --color-destructive-foreground: #101418;
+      --color-border: #2a2f38;
+      --color-input: #3a404a;
+      --color-ring: #eceef2;
+      --color-body: #c9ced6;
+      --color-yellow: #ffd84a;
+      --color-yellow-foreground: #3a3000;
+      --color-green: #4cc27a;
+      --color-mint: #12301f;
+      --color-orange: #f0a070;
+      --color-peach: #3a2316;
+      --color-red: #ff7b72;
+      --color-rose: #3a1a1a;
+      --color-amber: #f2c14e;
+      --color-cream: #3a3012;
+      --color-blue: #8aa4ff;
+      --color-sky: #1c2440;
+      --color-whatsapp: #0e7a43;
+      --color-whatsapp-foreground: #ffffff;
+    }
+  }
+}
+
 @theme {
-  --color-background: #f4f4f0;
-  --color-foreground: #101418;
-  --color-card: #ffffff;
-  --color-card-foreground: #101418;
-  --color-popover: #ffffff;
-  --color-popover-foreground: #101418;
-  --color-primary: #101418;
-  --color-primary-foreground: #ffffff;
-  --color-secondary: #ffffff;
-  --color-secondary-foreground: #101418;
-  --color-muted: #f0f0ea;
-  --color-muted-foreground: #5e656f;
-  --color-accent: #ffd84a;
-  --color-accent-foreground: #101418;
-  --color-destructive: #b42318;
-  --color-destructive-foreground: #ffffff;
-  --color-border: #e4e4de;
-  --color-input: #d0d0c9;
-  --color-ring: #101418;
-
-  --color-body: #3f4650;
-  --color-yellow: #ffd84a;
-  --color-yellow-foreground: #3a3000;
-  --color-green: #11703a;
-  --color-mint: #e3f4e8;
-  --color-orange: #a3400d;
-  --color-peach: #ffede1;
-  --color-red: #b42318;
-  --color-rose: #fdecea;
-  --color-amber: #744e00;
-  --color-cream: #fff0c7;
-  --color-blue: #2346d1;
-  --color-sky: #e9eeff;
-  --color-whatsapp: #0e7a43;
-
   --font-body: 'Archivo_400Regular';
   --font-label: 'Archivo_600SemiBold';
   --font-display: 'BricolageGrotesque_700Bold';

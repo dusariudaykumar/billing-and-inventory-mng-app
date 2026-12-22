@@ -19,7 +19,7 @@ Each row: ID, requirement with its source and owner unit, and status. Status nam
 | ID | Requirement | Status |
 | --- | --- | --- |
 | H1 | Store name and today's date. Spec Main. U2 | Built (#3) |
-| H2 | To collect card: total due (U2), customers-with-dues count (U4b adds `customersWithDuesCount` to `GET /api/dashboard`, read-only, and shows it on the card), "See who owes" (opens `/customers?filter=due`, U4b), "Take payment" (picker of bills with dues, then payment sheet, U3a). Spec Main, brief. | Built (#3, #7, #9) |
+| H2 | To collect card: total due (U2), customers-with-dues count (U4b adds `customersWithDuesCount` to `GET /api/dashboard`, read-only, and shows it on the card), "See who owes" (opens `/customers?filter=due`, U4b). No "Take payment" button on the card, as in Spec Main (decided in UI3; payments start from a bill or a customer). Spec Main, brief. | Built (#3, #7, #9) |
 | H3 | Sales this month: bill count, total, difference from last month, monthly chart (dashboard `monthlySalesData`). Spec Main, web `components/dashboard`. U2 | Built (#3, #11) |
 | H4 | Running low rows (items under 10) with Add stock on each row and "All stock". Spec Main, brief. U2 rows; U4a Add stock | Built (#3, #8) |
 | H5 | Collect from: customers with dues (top 5) and "All dues" (links to `/customers?filter=due`); a row opens customer detail. Spec Main. U2 rows and link; U4b makes the Customers tab honour `filter=due` and the detail route | Built (#3, #9) |
@@ -34,14 +34,14 @@ Each row: ID, requirement with its source and owner unit, and status. Status nam
 | B2 | Search bills by invoice number, customer name or phone (server search). Web `pages/sales`. U3b | Built (#4, #10) |
 | B3 | New bill step 1, items: search stock, add lines, quantity, quiet low-stock note that never blocks. Spec BillItems, brief. U3a | Built (#7) |
 | B4 | Line price sheet: one-time price, back to usual, "Make it the usual price" (applies when the invoice is made, only to new bills), remove line. Spec LinePrice. U3a | Built (#7) |
-| B5 | Custom service line (name, price, quantity; no stock). Web `custom-service-modal`, spec BillDetail ("Bit grinding, Service"). U3a | Built (#7) |
+| B5 | Custom item (name, price, quantity, units Piece) and Service (name, price, quantity 0, amount = price) lines; no stock. Web `custom-service-modal` and create-invoice; spec BillDetail ("Bit grinding, Service"). U3a, UI4 D3 | Built (#7, UI4) |
 | B6 | New item mid-bill (shared item form), returns with it added. Spec NewItem. U3a (form from U2) | Built (#7) |
 | B7 | Step 2, customer: search existing, recent, or new customer mid-bill (shared customer form). Spec BillCustomer, NewCustomer. U3a (form from U2) | Built (#7) |
 | B8 | Step 3, check: customer and what they already owe, lines, subtotal, discount, total, vehicle number, invoice date, note, invoice number (last + 1, editable), Generate. Spec BillReview, web `create-invoice`. U3a | Built (#7) |
 | B9 | Generate is idempotent (`clientRequestId`), buttons lock, server down keeps the bill with error and Retry. Brief. U3a | Built (#2, #7) |
 | B10 | Bill saved: stock changes, price changes, optional Take payment before sending, Send on WhatsApp, Print, Other apps, Start next bill. Spec BillSaved. U3a | Built (#7) |
 | B11 | Payment sheet: due, Full, amount, method (Cash, UPI, Card, Bank), result status, what the customer still owes. Used after generate, from bill detail, from Home, from customer detail. Spec BillPayment, RecordPayment. U3a | Built (#7) |
-| B12 | Invoice PDF in today's web layout (`components/sales/view-invoice/`); save, print, share; WhatsApp via share-link then `wa.me`; upload failure says so and keeps the invoice. Spec InvoicePdf, brief. U3a | Built (#7) |
+| B12 | Invoice PDF in today's web layout (`components/sales/view-invoice/`); save, print, share; WhatsApp opens with the PDF attached and no text (WhatsApp or WhatsApp Business; a sentence when neither is installed). Spec InvoicePdf, brief. U3a | Built (#7) |
 | B13 | Bill detail: lines, totals, paid and due, method, vehicle number, customer's other dues, Send, Take payment, Edit bill, Delete bill. Spec BillDetail, web `view-invoice`. U3b | Built (#4) |
 | B14 | Edit bill: items, prices, customer, discount, vehicle number, date, note; sends `updatedAt`; 409 reloads with the note. Spec BillDetail, web `edit-invoice`. U3a | Built (#2, #7) |
 | B15 | Delete bill with a confirm; stock goes back. Brief, spec BillDetail. U3b | Built (#4) |
@@ -62,7 +62,7 @@ Each row: ID, requirement with its source and owner unit, and status. Status nam
 | --- | --- | --- |
 | C1 | Customers tab: Owe money and All with counts, total to collect, rows (due, bills, last bill), search, FAB "New customer". Spec Customers, web `customer-table`. U4b | Built (#9) |
 | C2 | Customer form: name, company, phone, email (the web model's fields). Web `customer-model`, spec NewCustomer. U2 create, U4b edit | Built (#3, #9) |
-| C3 | Customer detail: phone, Call, WhatsApp, New bill for them, owes total, Send reminder on WhatsApp, business and paid totals, bills with dues with Take payment, last paid bills. Spec CustomerDetail, web `customer-details`. U4b | Built (#9) |
+| C3 | Customer detail: phone, Call, WhatsApp, New bill for them, owes total, Send reminder on WhatsApp (one PDF per unpaid bill, no text), business and paid totals, bills with dues with Take payment, last paid bills. Spec CustomerDetail, web `customer-details`. U4b | Built (#9) |
 | C4 | Delete customer with a confirm (as on the web). Web `customer-table`. U4b | Built (#9) |
 
 ## Suppliers (web feature with no canvas screen; reached from More)

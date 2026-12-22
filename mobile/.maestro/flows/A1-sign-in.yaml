@@ -9,7 +9,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "SRD Billing"
     timeout: 30000
-- assertVisible: "Bills, stock and dues for every SRD store."
+- assertVisible: "Bills, stock and dues for every SRD.store\\."  # no-break space before "store"
 - assertVisible: "Forgot password\\? Ask the owner to reset it\\."
 - assertVisible: "You stay signed in on this phone for 7 days."
 - tapOn:
@@ -20,7 +20,7 @@ onFlowStart:
 - inputText: "Review@12345"
 - tapOn: "Sign in"
 - extendedWaitUntil:
-    visible: "Account not found"
+    visible: "Email or password is wrong\\."
     timeout: 15000
 - runFlow:
     file: ../subflows/clear-field.yaml
@@ -34,7 +34,7 @@ onFlowStart:
 - inputText: "Wrong@12345"
 - tapOn: "Sign in"
 - extendedWaitUntil:
-    visible: "Incorrect password"
+    visible: "Email or password is wrong\\."
     timeout: 15000
 - assertVisible: "SRD Billing"
 - tapOn: "Show"

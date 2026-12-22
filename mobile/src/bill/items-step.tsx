@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, Pressable, View } from 'react-native';
 import Animated, {
   FadeIn,
   interpolateColor,
@@ -8,18 +8,19 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useCSSVariable } from 'uniwind';
 import * as Haptics from 'expo-haptics';
 import Search from 'lucide-react-native/icons/search';
 import Plus from 'lucide-react-native/icons/plus';
-import Wrench from 'lucide-react-native/icons/wrench';
 import Pencil from 'lucide-react-native/icons/pencil';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Item } from '@/data/types';
-import { isKg, money } from '@/format';
+import { money, unitLabel } from '@/format';
+import { isPieces } from '@/stock/quantity';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -27,8 +28,8 @@ import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { FormField } from '@/ui/form-field';
-import { ListRow } from '@/ui/list';
 import { motion } from '@/ui/motion';
+import { AddChipRow } from './add-chip-row';
 import {
   addStockItem,
   changeLine,
@@ -36,16 +37,46 @@ import {
   stockAfter,
   type BillMode,
   type Draft,
+  type CustomLine,
   type Line,
 } from './draft';
 import {
-  Chip,
   CollapsingRow,
   countText,
+  LineName,
   rateText,
+  stockCountText,
   Stepper,
   useDebounced,
+  useLatest,
+  type Measurable,
 } from './parts';
+import { withUnit } from './line-edits';
+
+export type ScrollIntoView = (target: Measurable, keepInView?: Measurable) => void;
+
+export type ItemSearch = UseFormReturn<{ search: string }>;
+
+export function useItemSearch(): ItemSearch {
+  return useForm({ defaultValues: { search: '' } });
+}
+
+/** Sits above the scrolling bill, so the next item can be searched however long the bill grows. */
+export function ItemSearchBox({ search }: { search: ItemSearch }) {
+  return (
+    <View className='px-5 pt-4'>
+      <FormField
+        control={search.control}
+        name='search'
+        label='Search stock'
+        placeholder='Find or add an item'
+        autoCorrect={false}
+        returnKeyType='search'
+        suffix={<Icon as={Search} size={20} className='text-muted-foreground' />}
+      />
+    </View>
+  );
+}
 
 // The server matches any word, so "45 mm" also finds "Hammer oil"; names with every word come first.
 function matchRank(name: string, query: string) {
@@ -56,8 +87,82 @@ function matchRank(name: string, query: string) {
 
 function stockLabel(item: Item) {
   return item.quantity > 0 && item.quantity < 10
-    ? `${countText(item.quantity)} left`
-    : `${countText(item.quantity)} in stock`;
+    ? stockCountText(item.quantity, item.units).replace(/ in stock$/, ' left')
+    : stockCountText(item.quantity, item.units);
+}
+
+function StockRow({ item, onAdd }: { item: Item; onAdd: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole='button'
+      onPress={onAdd}
+      android_ripple={{ color: '#80808033' }}
+      className='bg-card gap-1 px-4 py-3'
+    >
+      {/* The button overlaps the row padding, so a one-line name keeps its price line right under it. */}
+      <View className='flex-row items-center gap-3'>
+        <Text variant='label' className='flex-1'>
+          {item.name}
+        </Text>
+        <Button
+          variant='secondary'
+          size='sm'
+          className='-my-2 min-h-12 px-3.5'
+          accessibilityLabel={'Add ' + item.name}
+          onPress={onAdd}
+        >
+          <Icon as={Plus} size={22} />
+          <Text>Add</Text>
+        </Button>
+      </View>
+      <Text variant='hint'>
+        {money(item.sellingPrice) + ' · '}
+        <Text
+          variant='hint'
+          className={item.quantity < 0 ? 'text-red' : undefined}
+        >
+          {stockLabel(item)}
+        </Text>
+      </Text>
+    </Pressable>
+  );
+}
+
+// Waits for the search to clear and the lines to move back above the stock list before measuring.
+const revealDelay = 400;
+
+function RevealOnMount({
+  reveal,
+  scrollIntoView,
+  boxRef,
+  children,
+}: {
+  reveal: boolean;
+  scrollIntoView: ScrollIntoView;
+  boxRef?: React.RefObject<React.ComponentRef<typeof View> | null>;
+  children: React.ReactNode;
+}) {
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  const [revealAtMount] = useState(reveal);
+  const latestScroll = useLatest(scrollIntoView);
+  useEffect(() => {
+    if (!revealAtMount) return;
+    const timer = setTimeout(() => {
+      if (box.current) latestScroll.current(box.current);
+    }, revealDelay);
+    return () => clearTimeout(timer);
+  }, [revealAtMount, latestScroll]);
+  return (
+    <View
+      ref={(node) => {
+        box.current = node;
+        if (boxRef) boxRef.current = node;
+      }}
+      collapsable={false}
+    >
+      {children}
+    </View>
+  );
 }
 
 function LineRow({
@@ -100,9 +205,9 @@ function LineRow({
       renderRightActions={() => (
         <View
           accessibilityLabel='Swipe to remove'
-          className='bg-red flex-1 items-end justify-center px-6'
+          className='bg-destructive flex-1 items-end justify-center px-6'
         >
-          <Icon as={Trash2} size={22} className='text-white' />
+          <Icon as={Trash2} size={22} className='text-destructive-foreground' />
         </View>
       )}
     >
@@ -113,23 +218,37 @@ function LineRow({
           accessibilityHint='Change price or quantity'
           onPress={onOpen}
           android_ripple={{ color: '#80808033' }}
-          className='flex-row items-start gap-3 p-4'
+          className='gap-1 p-4'
         >
-          <View className='flex-1 gap-1'>
-            <View className='flex-row flex-wrap items-center gap-2'>
-              <Text variant='label' className='shrink'>
-                {line.name}
-              </Text>
-              {line.kind === 'service' && <Chip label='Service' />}
+          {/* The stepper overlaps the row padding, so a one-line name keeps its price line right under it. */}
+          <View className='flex-row items-center gap-3'>
+            <View className='flex-1'>
+              <LineName line={line} />
             </View>
-            <View className='flex-row items-center gap-1.5'>
-              <Text variant='hint'>{rateText(line)} =</Text>
-              <Text variant='hint' className='font-label text-foreground'>
-                {money(lineAmount(line) / 100)}
+            {line.kind === 'service' ? null : isPieces(line.units) ? (
+              <View className='-my-2'>
+                <Stepper
+                  label={line.name}
+                  value={line.quantity}
+                  onChange={onQuantity}
+                />
+              </View>
+            ) : (
+              <Text variant='label'>
+                {withUnit(countText(line.quantity), unitLabel(line.units))}
               </Text>
-              <Icon as={Pencil} size={15} className='text-blue' />
-            </View>
-            {short && line.kind === 'stock' && (
+            )}
+          </View>
+          {/* The formula breaks only before its amount; the pencil stays beside the amount. */}
+          <Text variant='hint'>
+            {line.kind !== 'service' && rateText(line) + '\u00a0= '}
+            <Text variant='hint' className='font-label text-foreground'>
+              {money(lineAmount(line) / 100) + '\u00a0'}
+            </Text>
+            <Icon as={Pencil} size={15} className='text-blue' />
+          </Text>
+          {short && line.kind === 'stock' && (
+            <View className='gap-0.5'>
               <View className='flex-row items-start gap-1.5'>
                 <Icon
                   as={TriangleAlert}
@@ -137,47 +256,38 @@ function LineRow({
                   className='text-amber mt-0.5'
                 />
                 <Text variant='hint' className='text-amber flex-1'>
-                  Stock shows {countText(line.stock!.quantity)}. It will show{' '}
-                  {countText(after!)}.
+                  {stockCountText(after!, line.units) + ' after this\u00a0bill.'}
                 </Text>
               </View>
-            )}
-            {line.kind === 'stock' && line.removedFromStock && (
-              <View className='gap-2'>
-                <Text variant='hint' className='text-red'>
-                  {line.removedFromStock}
-                </Text>
-                <View className='flex-row items-center gap-2'>
-                  <Button
-                    variant='destructive'
-                    size='sm'
-                    className='flex-1'
-                    onPress={onRemove}
-                  >
-                    <Text>Remove</Text>
-                  </Button>
-                  <Button
-                    variant='secondary'
-                    size='sm'
-                    className='flex-1'
-                    onPress={onReplace}
-                  >
-                    <Text>Replace</Text>
-                  </Button>
-                </View>
+              <Text variant='hint' textBreakStrategy='balanced'>
+                {'You can still make this bill. Fix the stock count later in\u00a0Stock.'}
+              </Text>
+            </View>
+          )}
+          {line.kind === 'stock' && line.removedFromStock && (
+            <View className='gap-2'>
+              <Text variant='hint' className='text-red'>
+                {line.removedFromStock}
+              </Text>
+              <View className='flex-row items-center gap-2'>
+                <Button
+                  variant='destructive'
+                  size='sm'
+                  className='flex-1'
+                  onPress={onRemove}
+                >
+                  <Text>Remove</Text>
+                </Button>
+                <Button
+                  variant='secondary'
+                  size='sm'
+                  className='flex-1'
+                  onPress={onReplace}
+                >
+                  <Text>Replace</Text>
+                </Button>
               </View>
-            )}
-          </View>
-          {isKg(line.units) ? (
-            <Text variant='label' className='pt-0.5'>
-              {countText(line.quantity)} KG
-            </Text>
-          ) : (
-            <Stepper
-              label={line.name}
-              value={line.quantity}
-              onChange={onQuantity}
-            />
+            </View>
           )}
         </Pressable>
       </Animated.View>
@@ -186,6 +296,7 @@ function LineRow({
 }
 
 export function ItemsStep({
+  itemSearch,
   draft,
   mode,
   update,
@@ -193,9 +304,14 @@ export function ItemsStep({
   removeLine,
   finishRemove,
   openLine,
-  openService,
+  openCustom,
   openNewItem,
+  scrollIntoView,
+  scrollToShowEnd,
+  revealLines,
+  onLinesRevealed,
 }: {
+  itemSearch: ItemSearch;
   draft: Draft;
   mode: BillMode;
   update: (change: (draft: Draft) => Draft) => void;
@@ -203,28 +319,81 @@ export function ItemsStep({
   removeLine: (line: Line) => void;
   finishRemove: (line: Line) => void;
   openLine: (line: Line) => void;
-  openService: () => void;
+  openCustom: (kind: CustomLine['kind']) => void;
   openNewItem: () => void;
+  scrollIntoView: ScrollIntoView;
+  scrollToShowEnd: (box: Measurable, lastPart: Measurable) => void;
+  /** Scrolls the bill's lines into view once, for a bill restored under its notice bar. */
+  revealLines: boolean;
+  onLinesRevealed: () => void;
 }) {
-  const form = useForm({ defaultValues: { search: '' } });
-  const search = useWatch({ control: form.control, name: 'search' });
-  const query = useDebounced(search.trim());
+  const billLinesBox = useRef<React.ComponentRef<typeof View>>(null);
+  const lastLineBox = useRef<React.ComponentRef<typeof View>>(null);
+  const firstMatch = useRef<React.ComponentRef<typeof View>>(null);
+  const lineKeys = draft.lines.map((line) => line.key).join('|');
+  const [seenLines, setSeenLines] = useState<{
+    keys: string;
+    added?: string;
+    removed?: boolean;
+  }>({ keys: lineKeys });
+  if (seenLines.keys !== lineKeys) {
+    const before = new Set(seenLines.keys.split('|'));
+    const now = new Set(draft.lines.map((line) => line.key));
+    setSeenLines({
+      keys: lineKeys,
+      added: draft.lines.find((line) => !before.has(line.key))?.key,
+      removed: [...before].some((key) => key !== '' && !now.has(key)),
+    });
+  }
+  const addedKey = seenLines.added;
+  const search = useWatch({ control: itemSearch.control, name: 'search' });
+  const debounced = useDebounced(search.trim());
+  // A cleared box ends the search at once, so the added item never shows a false "no match".
+  const query = search.trim() ? debounced : '';
   const stock = api.useInventoryQuery({
     page: 1,
     limit: 30,
     ...(query ? { search: query } : {}),
   });
+  useReloadOnReturn(stock.refetch);
   const onBill = new Set(
     draft.lines.flatMap((line) => (line.kind === 'stock' ? [line.itemId] : []))
   );
   const available = stock.currentData?.items
     .filter((item) => !onBill.has(item._id))
     .sort((a, b) => matchRank(a.name, query) - matchRank(b.name, query));
-  const short = draft.lines.some((line) => {
-    const after =
-      line.kind === 'stock' && line.stock ? stockAfter(line, mode) : null;
-    return after !== null && after < 0;
-  });
+  const firstMatchId = query ? available?.[0]?._id : undefined;
+  const latestScroll = useLatest(scrollIntoView);
+  // While typing, bring the best match above the keyboard.
+  useEffect(() => {
+    if (!firstMatchId) return;
+    const timer = setTimeout(() => {
+      if (firstMatch.current) latestScroll.current(firstMatch.current);
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [firstMatchId, latestScroll]);
+
+  // The bill gets shorter but keeps its scroll, so the remaining lines could sit hidden under the search box.
+  const latestShowEnd = useLatest(scrollToShowEnd);
+  const isSearching = useLatest(search.trim() !== '');
+  useEffect(() => {
+    if (!seenLines.removed || isSearching.current) return;
+    const timer = setTimeout(() => {
+      const box = billLinesBox.current;
+      if (box) latestShowEnd.current(box, lastLineBox.current ?? box);
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [seenLines, isSearching, latestShowEnd]);
+
+  const latestLinesRevealed = useLatest(onLinesRevealed);
+  useEffect(() => {
+    if (!revealLines) return;
+    const timer = setTimeout(() => {
+      if (billLinesBox.current) latestScroll.current(billLinesBox.current, billLinesBox.current);
+      latestLinesRevealed.current();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [revealLines, latestScroll, latestLinesRevealed]);
 
   function setLine(key: string, change: (line: Line) => Line) {
     update((current) => ({
@@ -240,12 +409,13 @@ export function ItemsStep({
       ...current,
       lines: addStockItem(current.lines, item),
     }));
-    form.setValue('search', '');
+    itemSearch.setValue('search', '');
+    Keyboard.dismiss();
     void Haptics.selectionAsync();
   }
 
   const billLines = (
-    <View key='bill' className='gap-3.5'>
+    <View key='bill' ref={billLinesBox} collapsable={false} className='gap-3.5 px-5'>
       <View className='flex-row items-center justify-between gap-2'>
         <Text variant='label'>On this bill</Text>
         {draft.lines.length > 0 && (
@@ -254,7 +424,7 @@ export function ItemsStep({
       </View>
       {draft.lines.length === 0 ? (
         <Text variant='hint'>
-          Nothing on this bill yet. Add items from stock, or add a service.
+          {'Nothing on this bill yet. Add items from stock, a custom item or a\u00a0service.'}
         </Text>
       ) : (
         <Card>
@@ -266,6 +436,13 @@ export function ItemsStep({
             >
               <Animated.View entering={FadeIn.duration(motion.insert)}>
                 {index > 0 && <Separator />}
+                <RevealOnMount
+                  reveal={line.key === addedKey}
+                  scrollIntoView={scrollIntoView}
+                  boxRef={
+                    index === draft.lines.length - 1 ? lastLineBox : undefined
+                  }
+                >
                 <LineRow
                   line={line}
                   mode={mode}
@@ -278,27 +455,25 @@ export function ItemsStep({
                   onRemove={() => removeLine(line)}
                   onReplace={() => {
                     removeLine(line);
-                    form.setValue('search', line.name);
+                    itemSearch.setValue('search', line.name);
                   }}
                 />
+                </RevealOnMount>
               </Animated.View>
             </CollapsingRow>
           ))}
         </Card>
       )}
-      {short && (
-        <Text variant='hint'>
-          Nothing stops the bill. Fix the count later from the Stock tab if you
-          want.
-        </Text>
-      )}
     </View>
   );
   const stockRows = (
-    <View key='stock' className='gap-3.5'>
-      <Text variant='label' className='mt-1.5'>
-        {query ? 'Stock matching “' + query + '”' : 'Add from stock'}
-      </Text>
+    <View key='stock' className='gap-3.5 px-5'>
+      {/* The search box already shows the words; no heading lifts the first match above the keyboard. */}
+      {!query && (
+        <Text variant='label' className='mt-1.5'>
+          Add from stock
+        </Text>
+      )}
       {stock.error && <ErrorCard error={stock.error} retry={stock.refetch} />}
       {stock.isFetching && !stock.currentData && <SkeletonRows />}
       {available &&
@@ -315,24 +490,13 @@ export function ItemsStep({
       {available && available.length > 0 && (
         <Card>
           {available.map((item, index) => (
-            <View key={item._id}>
+            <View
+              key={item._id}
+              ref={index === 0 ? firstMatch : undefined}
+              collapsable={false}
+            >
               {index > 0 && <Separator />}
-              <ListRow
-                title={item.name}
-                subtitle={`${money(item.sellingPrice)} · ${stockLabel(item)}`}
-                onPress={() => add(item)}
-                trailing={
-                  <Button
-                    variant='secondary'
-                    size='sm'
-                    className='px-3.5'
-                    onPress={() => add(item)}
-                  >
-                    <Icon as={Plus} size={22} />
-                    <Text>Add</Text>
-                  </Button>
-                }
-              />
+              <StockRow item={item} onAdd={() => add(item)} />
             </View>
           ))}
         </Card>
@@ -340,43 +504,21 @@ export function ItemsStep({
     </View>
   );
 
+  const chipRow = (
+    <AddChipRow
+      key='chips'
+      openNewItem={openNewItem}
+      openCustom={openCustom}
+    />
+  );
+
   return (
     <View className='gap-3.5'>
-      <FormField
-        control={form.control}
-        name='search'
-        label='Search stock'
-        placeholder='Search stock, or type a new item'
-        autoCorrect={false}
-        returnKeyType='search'
-        suffix={
-          <Icon as={Search} size={20} className='text-muted-foreground' />
-        }
-      />
-      <View className='flex-row items-center gap-2'>
-        <Button
-          variant='secondary'
-          className='min-h-[46px] flex-[1.4]'
-          onPress={openNewItem}
-        >
-          <Icon as={Plus} size={22} />
-          <Text numberOfLines={1} adjustsFontSizeToFit>
-            New item to stock
-          </Text>
-        </Button>
-        <Button
-          variant='secondary'
-          className='min-h-[46px] flex-1'
-          onPress={openService}
-        >
-          <Icon as={Wrench} size={22} />
-          <Text numberOfLines={1} adjustsFontSizeToFit>
-            Service
-          </Text>
-        </Button>
-      </View>
-      {/* Keyed blocks move instead of mounting again, so the lines do not replay their added-line flash. */}
-      {query ? [stockRows, billLines] : [billLines, stockRows]}
+      {/* Keyed blocks move instead of mounting again, so the lines do not replay their added-line flash.
+          While searching, matches come first so the best one shows above the keyboard. */}
+      {query
+        ? [stockRows, chipRow, billLines]
+        : [chipRow, billLines, stockRows]}
     </View>
   );
 }

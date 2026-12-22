@@ -6,6 +6,7 @@ export interface IStore {
   address?: string;
   contactDetails?: ContactDetails;
   isActive: boolean;
+  billNumberLock?: number;
 }
 
 export interface ContactDetails {

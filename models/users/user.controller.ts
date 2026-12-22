@@ -36,13 +36,7 @@ export const handleLogin = async (
   res: NextApiResponse
 ) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Please enter email and password' });
-    }
-
+    const { email, password } = req.body ?? {};
     const { user, token } = await authenticateUser(email, password);
 
     res.setHeader(
@@ -63,12 +57,26 @@ export const handleLogin = async (
 };
 
 /**
- * Handle Signup (Restricted to Approved Emails)
+ * Adds a user. Only a signed-in user can add one, and only for an approved email.
  */
 export const handleSignup = async (
   req: NextApiRequest,
   res: NextApiResponse
 ) => {
+  try {
+    const token = getRequestToken(req);
+    if (!token) throw new Error('No token');
+    // A removed user's token is still signed, so the user must still exist.
+    if (!(await getUserFromToken(verifyToken(token).sub))) {
+      throw new Error('User not found');
+    }
+  } catch (error) {
+    if (isDatabaseUnavailable(error))
+      return sendAuthError(res, error as Error, 401);
+    return res
+      .status(401)
+      .json({ success: false, message: 'Sign in to add a user.' });
+  }
   try {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
@@ -81,7 +89,7 @@ export const handleSignup = async (
     await registerUser(name, email, password);
     return res.status(201).json({
       success: true,
-      message: 'Signup successful! You can now log in.',
+      message: 'User added. They can now sign in.',
     });
   } catch (error: any) {
     return sendAuthError(res, error, 403);

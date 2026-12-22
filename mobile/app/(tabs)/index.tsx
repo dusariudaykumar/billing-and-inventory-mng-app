@@ -2,19 +2,27 @@ import { Fragment, useEffect, useState } from 'react';
 import {
   AppState,
   Image,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   RefreshControl,
   ScrollView,
   View,
 } from 'react-native';
+import { ScopedTheme } from 'uniwind';
 import { router } from 'expo-router';
-import Box from 'lucide-react-native/icons/box';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import UserRound from 'lucide-react-native/icons/user-round';
-import Banknote from 'lucide-react-native/icons/banknote';
-import { MonthlySales, CollectFrom, Totals } from '@/home/summaries';
+import {
+  MonthlySales,
+  CollectFrom,
+  EmptyNote,
+  SectionTitle,
+  Totals,
+} from '@/home/summaries';
 import { api } from '@/data/api';
+import { useReloadOnReturn } from '@/data/reload-on-return';
 import { useSession } from '@/data/session';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,12 +30,21 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-import { formatDate, money, indiaDay, pricePer } from '@/format';
+import {
+  figuresTime,
+  formatDate,
+  invoiceNumberText,
+  money,
+  indiaDay,
+  pricePer,
+  unbroken,
+} from '@/format';
 import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { ListRow, Tile } from '@/ui/list';
+import { HeroAmount } from '@/ui/hero-amount';
+import { StackedList, StackedRow } from '@/ui/list';
 import { LowBadge } from '@/stock/low-badge';
-import { PaymentStatus } from '@/ui/payment-status';
+import { StatusBadge } from '@/bills/status';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
 
 function useToday() {
@@ -54,10 +71,13 @@ function Header() {
         onPress={() => router.push('/stores')}
         className='border-border bg-card shrink flex-row items-center gap-2 rounded-[30px] border p-1.5 pr-3.5'
       >
-        <Image
-          source={require('../../assets/mark.png')}
-          className='size-[34px] rounded-full'
-        />
+        <View className='bg-yellow size-[34px] items-center justify-center rounded-full'>
+          <Image
+            source={require('../../assets/mark.png')}
+            resizeMode='contain'
+            className='size-6'
+          />
+        </View>
         <Text variant='label' numberOfLines={1} className='shrink'>
           {store?.name}
         </Text>
@@ -75,45 +95,57 @@ function Header() {
   );
 }
 
-function SectionTitle({
-  title,
-  link,
-  onPress,
-}: {
-  title: string;
-  link: string;
-  onPress: () => void;
-}) {
-  return (
-    <View className='flex-row items-center justify-between gap-2'>
-      <Text variant='label'>{title}</Text>
-      <Text variant='link' onPress={onPress}>
-        {link}
-      </Text>
-    </View>
-  );
-}
-
 export default function Home() {
   const day = useToday();
   const date = new Date(day + 'T12:00:00');
-  const { data, isLoading, error, refetch, isFetching } =
+  const { data, isLoading, error, refetch, isFetching, fulfilledTimeStamp } =
     api.useDashboardQuery();
   const today = api.useTodayQuery(day);
   const loadError = error ?? today.error;
+  // After a failed refresh the last figures stay; the notice says how old they are.
+  const shownSince = [
+    data && fulfilledTimeStamp,
+    today.currentData && today.fulfilledTimeStamp,
+  ].filter((time): time is number => !!time);
+  const [toCollectBottom, setToCollectBottom] = useState(0);
+  const [isScrolled, setIsScrolled] = useState(false);
+  // Only a pull shows the spinner; a reload on return would cover whatever row is in view.
+  const [isPulled, setIsPulled] = useState(false);
+  if (isPulled && !isFetching && !today.isFetching) setIsPulled(false);
   function refresh() {
     refetch();
     today.refetch();
   }
+  useReloadOnReturn(refresh, !!loadError);
+  function trackScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    setIsScrolled(event.nativeEvent.contentOffset.y > 8);
+  }
+  const hasDues = !!data?.stats.customersWithDuesCount;
+  const loadStatus = loadError && 'status' in loadError ? loadError.status : undefined;
+  const reason =
+    loadStatus === 'FETCH_ERROR' || loadStatus === 'TIMEOUT_ERROR'
+      ? 'Could not reach the server.'
+      : loadError?.message || 'The server could not finish this. Try again.';
 
   return (
-    <TabScreen label='New bill' onPress={newBill}>
+    <TabScreen label='New bill' iconOnly={isScrolled} onPress={newBill}>
       <ScrollView
         contentContainerClassName={cn('gap-4 p-5', fabClearance)}
+        scrollEventThrottle={100}
+        onScroll={trackScroll}
+        // The throttle can drop the last scroll event, so the button would keep its icon-only shape at the top.
+        onScrollEndDrag={trackScroll}
+        onMomentumScrollEnd={trackScroll}
         refreshControl={
           <RefreshControl
-            refreshing={!!data && isFetching}
-            onRefresh={refresh}
+            refreshing={isPulled}
+            onRefresh={() => {
+              setIsPulled(true);
+              refresh();
+            }}
+            // React Native puts the 40 dp spinner's top 24 dp below this offset, which centres it in the gap under
+            // the To collect card, over empty card padding only.
+            progressViewOffset={Math.max(0, toCollectBottom - 36)}
           />
         }
       >
@@ -125,45 +157,65 @@ export default function Home() {
             month: 'long',
           })}
         </Text>
-        {loadError && <ErrorCard error={loadError} retry={refresh} />}
+        {loadError &&
+          (shownSince.length ? (
+            <ErrorCard
+              error={{
+                status: loadStatus,
+                message:
+                  'Showing figures from ' +
+                  figuresTime(Math.min(...shownSince), day) +
+                  '. ' +
+                  reason,
+              }}
+              retry={refresh}
+            />
+          ) : (
+            <ErrorCard error={loadError} retry={refresh} />
+          ))}
         {isLoading && <SkeletonRows />}
         {data && (
-          <View className='bg-yellow gap-1.5 rounded-[22px] p-[18px]'>
-            <View className='flex-row items-center justify-between'>
-              <Text variant='label'>To collect</Text>
-              <Badge className='bg-foreground/10'>
-                <Text className='text-foreground'>
-                  {data.stats.customersWithDuesCount}{' '}
-                  {data.stats.customersWithDuesCount === 1
-                    ? 'customer'
-                    : 'customers'}
-                </Text>
-              </Badge>
-            </View>
-            <Text
-              variant='title'
-              adjustsFontSizeToFit
-              numberOfLines={1}
-              className='text-[44px] leading-[65px]'
+          <ScopedTheme theme='light'>
+            <View
+              className={cn('bg-yellow gap-1 rounded-[22px] p-[18px]', hasDues && 'pb-2')}
+              onLayout={(event) => {
+                const { y, height } = event.nativeEvent.layout;
+                setToCollectBottom(y + height);
+              }}
             >
-              {money(data.stats.totalDue)}
-            </Text>
-            <View className='mt-1.5 flex-row items-center justify-between gap-2'>
-              <Button size='sm' onPress={() => router.push('/bill/collect')}>
-                <Icon as={Banknote} />
-                <Text>Take payment</Text>
-              </Button>
-              <Button
-                variant='link'
-                size='sm'
-                accessibilityRole='link'
-                onPress={() => router.navigate('/customers?filter=due')}
-              >
-                <Text className='text-foreground text-base'>See who owes</Text>
-                <Icon as={ChevronRight} size={18} />
-              </Button>
+              <View className='min-h-8 flex-row items-center justify-between'>
+                <Text variant='label'>To collect</Text>
+                {hasDues && (
+                  <Badge className='bg-foreground/10'>
+                    <Text className='text-foreground'>
+                      {data.stats.customersWithDuesCount}{' '}
+                      {data.stats.customersWithDuesCount === 1
+                        ? 'customer'
+                        : 'customers'}
+                    </Text>
+                  </Badge>
+                )}
+              </View>
+              <HeroAmount amount={data.stats.totalDue} />
+              {hasDues && (
+              <View className='flex-row justify-end'>
+                <Button
+                  variant='link'
+                  size='sm'
+                  accessibilityRole='link'
+                  onPress={() => router.navigate('/customers?filter=due')}
+                >
+                  <Text className='text-foreground'>See who owes</Text>
+                  <Icon
+                    as={ChevronRight}
+                    size={18}
+                    className='text-foreground'
+                  />
+                </Button>
+              </View>
+              )}
             </View>
-          </View>
+          </ScopedTheme>
         )}
         {today.currentData && (
           <Card className='gap-1.5 p-4'>
@@ -185,67 +237,63 @@ export default function Home() {
             />
             <SectionTitle
               title='Running low'
-              link='All stock'
-              onPress={() => router.navigate('/stock?filter=low')}
+              link={data.stats.totalItems ? 'All stock' : undefined}
+              onPress={() => router.navigate('/stock?filter=all')}
             />
             <Card>
               {!data.lowStockItems.length && (
-                <ListRow title='No items are running low.' />
+                <EmptyNote>No items are running low.</EmptyNote>
               )}
+              <StackedList>
               {data.lowStockItems.map((item, index) => (
                 <Fragment key={item._id}>
                   {index > 0 && <Separator />}
-                  <ListRow
+                  <StackedRow
                     title={item.name}
-                    subtitle={pricePer(item.sellingPrice, item.units)}
+                    detail={pricePer(item.sellingPrice, item.units)}
                     onPress={() =>
                       router.push('/stock/' + item._id + '/adjust')
                     }
-                    leading={
-                      <Tile>
-                        <Icon as={Box} size={21} className='text-body' />
-                      </Tile>
-                    }
-                    trailing={
-                      <View className='items-end gap-1'>
-                        <LowBadge value={item.quantity} units={item.units} />
-                        <Text variant='link' className='text-blue'>
-                          Add stock
-                        </Text>
-                      </View>
+                    aside={
+                      <LowBadge value={item.quantity} units={item.units} />
                     }
                   />
                 </Fragment>
               ))}
+              </StackedList>
             </Card>
             <CollectFrom customers={data.customersWithDues} />
             <SectionTitle
               title='Recent bills'
-              link='All bills'
+              link={data.recentSales.length ? 'All bills' : undefined}
               onPress={() => router.navigate('/bills')}
             />
             <Card>
-              {!data.recentSales.length && <ListRow title='No bills yet.' />}
+              {!data.recentSales.length && <EmptyNote>No bills yet.</EmptyNote>}
+              <StackedList>
               {data.recentSales.map((bill, index) => (
                 <Fragment key={bill._id}>
                   {index > 0 && <Separator />}
-                  <ListRow
+                  <StackedRow
                     title={
                       bill.customerInfo.companyName || bill.customerInfo.name
                     }
                     onPress={() => router.push(`/bills/${bill._id}`)}
-                    subtitle={
-                      '#' + bill.invoiceNumber + ' · ' + formatDate(bill.date)
+                    detail={
+                      invoiceNumberText(bill.invoiceNumber).shown +
+                      ' · ' +
+                      unbroken(formatDate(bill.date))
                     }
-                    trailing={
-                      <View className='items-end'>
+                    aside={
+                      <View className='max-w-full flex-row flex-wrap items-center justify-end gap-2'>
+                        <StatusBadge status={bill.status} />
                         <Text variant='amount'>{money(bill.totalAmount)}</Text>
-                        <PaymentStatus status={bill.status} />
                       </View>
                     }
                   />
                 </Fragment>
               ))}
+              </StackedList>
             </Card>
             <Totals data={data} />
           </>

@@ -1,7 +1,5 @@
-import {
-  ApiRequestError,
-  CHANGED_ON_ANOTHER_DEVICE_MESSAGE,
-} from '@/lib/api-error';
+import escapeRegExp from 'lodash/escapeRegExp';
+import { ApiRequestError, changedOnAnotherDeviceError } from '@/lib/api-error';
 import {
   fingerprintOf,
   keptEntriesOf,
@@ -14,6 +12,7 @@ import {
   roundToMilligrams,
   toMilligrams,
 } from '@/lib/stock-quantity';
+import { MAX_QUANTITY, MAX_STOCK_MESSAGE } from '@/lib/bill-limits';
 import { Inventory as InventoryInterface } from '@/models/inventory/interface';
 import Inventory from '@/models/inventory/inventory.model';
 import pick from 'lodash/pick';
@@ -28,18 +27,32 @@ export const getAllItemsFromInventory = async (
   limit: number
 ) => {
   const filter = { isActive: true, storeId, ...query };
-  const items = await Inventory.find(filter)
-    .limit(limit * 1)
-    .skip((page - 1) * limit)
-    .sort({ createdAt: -1 });
-
-  const count = await Inventory.countDocuments(filter);
+  const [items, count] = await Promise.all([
+    Inventory.find(filter)
+      .limit(limit * 1)
+      .skip((page - 1) * limit)
+      .sort({ createdAt: -1 }),
+    Inventory.countDocuments(filter),
+  ]);
 
   return {
     items,
     totalPages: Math.ceil(count / limit),
     totalResults: count,
     currentPage: page,
+  };
+};
+
+/** Every active item of the store, newest first, so the phone needs one call for its whole stock. */
+export const getEveryActiveItem = async (storeId: mongoose.Types.ObjectId) => {
+  const items = await Inventory.find({ isActive: true, storeId }).sort({
+    createdAt: -1,
+  });
+  return {
+    items,
+    totalPages: 1,
+    totalResults: items.length,
+    currentPage: 1,
   };
 };
 
@@ -51,13 +64,32 @@ export const addNewItemToInventory = async (
   return item;
 };
 
-export const isInventoryItemExists = async (
+/** "Bit", "bit " and "BIT" are one item: case, outer spaces and repeated spaces do not count. */
+const sameItemName = (name: string) =>
+  new RegExp(
+    '^\\s*' + name.trim().split(/\s+/).map(escapeRegExp).join('\\s+') + '\\s*$',
+    'i'
+  );
+
+const nameKey = (name: string) =>
+  name.trim().split(/\s+/).join(' ').toLowerCase();
+
+/** True when two names are the same item name by the rule `sameItemName` uses. */
+export const isSameItemName = (first: string, second: string) =>
+  nameKey(first) === nameKey(second);
+
+/** The store's other item in stock whose name matches `name` apart from case and spaces. */
+export const findItemWithSameName = (
   storeId: mongoose.Types.ObjectId,
-  itemName: string
-) => {
-  const isExists = await Inventory.findOne({ storeId, name: itemName });
-  return !!isExists;
-};
+  name: string,
+  exceptId?: mongoose.Types.ObjectId
+) =>
+  Inventory.findOne({
+    storeId,
+    isActive: true,
+    name: sameItemName(name),
+    ...(exceptId && { _id: { $ne: exceptId } }),
+  }).select('name');
 
 const EDITABLE_ITEM_FIELDS = [
   'name',
@@ -66,6 +98,15 @@ const EDITABLE_ITEM_FIELDS = [
   'quantity',
   'units',
 ] as const;
+
+export const findItemName = async (
+  storeId: mongoose.Types.ObjectId,
+  id: mongoose.Types.ObjectId
+) => {
+  const item = await Inventory.findOne({ _id: id, storeId }).select('name');
+  if (!item) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
+  return item.name;
+};
 
 export const updateInventoryItem = async (
   storeId: mongoose.Types.ObjectId,
@@ -82,7 +123,7 @@ export const updateInventoryItem = async (
 
   const exists = await Inventory.exists({ _id: id, storeId });
   if (!exists) throw new ApiRequestError(404, ITEM_NOT_FOUND_MESSAGE);
-  throw new ApiRequestError(409, CHANGED_ON_ANOTHER_DEVICE_MESSAGE);
+  throw changedOnAnotherDeviceError();
 };
 
 const KEPT_STOCK_REQUEST_IDS = 50;
@@ -98,14 +139,16 @@ export const addStock = async (
   clientRequestId: string
 ) => {
   const removeQuantity = -addQuantity;
-  const enoughToRemove =
-    removeQuantity > 0
-      ? {
-          $expr: {
-            $gte: [milligramsOf('$quantity'), toMilligrams(removeQuantity)],
-          },
-        }
-      : {};
+  const stockAfterChange = {
+    $add: [milligramsOf('$quantity'), toMilligrams(addQuantity)],
+  };
+  // A bill can leave stock below 0, so each side is checked only in its own direction.
+  const stockStaysInLimits = {
+    $expr:
+      addQuantity > 0
+        ? { $lte: [stockAfterChange, toMilligrams(MAX_QUANTITY)] }
+        : { $gte: [stockAfterChange, 0] },
+  };
   const fingerprint = fingerprintOf({ addQuantity });
   const keptRequestIds = {
     $slice: [
@@ -124,7 +167,7 @@ export const addStock = async (
       storeId,
       isActive: true,
       stockRequestIds: { $nin: keptEntriesOf(clientRequestId) },
-      ...enoughToRemove,
+      ...stockStaysInLimits,
     },
     [
       {
@@ -150,12 +193,44 @@ export const addStock = async (
   if (keptMatch === 'different') {
     throw new ApiRequestError(409, CHANGED_STOCK_REQUEST_MESSAGE);
   }
+  if (addQuantity > 0) throw new ApiRequestError(400, MAX_STOCK_MESSAGE);
   throw new ApiRequestError(
     409,
-    `Only ${roundToMilligrams(
-      current.quantity
-    )} in stock. Cannot remove ${removeQuantity}.`
+    removeRefusalMessage(current.quantity, current.units, removeQuantity)
   );
+};
+
+// Up to 6 decimals, so an old balance finer than a gram, such as 0.0595 KG, shows as saved.
+const quantityText = (quantity: number) =>
+  new Intl.NumberFormat('en-IN', { maximumFractionDigits: 6 }).format(
+    roundToMilligrams(quantity)
+  );
+
+// The phone app's unit words (mobile/src/format.ts unitLabel).
+const unitWord = (units: string | undefined) => {
+  if (!units) return '';
+  if (units.toLowerCase() === 'kg') return ' KG';
+  if (/^(piece|pcs)$/i.test(units)) return ' pcs';
+  return ` ${units}`;
+};
+
+const removeRefusalMessage = (
+  stock: number,
+  units: string | undefined,
+  removeQuantity: number
+) => {
+  const stockLeft = roundToMilligrams(stock);
+  if (stockLeft < 0) {
+    return `This item is ${quantityText(-stockLeft)}${unitWord(
+      units
+    )} short. You cannot remove stock from it.`;
+  }
+  if (stockLeft === 0) {
+    return 'This item has no stock. You cannot remove stock from it.';
+  }
+  return `Only ${quantityText(stockLeft)}${unitWord(
+    units
+  )} in stock. You cannot remove ${quantityText(removeQuantity)}.`;
 };
 
 export const deleteInventoryItemById = async (

@@ -9,7 +9,7 @@ onFlowStart:
     env:
       STORE: "Pedda Amberpet"
 - tapOn: "Customers"
-- tapOn: "All · 12"
+- tapOn: "All, 12"
 - tapOn: "Name or phone number"
 - inputText: "Gopal"
 - extendedWaitUntil:
@@ -32,25 +32,30 @@ onFlowStart:
 - extendedWaitUntil:
     visible: ".*98765 00000.*"
     timeout: 15000
+# The button is about four Redroid swipes below the top, and each swipe takes about 4 s.
 - scrollUntilVisible:
     element: "Delete customer"
+    timeout: 45000
 - tapOn: "Delete customer"
 - extendedWaitUntil:
-    visible: "Gopal Drilling still owes ₹9,170"
+    visible: "Cannot delete customer"
     timeout: 5000
-- assertVisible: "Clear the dues on their 3 bills before you delete this customer."
+- assertVisible: "This customer still owes ₹9,170 on 3 bills\\. Take the payment first\\."
 - assertNotVisible:
     id: "confirm-delete-customer"
-- tapOn: "Keep customer"
+- tapOn: "Cancel"
 - assertVisible: "Delete customer"
 - tapOn: "Delete customer"
 - extendedWaitUntil:
-    visible: "Gopal Drilling still owes ₹9,170"
+    visible: "Cannot delete customer"
     timeout: 5000
 - tapOn: "Take payment"
 - extendedWaitUntil:
-    visible: "Invoice #0020 · Gopal Drilling"
+    visible: "Invoice #0020"
     timeout: 15000
+- assertVisible:
+    text: "Gopal Drilling"
+    below: "Invoice #0020"
 - back
 - runScript:
     file: ../scripts/act.js
@@ -68,15 +73,19 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Owes nothing"
     timeout: 15000
+# The button is about four Redroid swipes below the top, and each swipe takes about 4 s.
 - scrollUntilVisible:
     element: "Delete customer"
+    timeout: 45000
 - tapOn: "Delete customer"
 - extendedWaitUntil:
-    visible: "Delete Durga Drilling\\?"
+    visible: "Delete customer\\?"
     timeout: 5000
 - assertVisible: ".*Their bills stay in Bills\\..*"
-- tapOn: "Keep customer"
-- assertVisible: "Owes nothing"
+- tapOn: "Cancel"
+# The page stays scrolled down at its Delete button, so that is what shows after Cancel.
+- assertNotVisible: "Delete customer\\?"
+- assertVisible: "Delete customer"
 - tapOn: "Delete customer"
 - tapOn:
     id: "confirm-delete-customer"
@@ -89,6 +98,10 @@ onFlowStart:
       ACTION: assert-customer
       NAME: "Durga Drilling"
       EXISTS: "false"
+# The filter counts hide while a search is typed.
+- tapOn:
+    text: "Clear search"
+    index: 0
 - extendedWaitUntil:
-    visible: "All · 11"
+    visible: "All, 11"
     timeout: 15000

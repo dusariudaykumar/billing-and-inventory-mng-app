@@ -76,6 +76,7 @@ export const CustomerModel: React.FC<Props> = ({
       isOpen={isOpen}
       onClose={OnClose}
       title={customer ? 'Edit Customer' : 'Add Customer'}
+      description='Enter the customer details.'
     >
       <Form {...form}>
         <form
@@ -166,7 +167,7 @@ export const CustomerModel: React.FC<Props> = ({
               control={form.control}
               name='contactDetails.address'
               render={({ field }) => (
-                <FormItem className='col-span-2'>
+                <FormItem className='sm:col-span-2'>
                   <FormLabel>
                     Address{' '}
                     <span className='text-xs text-gray-400'>(Optional)</span>

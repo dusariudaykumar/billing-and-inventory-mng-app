@@ -114,8 +114,9 @@ export function AutoComplete<T>({
       (option) => getOptionValue(option) === inputValue
     );
     if (newSelectedValue) {
-      onSelectedValueChange(newSelectedValue);
+      // The label goes in first, so a picker that clears itself after a pick can replace it.
       onSearchValueChange?.(getOptionLabel(newSelectedValue));
+      onSelectedValueChange(newSelectedValue);
     }
     setOpen(false);
   };

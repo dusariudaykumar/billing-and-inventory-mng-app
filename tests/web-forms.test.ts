@@ -153,6 +153,7 @@ beforeAll(async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
   vi.stubGlobal('window', dom.window);
   vi.stubGlobal('document', dom.window.document);
+  vi.stubGlobal('HTMLElement', dom.window.HTMLElement);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const testUtils = await import('react-dom/test-utils');
   act = testUtils.act as unknown as typeof act;
@@ -193,22 +194,24 @@ describe('the web edit screens', { timeout: 60_000 }, () => {
     expect(sent.invoiceUpdate.payload.items[0].isCustomService).toBe(false);
   });
 
-  it('send the loaded updatedAt when an inventory item is saved', async () => {
+  it('sends only the changed price and the loaded updatedAt when an item is saved', async () => {
     const InventoryTable = (
       await import('@/components/inventory/inventory-table')
     ).default;
     await act(async () => root.render(createElement(InventoryTable)));
     await act(async () => sent.openItemEditor?.(loadedItem));
 
+    await typeInto('input[name="sellingPrice"]', '75');
     await submitTheForm();
 
-    expect(sent.itemUpdate).toMatchObject({
+    // An untouched stock is never sent, so a sale made meanwhile on the phone is kept.
+    expect(sent.itemUpdate).toEqual({
       id: loadedItem._id,
-      payload: { name: 'Drill bit', updatedAt: LOADED_UPDATED_AT },
+      payload: { sellingPrice: 75, updatedAt: LOADED_UPDATED_AT },
     });
   });
 
-  it('keeps a stock of 0 when an item is renamed', async () => {
+  it('sends only the new name when an item with a stock of 0 is renamed', async () => {
     const InventoryTable = (
       await import('@/components/inventory/inventory-table')
     ).default;
@@ -220,9 +223,9 @@ describe('the web edit screens', { timeout: 60_000 }, () => {
     await typeInto('input[name="name"]', 'Drill bit 32 mm');
     await submitTheForm();
 
-    expect(sent.itemUpdate.payload).toMatchObject({
+    expect(sent.itemUpdate.payload).toEqual({
       name: 'Drill bit 32 mm',
-      quantity: 0,
+      updatedAt: LOADED_UPDATED_AT,
     });
   });
 
@@ -311,6 +314,7 @@ describe('the web create screen', { timeout: 60_000 }, () => {
 
     await saveAndWait();
     await saveAndWait();
+    await typeInto('#invoiceNumber', '502');
     await saveAndWait();
 
     expect(savedKeys).toHaveLength(3);
