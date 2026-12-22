@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   mayFitBeside,
+  paymentFitsBesideNumber,
   placeCustomerAmount,
   totalsFitBesideLabels,
   totalsFitInColumns,
@@ -43,4 +44,11 @@ test('a row moved below can try beside again only when the name clearly fits in 
   assert.equal(mayFitBeside({ textWidth: 230, nameWidth: 288, amountWidth: 110, fontScale: 1 }), true);
   // The 61-letter name needs more than two lines beside the amount.
   assert.equal(mayFitBeside({ textWidth: 520, nameWidth: 288, amountWidth: 150, fontScale: 1 }), false);
+});
+
+test('Take payment stays beside a number whose widest group fits the room left, and moves under it otherwise', () => {
+  const groupWidths = [61, 52, 31, 96];
+  assert.equal(paymentFitsBesideNumber({ groupWidths, rowWidth: 328, paymentWidth: 160 }), true);
+  assert.equal(paymentFitsBesideNumber({ groupWidths: groupWidths.map((width) => width * 1.43), rowWidth: 328, paymentWidth: 200 }), false);
+  assert.equal(paymentFitsBesideNumber({ groupWidths: [96], rowWidth: 268, paymentWidth: 160 }), true);
 });

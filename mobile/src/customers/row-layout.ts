@@ -68,3 +68,17 @@ export function totalsFitBesideLabels(totals: MeasuredTotal[], width: number) {
     (total) => total.labelWidth + gap + total.valueWidth + rowPadding <= width
   );
 }
+
+/** Whether Take payment fits beside an invoice number with every group of the number whole on its line. */
+export function paymentFitsBesideNumber({
+  groupWidths,
+  rowWidth,
+  paymentWidth,
+}: {
+  groupWidths: number[];
+  rowWidth: number;
+  paymentWidth: number;
+}) {
+  const gap = 12;
+  return Math.max(...groupWidths) <= rowWidth - paymentWidth - gap;
+}

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,10 +7,11 @@ import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import type { CustomerDetails, UnpaidInvoices } from '@/data/types';
-import { invoiceNumberText, isSplitInsideGroup, money } from '@/format';
+import { invoiceNumberText, lineBreakMark, money } from '@/format';
 import { cn } from '@/lib/utils';
-import { useFontScale } from '@/ui/font-scale';
 import { ListRow } from '@/ui/list';
+import { useOneLineWidths } from '@/ui/one-line-widths';
+import { paymentFitsBesideNumber } from './row-layout';
 import { shortDate } from './words';
 
 function BillRow({
@@ -52,16 +53,21 @@ export function takePayment(billId: string) {
 function DueBillRow({ bill }: { bill: UnpaidInvoices['invoices'][number] }) {
   const notPaid = bill.customerPaid <= 0;
   const number = invoiceNumberText(bill.invoiceNumber);
-  const { width } = useWindowDimensions();
-  const size = width + ' ' + useFontScale();
-  // Take payment moves under the number at a size where the number would split inside its digits beside it.
-  const [paymentBelowAt, setPaymentBelowAt] = useState<string | null>(null);
-  const paymentBelow = paymentBelowAt === size;
+  const groups = number.shown.split(lineBreakMark);
+  const groupWidths = useOneLineWidths(groups.length);
+  const [rowWidth, setRowWidth] = useState(0);
+  const [paymentWidth, setPaymentWidth] = useState(0);
+  const isMeasured = groupWidths.isComplete && rowWidth > 0 && paymentWidth > 0;
+  // Take payment moves under the number when a group of the number would not fit whole beside it.
+  const paymentBelow =
+    isMeasured &&
+    !paymentFitsBesideNumber({ groupWidths: groupWidths.widths, rowWidth, paymentWidth });
   const payment = (
     <Button
       variant='secondary'
       size='sm'
       className={cn('min-h-12 shrink-0 px-3.5', paymentBelow && 'self-end')}
+      onLayout={(event) => setPaymentWidth(event.nativeEvent.layout.width)}
       onPress={() => takePayment(bill.id)}
     >
       <Text>Take payment</Text>
@@ -74,19 +80,26 @@ function DueBillRow({ bill }: { bill: UnpaidInvoices['invoices'][number] }) {
       android_ripple={{ color: '#80808033' }}
       className='gap-1 px-4 py-3'
     >
-      {/* The date goes under the number when they do not fit on one line. */}
-      <View className='flex-row items-center gap-3'>
-        <View className='min-w-0 flex-1 flex-row flex-wrap items-baseline gap-x-1.5'>
-          <Text
-            variant='label'
-            accessibilityLabel={number.spoken}
-            onTextLayout={(event) => {
-              const lines = event.nativeEvent.lines.map((line) => line.text);
-              if (!paymentBelow && isSplitInsideGroup(lines)) setPaymentBelowAt(size);
-            }}
-          >
-            {number.shown}
+      {/* Each group of the number drawn on one line at the current font size; a font size change redraws them. */}
+      <View
+        pointerEvents='none'
+        accessibilityElementsHidden
+        importantForAccessibility='no-hide-descendants'
+        className='absolute left-0 top-0 w-[2000px] flex-row items-start opacity-0'
+      >
+        {groups.map((group, index) => (
+          <Text key={index} variant='label' onLayout={groupWidths.onLayout(index)}>
+            {group}
           </Text>
+        ))}
+      </View>
+      {/* The date goes under the number when they do not fit on one line. */}
+      <View
+        className='flex-row items-center gap-3'
+        onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
+      >
+        <View className='min-w-0 flex-1 flex-row flex-wrap items-baseline gap-x-1.5'>
+          <Text variant='label'>{number.shown}</Text>
           <Text variant='hint'>{shortDate(bill.date)}</Text>
         </View>
         {!paymentBelow && payment}
@@ -120,7 +133,7 @@ export function DueBills({
         {invoices.map((bill, index) => (
           <View key={bill.id}>
             {index > 0 && <Separator />}
-            <DueBillRow bill={bill} />
+            <DueBillRow key={bill.invoiceNumber} bill={bill} />
           </View>
         ))}
       </Card>

@@ -4,7 +4,6 @@ import {
   RefreshControl,
   ScrollView,
   View,
-  type LayoutChangeEvent,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -40,6 +39,7 @@ import { billCount, shortDate } from '@/customers/words';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
+import { useOneLineWidths } from '@/ui/one-line-widths';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { useToastAfterSheet } from '@/ui/toaster';
 import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
@@ -171,23 +171,6 @@ function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
       )}
     </View>
   );
-}
-
-/** Widths of the texts drawn on one line; onLayout reports each again when its text or the font size changes. */
-function useOneLineWidths(count: number) {
-  const [widths, setWidths] = useState<number[]>(() => Array(count).fill(0));
-  return {
-    widths,
-    isComplete: widths.every((width) => width > 0),
-    onLayout: (index: number) => (event: LayoutChangeEvent) => {
-      const width = event.nativeEvent.layout.width;
-      setWidths((current) =>
-        current[index] === width
-          ? current
-          : current.map((old, at) => (at === index ? width : old))
-      );
-    },
-  };
 }
 
 /** Shown instead of a delete confirm: the server refuses to delete a customer who owes. */
