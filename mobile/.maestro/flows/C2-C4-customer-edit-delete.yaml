@@ -32,8 +32,10 @@ onFlowStart:
 - extendedWaitUntil:
     visible: ".*98765 00000.*"
     timeout: 15000
+# The button is about four Redroid swipes below the top, and each swipe takes about 4 s.
 - scrollUntilVisible:
     element: "Delete customer"
+    timeout: 45000
 - tapOn: "Delete customer"
 - extendedWaitUntil:
     visible: "Cannot delete customer"
@@ -71,8 +73,10 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Owes nothing"
     timeout: 15000
+# The button is about four Redroid swipes below the top, and each swipe takes about 4 s.
 - scrollUntilVisible:
     element: "Delete customer"
+    timeout: 45000
 - tapOn: "Delete customer"
 - extendedWaitUntil:
     visible: "Delete customer\\?"

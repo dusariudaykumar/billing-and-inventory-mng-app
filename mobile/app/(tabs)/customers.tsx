@@ -16,7 +16,7 @@ import { CardRow } from '@/ui/card-row';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SearchBox, useSearch } from '@/ui/search';
 import { fabClearance, TabScreen } from '@/ui/tab-screen';
-import { overHeader, useToastAfterSheet } from '@/ui/toaster';
+import { useToastAfterSheet } from '@/ui/toaster';
 import { useFontScale } from '@/ui/font-scale';
 
 const List = withUniwind(FlashList) as typeof FlashList;
@@ -190,7 +190,7 @@ export default function Customers() {
       <CustomerSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        onSaved={() => toastAfterSheet('Customer saved.', overHeader)}
+        onSaved={() => toastAfterSheet('Customer saved.')}
       />
     </TabScreen>
   );

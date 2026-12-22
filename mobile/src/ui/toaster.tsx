@@ -22,11 +22,7 @@ export function Toaster({ id }: { id?: typeof stackToaster }) {
   const isTabScreenOnTop = useSegments()[0] === '(tabs)';
   const offset = id && !isTabScreenOnTop ? insets.bottom + 16 : overTabsOffset;
   // With no height, Android treats the toast as outside the screen and leaves it out of accessibility (TalkBack, tests).
-  // A top margin moves only top toasts (a bottom-anchored box ignores it), so they sit under the 60 dp screen header.
-  const positioner = {
-    ...useResolveClassNames('h-16'),
-    marginTop: Math.max(0, insets.top + 68 - offset),
-  };
+  const positioner = useResolveClassNames('h-16');
   return (
     <SonnerToaster
       id={id}
@@ -50,9 +46,6 @@ export function Toaster({ id }: { id?: typeof stackToaster }) {
     />
   );
 }
-
-// On list screens a bottom toast covers the rows the worker taps next.
-export const overHeader: ToastOptions = { position: 'top-center' };
 
 // Android gives no Modal dismiss callback, and a toast that animates while a sheet's window is destroyed crashes
 // the app in dispatchDraw, so a sheet's toast starts one sheet-close duration after the sheet unmounts.

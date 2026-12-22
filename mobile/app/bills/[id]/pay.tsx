@@ -185,12 +185,11 @@ export default function TakePayment() {
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    // Over the header, so the bill's new total, due and balance stay in view.
     toast(
       outcome.data.dueAmount
         ? 'Payment saved.'
         : 'Payment saved. This bill is paid.',
-      { toasterId: stackToaster, position: 'top-center' },
+      { toasterId: stackToaster },
     );
     if (from === 'home') router.dismissTo('/');
     else router.back();
