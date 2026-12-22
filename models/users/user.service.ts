@@ -32,6 +32,9 @@ export const authenticateUser = async (email: unknown, password: unknown) => {
   return { user: { _id: user._id, name: user.name, email: user.email }, token };
 };
 
+// Matches the user schema, which stores emails trimmed and in small letters.
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
 /**
  * Register New User (Restricted to Approved Emails)
  */
@@ -40,18 +43,22 @@ export const registerUser = async (
   email: string,
   password: string
 ) => {
-  const approvedEmails = process.env.APPROVED_EMAILS?.split(',') || [];
-  if (!approvedEmails.includes(email))
+  const normalizedEmail = normalizeEmail(email);
+  const approvedEmails = (process.env.APPROVED_EMAILS ?? '')
+    .split(',')
+    .map(normalizeEmail)
+    .filter(Boolean);
+  if (!approvedEmails.includes(normalizedEmail))
     throw new Error(
       'This email is not approved yet. Ask the owner to approve it, then try again.'
     );
 
-  const existingUser = await User.findOne({ email }).lean();
+  const existingUser = await User.findOne({ email: normalizedEmail }).lean();
   if (existingUser)
     throw new Error('This email already has a sign-in. Use another email.');
 
   const hashedPassword = await bcrypt.hash(password, 10);
-  await User.create({ name, email, password: hashedPassword });
+  await User.create({ name, email: normalizedEmail, password: hashedPassword });
 };
 
 /**

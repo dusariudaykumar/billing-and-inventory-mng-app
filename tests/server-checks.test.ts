@@ -88,6 +88,55 @@ describe('adding a user', () => {
     });
     expect(signIn.status).toBe(200);
   });
+
+  it('accepts an approved email written with spaces and capital letters', async () => {
+    process.env.APPROVED_EMAILS = ' Owner@Example.test , , Ravi@Example.test ';
+    const added = await setup.app.request('PUT', '/api/auth', {
+      body: { name: 'Ravi', email: 'ravi@example.test', password: 'ravi-pass' },
+      cookieToken: setup.token,
+    });
+
+    expect(added.status).toBe(201);
+    const signIn = await setup.app.request('POST', '/api/auth', {
+      body: { email: 'ravi@example.test', password: 'ravi-pass' },
+    });
+    expect(signIn.status).toBe(200);
+  });
+
+  it('accepts a typed email with capital letters and stores it in small letters', async () => {
+    process.env.APPROVED_EMAILS = 'owner@example.test,sita@example.test';
+    const added = await setup.app.request('PUT', '/api/auth', {
+      body: {
+        name: 'Sita',
+        email: ' Sita@Example.test ',
+        password: 'sita-pass',
+      },
+      cookieToken: setup.token,
+    });
+
+    expect(added.status).toBe(201);
+    const signIn = await setup.app.request('POST', '/api/auth', {
+      body: { email: 'sita@example.test', password: 'sita-pass' },
+    });
+    expect(signIn.status).toBe(200);
+  });
+
+  it('still refuses an email that is not on the list', async () => {
+    process.env.APPROVED_EMAILS = 'owner@example.test, ,';
+    const added = await setup.app.request('PUT', '/api/auth', {
+      body: {
+        name: 'Stranger',
+        email: 'stranger@example.test',
+        password: 'x-pass-1',
+      },
+      cookieToken: setup.token,
+    });
+
+    expect(added.status).toBe(403);
+    expect(added.body.message).toBe(
+      'This email is not approved yet. Ask the owner to approve it, then try again.'
+    );
+  });
 });
 
 describe('signing in with wrong details', () => {
