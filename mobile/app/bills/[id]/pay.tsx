@@ -217,7 +217,7 @@ export default function TakePayment() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
-      <View className='flex-row items-center justify-between gap-2 px-5 pt-2'>
+      <View className='border-border flex-row items-center justify-between gap-2 border-b px-5 pb-2 pt-2'>
         <Button
           size='icon'
           variant='outline'

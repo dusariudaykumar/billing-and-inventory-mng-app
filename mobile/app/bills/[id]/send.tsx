@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { router, useLocalSearchParams } from 'expo-router';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -26,6 +26,7 @@ export default function SendInvoice() {
   const data = invoice.currentData;
   const send = useSendInvoice(data);
   const html = useMemo(() => data && invoiceHtml(data), [data]);
+  const screen = useWindowDimensions();
   // With no WhatsApp on the phone, Other apps is the way out, so it takes the accent.
   const otherAppsLead = send.error?.canRetry === false;
 
@@ -65,7 +66,9 @@ export default function SendInvoice() {
         {!html && !invoice.error && <SkeletonRows count={4} />}
         {html && (
           <View className='border-border flex-1 overflow-hidden rounded-lg border'>
+            {/* The WebView keeps its first scale after a display size change, so it is made again. */}
             <WebView
+              key={`${screen.width}x${screen.height}@${screen.scale}`}
               source={{ html }}
               setBuiltInZoomControls
               setDisplayZoomControls={false}

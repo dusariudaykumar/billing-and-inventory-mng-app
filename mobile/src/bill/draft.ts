@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { cache, onSessionChange } from '@/data/session';
 import { toPaise } from '@/format';
 import type {
   Customer,
@@ -9,6 +10,7 @@ import type {
   Item,
 } from '@/data/types';
 import type { PriceChangeInput } from './after-save';
+import { hasBillContent, keepBill, restoreBill } from './kept-bills';
 import { keepsSavedLines, keepsSavedMoney } from './saved-money';
 
 // Money in the draft is whole paise, so totals never drift by a rounding step.
@@ -321,9 +323,8 @@ export function draftFromInvoice(invoice: Invoice): {
   };
 }
 
-// The unsaved new bill lives here, so leaving the screen or a failed Generate never loses it.
-// One clientRequestId belongs to one send of these exact details. While its result is
-// unknown the details stay frozen; a later save with other details gets a new key.
+// The unsaved new bill of each user and store, also kept on the phone so an app close loses nothing.
+// One clientRequestId belongs to one send of these details; while its result is unknown they stay frozen.
 export type CreateAttempt = {
   payload: CreatePayload;
   changes: PriceChangeInput[];
@@ -336,8 +337,10 @@ export type NewBill = {
   id: string;
   draft: Draft;
   attempt: CreateAttempt | null;
+  // The date the bill started with; a different invoiceDate means the worker set it.
+  automaticDate: string;
 };
-const newBills = new Map<string, NewBill>();
+const newBills = new Map<string, NewBill | null>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -345,50 +348,67 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-function publish(storeId: string, next: NewBill | null) {
-  if (next) newBills.set(storeId, next);
-  else newBills.delete(storeId);
+function notify() {
   listeners.forEach((listener) => listener());
 }
 
-export function useNewBill(storeId: string) {
-  return useSyncExternalStore(subscribe, () => newBills.get(storeId) ?? null);
+// Kept bills of another user, or of none after Sign out, are gone from the phone; read them again.
+onSessionChange(() => {
+  newBills.clear();
+  notify();
+});
+
+function newBill(billKey: string) {
+  if (!newBills.has(billKey))
+    newBills.set(billKey, restoreBill(cache, billKey, new Date()));
+  return newBills.get(billKey) ?? null;
 }
 
-export function hasUnsavedBill(storeId: string) {
-  const bill = newBills.get(storeId);
-  return (
-    !!bill &&
-    (bill.attempt !== null ||
-      bill.draft.lines.length > 0 ||
-      bill.draft.customer !== null)
-  );
+function publish(billKey: string, next: NewBill | null) {
+  newBills.set(billKey, next);
+  keepBill(cache, billKey, next);
+  notify();
 }
 
-export function startNewBill(storeId: string) {
-  publish(storeId, { id: newKey(), draft: emptyDraft(), attempt: null });
+/** `billKey` is keptBillKey(user, store): each user and store has its own new bill. */
+export function useNewBill(billKey: string) {
+  return useSyncExternalStore(subscribe, () => newBill(billKey));
+}
+
+export function hasUnsavedBill(billKey: string) {
+  return hasBillContent(newBill(billKey));
+}
+
+export function startNewBill(billKey: string) {
+  const draft = emptyDraft();
+  publish(billKey, {
+    id: newKey(),
+    draft,
+    attempt: null,
+    automaticDate: draft.invoiceDate,
+  });
 }
 
 export function updateNewBill(
-  storeId: string,
+  billKey: string,
   update: (draft: Draft) => Draft
 ) {
-  const bill = newBills.get(storeId);
+  const bill = newBill(billKey);
   if (!bill) throw new Error('There is no new bill for this store.');
   if (bill.attempt)
     throw new Error('This bill is being saved and cannot change now.');
-  publish(storeId, { ...bill, draft: update(bill.draft) });
+  publish(billKey, { ...bill, draft: update(bill.draft) });
 }
 
 export function setCreateAttempt(
-  storeId: string,
+  billKey: string,
   attempt: CreateAttempt | null
 ) {
-  const bill = newBills.get(storeId);
+  const bill = newBill(billKey);
   if (!bill) throw new Error('There is no new bill for this store.');
-  publish(storeId, { ...bill, attempt });
+  publish(billKey, { ...bill, attempt });
 }
 
-export function clearNewBill(storeId: string) {
-  publish(storeId, null);
+export function clearNewBill(billKey: string) {
+  publish(billKey, null);
 }

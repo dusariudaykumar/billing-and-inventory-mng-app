@@ -395,10 +395,10 @@ export function countText(count: number) {
   return exact < 0 ? '\u2212' + -exact : String(exact);
 }
 
-/** Price times quantity as one unbreakable piece; a measured quantity keeps its unit. */
+/** Price times quantity; at large text it may break after the "×", never inside a number. */
 export function rateText(line: Line) {
   const quantity = withUnit(countText(line.quantity), unitLabel(line.units));
-  return `${money(line.price / 100)}\u00a0×\u00a0${quantity}`;
+  return `${money(line.price / 100)}\u00a0× ${quantity}`;
 }
 
 /** "first · second" while both fit on one line; otherwise the second moves to its own line, uncut. */

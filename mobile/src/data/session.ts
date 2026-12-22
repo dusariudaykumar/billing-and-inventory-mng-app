@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
+import { keysToForget } from '../bill/kept-bills';
 import type { Login, Store, User } from './types';
 
 export type Session = { token: string; user: User; store?: Store };
@@ -24,6 +25,10 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+export function onSessionChange(listener: () => void) {
+  return subscribe(listener);
+}
+
 export function useSession() {
   return useSyncExternalStore(subscribe, () => current);
 }
@@ -36,7 +41,11 @@ function replaceSession(
   session: Session | null,
   previous: ExpiredSession | null = null
 ) {
-  cache.clearSync();
+  const before = current?.user ?? expired?.user;
+  const after = session?.user ?? previous?.user;
+  const stayingUserId = before && after?._id === before._id ? before._id : null;
+  for (const name of keysToForget(cache.getAllKeysSync(), stayingUserId))
+    cache.removeItemSync(name);
   SecureStore.setItem(key, JSON.stringify(session ?? previous));
   expired = previous;
   current = session;
