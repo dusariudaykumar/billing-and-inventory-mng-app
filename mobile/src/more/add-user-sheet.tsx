@@ -9,7 +9,7 @@ import { api } from '@/data/api';
 import { invalidEmail, isEmailAddress } from '@/forms/contact-form';
 import { ErrorCard } from '@/ui/feedback';
 import { FormField } from '@/ui/form-field';
-import { Sheet } from '@/ui/sheet';
+import { Sheet, useRequestSheetClose } from '@/ui/sheet';
 import { stackToaster, useToastAfterSheet } from '@/ui/toaster';
 
 const schema = z.object({
@@ -73,21 +73,7 @@ export function AddUserSheet({
       busy={isLoading}
       hasChanges={form.formState.isDirty}
       onClose={close}
-      footer={
-        <View className='flex-row gap-3'>
-          <Button
-            variant='outline'
-            className='flex-1'
-            disabled={isLoading}
-            onPress={close}
-          >
-            <Text>Cancel</Text>
-          </Button>
-          <Button className='flex-1' busy={isLoading} onPress={add}>
-            <Text>Add user</Text>
-          </Button>
-        </View>
-      }
+      footer={<Footer busy={isLoading} onAdd={add} />}
     >
       <FormField
         control={form.control}
@@ -137,5 +123,19 @@ export function AddUserSheet({
         <ErrorCard error={error} retry={canRetry ? add : undefined} />
       )}
     </Sheet>
+  );
+}
+
+function Footer({ busy, onAdd }: { busy: boolean; onAdd: () => void }) {
+  const requestClose = useRequestSheetClose();
+  return (
+    <View className='flex-row gap-3'>
+      <Button variant='outline' className='flex-1' disabled={busy} onPress={requestClose}>
+        <Text>Cancel</Text>
+      </Button>
+      <Button className='flex-1' busy={busy} onPress={onAdd}>
+        <Text>Add user</Text>
+      </Button>
+    </View>
   );
 }

@@ -26,6 +26,11 @@ export function formatDate(value: string | Date) {
   return date.format(new Date(value));
 }
 
+/** Keeps a short phrase, such as a date, on one line. */
+export function unbroken(phrase: string) {
+  return phrase.replaceAll(' ', '\u00A0');
+}
+
 export function indiaDay() {
   const indiaOffset = 330 * 60 * 1000;
   return new Date(Date.now() + indiaOffset).toISOString().slice(0, 10);

@@ -52,7 +52,7 @@ export default function Guide() {
             </Tile>
             <View className='flex-1 gap-1'>
               <Text variant='label'>{title}</Text>
-              <Text>{body}</Text>
+              <Text textBreakStrategy='balanced'>{body}</Text>
             </View>
           </View>
         ))}

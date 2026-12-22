@@ -82,9 +82,11 @@ function NavigationBar({
                 className={active ? 'text-accent-foreground' : ink}
               />
             </View>
+            {/* A quarter of the screen fits "Customers" up to font size 1.3, so larger sizes stop there. */}
             <Text
               variant='label'
               numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
               className={cn('text-xs', ink)}
             >
               {label}

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { isKg, money, unitLabel } from '@/format';
 import { groupIndian, readPrice, readQuantity, rupeesText } from '@/numbers';
 import { api } from '@/data/api';
+import { isChangedElsewhere } from '@/data/api-error';
 import type { Item } from '@/data/types';
 import { isPieces } from '@/stock/quantity';
 import { Button } from '@/components/ui/button';
@@ -152,7 +153,7 @@ export function ItemSheet({
             : 0,
         });
     if (!result.data) {
-      if (loaded && 'status' in result.error && result.error.status === 409) {
+      if (loaded && isChangedElsewhere(result.error)) {
         setConflictFrom(loaded.updatedAt);
       }
       if (result.error.code === itemNameTaken) {

@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
+import { isResultUnknown } from '@/data/api-error';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Supplier } from '@/data/types';
 import { Avatar } from '@/customers/avatar';
@@ -129,7 +130,9 @@ export default function Suppliers() {
         {removed.error && failedDelete && (
           <ErrorCard
             error={{
-              message: `${failedDelete.companyName} was not deleted. ${removed.error.message}`,
+              message: isResultUnknown(removed.error)
+                ? `Could not confirm that ${failedDelete.companyName} was deleted. ${removed.error.message}`
+                : `${failedDelete.companyName} was not deleted. ${removed.error.message}`,
             }}
             retry={() => void confirmDelete(failedDelete)}
           />

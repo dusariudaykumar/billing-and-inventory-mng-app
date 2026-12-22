@@ -106,7 +106,7 @@ export default function Customers() {
 
   return (
     <TabScreen label='New customer' onPress={() => setSheetOpen(true)}>
-      <View key={layoutKey} className='gap-4 px-5 pt-5 pb-3'>
+      <View key={'search ' + layoutKey} className='gap-4 px-5 pt-5 pb-3'>
         {/* With the keyboard up at a large font, the title and total would leave no room for a whole result. */}
         {!keyboardOpen && <Text variant='title'>Customers</Text>}
         <SearchBox
@@ -125,7 +125,7 @@ export default function Customers() {
         )}
       </View>
       <List
-        key={layoutKey}
+        key={'list ' + layoutKey}
         ref={list}
         data={error && !currentData ? [] : rows}
         keyExtractor={(customer) => customer._id}

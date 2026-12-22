@@ -18,10 +18,8 @@ import {
 } from '@/forms/contact-form';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard } from '@/ui/feedback';
-import { Sheet } from '@/ui/sheet';
+import { Sheet, sheetPortal } from '@/ui/sheet';
 
-// The Sheet's own portal host: a dialog there shows above the sheet, and Cancel returns to it.
-const sheetPortalHost = 'sheet';
 
 /** Adds a supplier, or edits the one given. Mount it again for each supplier. */
 export function SupplierSheet({
@@ -106,7 +104,7 @@ export function SupplierSheet({
           action='Delete'
           destructive
           testID='confirm-delete-supplier'
-          portalHost={sheetPortalHost}
+          portalHost={sheetPortal}
           onCancel={() => setConfirmingDelete(false)}
           onConfirm={() => {
             setConfirmingDelete(false);

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useNavigation } from 'expo-router';
 import { Toaster as SonnerToaster, toast } from 'sonner-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useResolveClassNames } from 'uniwind';
@@ -15,13 +16,18 @@ export function Toaster({ id }: { id?: typeof stackToaster }) {
   const title = useResolveClassNames('font-body text-base text-primary-foreground');
   const action = useResolveClassNames('bg-transparent');
   const actionText = useResolveClassNames('font-label text-base text-yellow');
+  const offset = id ? insets.bottom + 16 : 212;
   // With no height, Android treats the toast as outside the screen and leaves it out of accessibility (TalkBack, tests).
-  const positioner = useResolveClassNames('h-16');
+  // A top margin moves only top toasts (a bottom-anchored box ignores it), so they sit under the 60 dp screen header.
+  const positioner = {
+    ...useResolveClassNames('h-16'),
+    marginTop: Math.max(0, insets.top + 68 - offset),
+  };
   return (
     <SonnerToaster
       id={id}
       position='bottom-center'
-      offset={id ? insets.bottom + 16 : 212}
+      offset={offset}
       icons={{ info: null }}
       positionerStyle={positioner}
       duration={5000}
@@ -29,7 +35,8 @@ export function Toaster({ id }: { id?: typeof stackToaster }) {
       enableStacking={false}
       pauseWhenPageIsHidden={false}
       // sonner-native 0.28 never resumes the timer after a short drag with swipeToDismissDirection; this path does.
-      swipeDirections={['left']}
+      // Every direction is listed: an unlisted one runs its elastic path, which crashes on the UI thread.
+      swipeDirections={['left', 'right', 'top', 'bottom']}
       toastOptions={{
         style: toastStyle,
         titleStyle: title,
@@ -58,14 +65,20 @@ export function useToastAfterSheet(open: boolean, toasterId?: typeof stackToaste
 
 // For a sheet that is its own route. Android gives no Modal dismiss callback, and a toast that animates while
 // the sheet's window is destroyed crashes the app in dispatchDraw, so the toast starts after the window is gone.
+// toasterId is for a stack screen under the sheet; over a tab screen the toast keeps clear of the tab bar.
 export function useToastOnUnmount(toasterId?: typeof stackToaster) {
   const pending = useRef<string | null>(null);
+  const navigation = useNavigation();
   useEffect(
     () => () => {
       const message = pending.current;
-      if (message) setTimeout(() => toast(message, { toasterId }), motion.slide);
+      if (!message) return;
+      setTimeout(() => {
+        const isTabScreenUnder = navigation.getState()?.routes.at(-1)?.name === '(tabs)';
+        toast(message, { toasterId: isTabScreenUnder ? undefined : toasterId });
+      }, motion.slide);
     },
-    [toasterId]
+    [toasterId, navigation]
   );
   return (message: string) => {
     pending.current = message;

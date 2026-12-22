@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
@@ -13,6 +14,7 @@ import { cn } from '@/lib/utils';
 import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import { selectStore, signOut, useSession } from '@/data/session';
+import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
@@ -23,7 +25,7 @@ export default function Stores() {
   const session = useSession();
   const { data, isLoading, isFetching, error, refetch } = api.useStoresQuery();
   useReloadOnReturn(refetch);
-  const back = session?.store ? () => router.back() : signOut;
+  const [askingSignOut, setAskingSignOut] = useState(false);
   return (
     <SafeAreaView className='bg-background flex-1'>
       <List
@@ -34,14 +36,26 @@ export default function Stores() {
         refreshing={isFetching && !isLoading}
         ListHeaderComponent={
           <View className='mb-6 gap-3.5'>
-            <Button
-              size='icon'
-              variant='outline'
-              accessibilityLabel={session?.store ? 'Back' : 'Sign out'}
-              onPress={back}
-            >
-              <Icon as={ArrowLeft} size={22} />
-            </Button>
+            {session?.store ? (
+              <Button
+                size='icon'
+                variant='outline'
+                accessibilityLabel='Back'
+                onPress={() => router.back()}
+              >
+                <Icon as={ArrowLeft} size={22} />
+              </Button>
+            ) : (
+              // Before a store is chosen there is no screen to go back to; an arrow here read as Back.
+              <Button
+                variant='outline'
+                size='sm'
+                className='min-h-12 self-start'
+                onPress={() => setAskingSignOut(true)}
+              >
+                <Text>Sign out</Text>
+              </Button>
+            )}
             <Text variant='title' className='text-[26px] leading-[34px]'>
               Which store are you in?
             </Text>
@@ -97,6 +111,18 @@ export default function Stores() {
             </Pressable>
           );
         }}
+      />
+      <ConfirmDialog
+        open={askingSignOut}
+        title='Sign out?'
+        body='You will need your email and password to sign in again.'
+        action='Sign out'
+        testID='confirm-sign-out'
+        onConfirm={() => {
+          setAskingSignOut(false);
+          signOut();
+        }}
+        onCancel={() => setAskingSignOut(false)}
       />
     </SafeAreaView>
   );

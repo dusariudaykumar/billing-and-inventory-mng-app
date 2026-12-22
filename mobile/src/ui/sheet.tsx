@@ -26,7 +26,7 @@ import { Text } from '@/components/ui/text';
 import { ConfirmDialog } from './confirm-dialog';
 import { motion } from './motion';
 
-const sheetPortal = 'sheet';
+export const sheetPortal = 'sheet';
 // gorhom's default handle: 24 dp above the content.
 const sheetHandleHeight = 24;
 
@@ -36,6 +36,15 @@ type Measurable = Pick<React.ComponentRef<typeof View>, 'measureInWindow'>;
 export const RevealFocusedInput = createContext<
   ((box?: Measurable | null) => void) | null
 >(null);
+
+/** The sheet's own close: a footer Cancel uses it, so typed changes ask "Discard changes?" as Back and Close do. */
+const RequestSheetClose = createContext<(() => void) | null>(null);
+
+export function useRequestSheetClose() {
+  const requestClose = useContext(RequestSheetClose);
+  if (!requestClose) throw new Error('useRequestSheetClose is used outside a Sheet.');
+  return requestClose;
+}
 
 /** For a field built without FormField: keeps the whole box, message included, above the footer. */
 export function SheetFieldBox({
@@ -150,6 +159,7 @@ export function Sheet({
       navigationBarTranslucent
       onRequestClose={close}
     >
+      <RequestSheetClose.Provider value={close}>
       <GestureHandlerRootView
         onLayout={(event) => setScreenHeight(event.nativeEvent.layout.height)}
       >
@@ -253,6 +263,7 @@ export function Sheet({
         />
         <PortalHost name={sheetPortal} />
       </GestureHandlerRootView>
+      </RequestSheetClose.Provider>
     </Modal>
   );
 }
