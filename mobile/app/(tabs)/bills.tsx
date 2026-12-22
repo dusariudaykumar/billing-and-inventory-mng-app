@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { withUniwind } from 'uniwind';
 import Search from 'lucide-react-native/icons/search';
@@ -15,6 +15,7 @@ import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
+import { useFontScale } from '@/ui/font-scale';
 
 const List = withUniwind(FlashList) as typeof FlashList;
 
@@ -45,7 +46,7 @@ function Row({ item, search }: { item: BillRow; search: string }) {
 export default function Bills() {
   const list = useRef<FlashListRef<BillRow>>(null);
   // The full hint is cut in the box at large text.
-  const isLargeText = useWindowDimensions().fontScale >= 1.4;
+  const isLargeText = useFontScale() >= 1.4;
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
   const input = text.trim().replace(/^#/, '');

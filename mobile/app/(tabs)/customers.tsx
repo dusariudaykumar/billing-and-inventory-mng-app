@@ -17,6 +17,7 @@ import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SearchBox, useSearch } from '@/ui/search';
 import { fabClearance, TabScreen } from '@/ui/tab-screen';
 import { overHeader, useToastAfterSheet } from '@/ui/toaster';
+import { useFontScale } from '@/ui/font-scale';
 
 const List = withUniwind(FlashList) as typeof FlashList;
 
@@ -64,7 +65,8 @@ export default function Customers() {
   const query = filter === 'due' ? owing : all;
   const { data, currentData, error, isFetching, isFetchingNextPage } = query;
   useReloadOnReturn(query.refetch, !!error);
-  const { width, fontScale } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const fontScale = useFontScale();
   // A display-size change keeps the screen open; a fresh mount lays the list and search out at the new size at once.
   const layoutKey = width + ' ' + fontScale;
   const rows = data?.pages.flatMap((page) => page.customers) ?? [];

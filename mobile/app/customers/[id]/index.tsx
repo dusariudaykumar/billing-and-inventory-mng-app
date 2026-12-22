@@ -3,7 +3,6 @@ import { useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -43,6 +42,7 @@ import { motion } from '@/ui/motion';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { overHeader, useToastAfterSheet } from '@/ui/toaster';
 import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
+import { useFontScale } from '@/ui/font-scale';
 
 function showError(failure: Error) {
   toast(failure.message);
@@ -106,7 +106,7 @@ function OwesCard({
 }
 
 function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useFontScale();
   const [width, setWidth] = useState(0);
   const tiles = [
     { name: 'Business', value: money(stats.totalBusiness) },

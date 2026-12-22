@@ -162,7 +162,39 @@ export default function BillSaved() {
           </Card>
         )}
         {data && (
-          <View className='gap-2'>
+          <View className='flex-row flex-wrap gap-2'>
+            <Button
+              variant='secondary'
+              className='grow'
+              busy={send.busy === 'print'}
+              onPress={() => send.run('print')}
+            >
+              <Icon as={Printer} size={22} />
+              <Text>Print</Text>
+            </Button>
+            <Button
+              variant='secondary'
+              className='grow'
+              busy={send.busy === 'share'}
+              onPress={() => send.run('share')}
+            >
+              <Icon as={Share2} size={22} />
+              <Text>Other apps</Text>
+            </Button>
+          </View>
+        )}
+        <PriceErrors invoiceId={id} />
+      </ScrollView>
+      {/* Sending is the usual next step, so it stays in view at any font size and name length. */}
+      <View className='border-border bg-background gap-2 border-t px-5 pb-3 pt-3'>
+        {send.error && (
+          <ErrorCard
+            error={send.error}
+            retry={() => send.run(send.error!.action)}
+          />
+        )}
+        {data && (
+          <>
             <Button
               className='bg-whatsapp'
               busy={send.busy === 'whatsapp'}
@@ -181,37 +213,8 @@ export default function BillSaved() {
                   formatPhone(phone).replace(/ /g, '\u00a0')
                 : 'This customer has no phone number. WhatsApp asks who to send to.'}
             </Text>
-            <View className='flex-row flex-wrap gap-2'>
-              <Button
-                variant='secondary'
-                className='grow'
-                busy={send.busy === 'print'}
-                onPress={() => send.run('print')}
-              >
-                <Icon as={Printer} size={22} />
-                <Text>Print</Text>
-              </Button>
-              <Button
-                variant='secondary'
-                className='grow'
-                busy={send.busy === 'share'}
-                onPress={() => send.run('share')}
-              >
-                <Icon as={Share2} size={22} />
-                <Text>Other apps</Text>
-              </Button>
-            </View>
-            {send.error && (
-              <ErrorCard
-                error={send.error}
-                retry={() => send.run(send.error!.action)}
-              />
-            )}
-          </View>
+          </>
         )}
-        <PriceErrors invoiceId={id} />
-      </ScrollView>
-      <View className='border-border bg-background border-t px-5 pb-3 pt-3'>
         <Button
           variant='secondary'
           onPress={() => router.replace('/bill/new')}

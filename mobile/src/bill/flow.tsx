@@ -199,6 +199,14 @@ export function BillFlow({
   }
 
   const [restoredNotice, setRestoredNotice] = useState(restored);
+  const [barHeight, setBarHeight] = useState(0);
+  // A restored bill opens with its lines above the notice bar, so the worker sees what came back.
+  const restoredLinesShown = useRef(!restored);
+  useEffect(() => {
+    if (restoredLinesShown.current || barHeight === 0) return;
+    restoredLinesShown.current = true;
+    requestAnimationFrame(() => scroll.current?.scrollToEnd());
+  }, [barHeight]);
   useEffect(() => {
     if (!restoredNotice) return;
     const timer = setTimeout(() => setRestoredNotice(false), undoMilliseconds);
@@ -567,7 +575,7 @@ export function BillFlow({
           scrollEventThrottle={32}
           contentContainerClassName='gap-4 pt-5'
           // Room under the last row so anything can scroll above the open keyboard.
-          contentContainerStyle={{ paddingBottom: 32 + keyboardHeight }}
+          contentContainerStyle={{ paddingBottom: 32 + keyboardHeight + barHeight }}
         >
           <Animated.View
             key={step}
@@ -635,6 +643,7 @@ export function BillFlow({
           )}
         </ScrollView>
         <BarToast
+          onHeightChange={setBarHeight}
           toast={
             removed
               ? {

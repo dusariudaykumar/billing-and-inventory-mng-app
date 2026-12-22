@@ -451,7 +451,14 @@ export type BarMessage = { message: string; action: string; onAction: () => void
 const lateTapShield = 800;
 
 /** A one-row toast over the bottom of the bill, above the footer, so the list under it never moves. */
-export function BarToast({ toast }: { toast: BarMessage | null }) {
+export function BarToast({
+  toast,
+  onHeightChange,
+}: {
+  toast: BarMessage | null;
+  /** The room the bar takes while shown, 0 once it leaves, so the list can scroll every row clear of it. */
+  onHeightChange: (height: number) => void;
+}) {
   const [wasShown, setWasShown] = useState(!!toast);
   const [shielding, setShielding] = useState(false);
   const [height, setHeight] = useState(0);
@@ -459,6 +466,8 @@ export function BarToast({ toast }: { toast: BarMessage | null }) {
     setWasShown(!!toast);
     if (!toast) setShielding(true);
   }
+  const shownHeight = toast ? height : 0;
+  useEffect(() => onHeightChange(shownHeight), [shownHeight, onHeightChange]);
   useEffect(() => {
     if (!shielding) return;
     const timer = setTimeout(() => setShielding(false), lateTapShield);

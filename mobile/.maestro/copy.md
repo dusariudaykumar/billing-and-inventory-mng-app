@@ -165,9 +165,9 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 
 - `Done` (fixed at the top); `Invoice #0031 is ready` (the number shows at once, before the invoice loads); the customer name; `₹14,000` with `Not paid yet` beside it (or the status word after a payment).
 - `Getting paid now?`, `Take it before you send, so the invoice shows it.`, `Take payment`.
-- `Send on WhatsApp`, `Sends the invoice PDF to 98765 43210`; `Print`; `Other apps`.
+- `Print`; `Other apps` under the payment card. Fixed at the bottom, always in view: `Send on WhatsApp`, `Sends the invoice PDF to 98765 43210`, then `Start next bill`.
 - No stock or price box. Only when a new usual price fails to save: an error card `The usual price of Drill rod 6 ft did not change. <reason>` with `Retry`.
-- `Start next bill` (fixed at the bottom).
+- A send failure shows above `Send on WhatsApp` in the bottom bar.
 
 ## Payment sheet
 
