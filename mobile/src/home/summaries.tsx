@@ -175,8 +175,8 @@ export function CollectFrom({
               aside={
                 <Text variant='amount' className='text-orange text-right'>
                   {money(customer.dueAmount)}
-                  {/* One unit with its amount, so a long amount moves to its own line whole, at the right. */}
-                  <Text variant='hint'>{'\u00A0due'}</Text>
+                  {/* Right-aligned, so a wrapped "due" stays under the amount at the right end. */}
+                  <Text variant='hint'> due</Text>
                 </Text>
               }
             />
