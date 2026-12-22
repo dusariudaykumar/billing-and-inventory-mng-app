@@ -72,8 +72,11 @@ onFlowStart:
     text: "Take payment"
     index: 0
 - extendedWaitUntil:
-    visible: "Invoice #0020 · Gopal Drilling"
+    visible: "Invoice #0020"
     timeout: 15000
+- assertVisible:
+    text: "Gopal Drilling"
+    below: "Invoice #0020"
 - back
 - scrollUntilVisible:
     element: "New bill"

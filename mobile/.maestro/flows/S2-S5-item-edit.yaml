@@ -38,6 +38,10 @@ onFlowStart:
 - assertVisible: "₹2,600"
 # The item screen is a stack screen with no tab bar.
 - back
+# The "Item saved." toast covers the tab bar while it shows.
+- extendedWaitUntil:
+    notVisible: "Item saved\\."
+    timeout: 10000
 - tapOn: "Bills"
 - tapOn: "#0030 · 2 items"
 - extendedWaitUntil:

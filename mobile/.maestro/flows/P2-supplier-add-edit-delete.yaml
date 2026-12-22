@@ -52,6 +52,11 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Edit supplier"
     timeout: 5000
+# The button sits under the sheet footer until scrolled fully into view.
+- scrollUntilVisible:
+    element: "Delete supplier"
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn: "Delete supplier"
 - extendedWaitUntil:
     visible: "Delete supplier\\?"

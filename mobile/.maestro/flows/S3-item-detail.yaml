@@ -40,8 +40,13 @@ onFlowStart:
     element: "Profit per.piece"
 - assertVisible: "Profit per.piece"
 - scrollUntilVisible:
-    element: "₹330 · 23%"
-- assertVisible: "₹330 · 23%"
+    element: "23%"
+- assertVisible:
+    text: "₹330"
+    rightOf: "Profit per.piece"
+- assertVisible:
+    text: "23%"
+    below: "₹330"
 - scrollUntilVisible:
     element: "Stock value at buying price"
 - assertVisible: "Stock value at buying price"
