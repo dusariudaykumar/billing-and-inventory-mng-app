@@ -1,4 +1,10 @@
-import { DATABASE_UNAVAILABLE_MESSAGE } from '@/lib/api-error';
+import {
+  DATABASE_UNAVAILABLE_MESSAGE,
+  markIfRouteWrites,
+  mayRequestWrite,
+  WRITE_MAY_BE_SAVED_MESSAGE,
+  WritingMethod,
+} from '@/lib/api-error';
 import logger from '@/lib/logger';
 import { NextApiRequest, NextApiResponse } from 'next';
 
@@ -7,7 +13,7 @@ export const REQUEST_DEADLINE_MS = 9000;
 
 type ApiHandler = (req: NextApiRequest, res: NextApiResponse) => unknown;
 
-/** After the 503 is sent, the handler may still finish; its answer is dropped instead of failing on headers already sent. */
+/** After the deadline's answer is sent, the handler may still finish; its answer is dropped instead of failing on headers already sent. */
 const ignoreLaterWrites = (res: NextApiResponse) => {
   res.setHeader = () => res;
   res.writeHead = () => res;
@@ -15,9 +21,15 @@ const ignoreLaterWrites = (res: NextApiResponse) => {
   res.end = () => res;
 };
 
+export interface RouteWrites {
+  // The methods of this route that may write to the database; only they get the 504 "may already be saved".
+  writingMethods: readonly WritingMethod[];
+}
+
 export const withRequestDeadline =
-  (handler: ApiHandler) =>
+  (handler: ApiHandler, { writingMethods }: RouteWrites) =>
   async (req: NextApiRequest, res: NextApiResponse) => {
+    markIfRouteWrites(req, res, writingMethods);
     let timer: NodeJS.Timeout | undefined;
     const deadline = new Promise<'late'>((resolve) => {
       timer = setTimeout(() => resolve('late'), REQUEST_DEADLINE_MS);
@@ -42,8 +54,15 @@ export const withRequestDeadline =
       ),
       'Request deadline:'
     );
-    res
-      .status(503)
-      .json({ success: false, message: DATABASE_UNAVAILABLE_MESSAGE });
+    // The handler goes on and may still save the change, so a late write must not be told that nothing was saved.
+    if (mayRequestWrite(res)) {
+      res
+        .status(504)
+        .json({ success: false, message: WRITE_MAY_BE_SAVED_MESSAGE });
+    } else {
+      res
+        .status(503)
+        .json({ success: false, message: DATABASE_UNAVAILABLE_MESSAGE });
+    }
     ignoreLaterWrites(res);
   };

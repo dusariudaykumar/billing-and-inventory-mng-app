@@ -177,6 +177,12 @@ export const handleUpdateInvoice = async (
         message: 'Send the new totalAmount with the new items.',
       });
     }
+    if (req.body.discount !== undefined && req.body.totalAmount === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'Send the new totalAmount with the new discount.',
+      });
+    }
 
     const updatedInvoice = await salesService.updateInvoice(
       storeObjectId,

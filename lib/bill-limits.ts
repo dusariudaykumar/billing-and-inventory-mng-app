@@ -20,6 +20,8 @@ export const DISCOUNT_BELOW_ZERO_MESSAGE = 'The discount cannot be below ₹0.';
 
 export const usedInvoiceNumberMessage = (invoiceNumber: string) =>
   `Invoice number ${invoiceNumber} is already used in this store.`;
+export const deletedBillInvoiceNumberMessage = (invoiceNumber: string) =>
+  `Invoice number ${invoiceNumber} was used by a deleted bill in this store. Use another number.`;
 
 export const isAboveMaxUnitPrice = (rupees: number) =>
   Math.round(rupees * 100) > MAX_UNIT_PRICE_PAISE;

@@ -33,6 +33,13 @@ const customerSchema = new mongoose.Schema<ICustomerDoc, ICustomerModel>(
       required: false,
       default: true,
     },
+    // Only written, by bill saves, so that a bill save and this customer's delete conflict and one of them is retried.
+    billLock: {
+      type: Number,
+      required: false,
+      default: 0,
+      select: false,
+    },
   },
   {
     timestamps: true,

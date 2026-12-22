@@ -32,4 +32,5 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 }
 
-export default withRequestDeadline(handler);
+// Sign-in (POST), verify (GET) and sign-out (DELETE) write nothing to the database; sign-up (PUT) adds a user.
+export default withRequestDeadline(handler, { writingMethods: ['PUT'] });

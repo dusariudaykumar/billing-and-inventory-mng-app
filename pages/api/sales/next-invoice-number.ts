@@ -13,4 +13,4 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   return handleGetNextInvoiceNumber(req, res);
 }
 
-export default withAuth(handler);
+export default withAuth(handler, { writingMethods: [] });
