@@ -183,8 +183,16 @@ export const handleUpdateInvoice = async (
         message: 'Send the new totalAmount with the new discount.',
       });
     }
+    if (
+      req.body.clientRequestId !== undefined &&
+      !isClientRequestId(req.body.clientRequestId)
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, message: CLIENT_REQUEST_ID_MESSAGE });
+    }
 
-    const updatedInvoice = await salesService.updateInvoice(
+    const { invoice, isRepeat } = await salesService.updateInvoice(
       storeObjectId,
       invoiceId,
       {
@@ -194,8 +202,10 @@ export const handleUpdateInvoice = async (
     );
     return res.status(200).json({
       success: true,
-      data: updatedInvoice,
-      message: 'Invoice updated successfully.',
+      data: invoice,
+      message: isRepeat
+        ? 'Changes already saved.'
+        : 'Invoice updated successfully.',
     });
   } catch (error) {
     return sendErrorResponse(res, error, 'Error while updating invoice');
