@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { ItemSheet } from '@/forms/item-sheet';
 import { ItemRoute } from '@/stock/item-route';
-import { stackToaster, useToastOnUnmount } from '@/ui/toaster';
+import { useToastOnUnmount } from '@/ui/toaster';
 
 export default function EditItem() {
-  const toastOnClose = useToastOnUnmount(stackToaster);
+  const toastOnClose = useToastOnUnmount();
   return (
     <ItemRoute>
       {({ item, loadError }) => (

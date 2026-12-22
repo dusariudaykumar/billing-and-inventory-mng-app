@@ -19,6 +19,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
+import { useToastAboveControl } from '@/ui/toaster';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cn } from '@/lib/utils';
 import { retryPrice, useSavedPriceChanges, type PriceChange } from '@/bill/after-save';
@@ -74,6 +75,7 @@ export default function BillSaved() {
   // Insets from context are known before the first paint; a native safe-area view jumped down after it.
   const insets = useSafeAreaInsets();
   const [scrolled, setScrolled] = useState(false);
+  const placeToastAbove = useToastAboveControl();
 
   return (
     <View
@@ -186,7 +188,10 @@ export default function BillSaved() {
         <PriceErrors invoiceId={id} />
       </ScrollView>
       {/* Sending is the usual next step, so it stays in view at any font size and name length. */}
-      <View className='border-border bg-background gap-2 border-t px-5 pb-3 pt-3'>
+      <View
+        onLayout={placeToastAbove}
+        className='border-border bg-background gap-2 border-t px-5 pb-3 pt-3'
+      >
         {send.error && (
           <ErrorCard
             error={send.error}

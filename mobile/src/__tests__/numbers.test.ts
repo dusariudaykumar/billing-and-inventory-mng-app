@@ -143,3 +143,10 @@ test('a rupee field groups what is typed and refuses a third decimal', () => {
   assert.equal(rupeesTyped('1,250.555', '1,250.55'), '1,250.55');
   assert.equal(rupeesTyped('1,250.505', '1,250.05'), '1,250.05');
 });
+
+test('a rupee field refuses a second decimal point', () => {
+  assert.equal(rupeesTyped('280.51.', '280.51'), '280.51');
+  assert.equal(rupeesTyped('280.5.', '280.5'), '280.5');
+  assert.equal(rupeesTyped('280..', '280.'), '280.');
+  assert.equal(rupeesTyped('2.80.5', '280.5'), '280.5');
+});

@@ -10,7 +10,7 @@ import { invalidEmail, isEmailAddress } from '@/forms/contact-form';
 import { ErrorCard } from '@/ui/feedback';
 import { FormField } from '@/ui/form-field';
 import { Sheet, useRequestSheetClose } from '@/ui/sheet';
-import { stackToaster, useToastAfterSheet } from '@/ui/toaster';
+import { useToastAfterSheet } from '@/ui/toaster';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter a name.'),
@@ -41,7 +41,7 @@ export function AddUserSheet({
     !!error &&
     'status' in error &&
     (typeof error.status !== 'number' || error.status >= 500);
-  const toastAfterClose = useToastAfterSheet(open, stackToaster);
+  const toastAfterClose = useToastAfterSheet(open);
   useEffect(() => {
     if (!open) adding.current = false;
   }, [open]);

@@ -1,6 +1,7 @@
 import type { Invoice } from '@/data/types';
 import { exactQuantity } from './draft';
 import { logo, rockdrills } from './invoice-images';
+import { formatCustomerTitle } from './customer-title';
 
 // Mirrors components/sales/view-invoice/invoice-template.tsx, including its quirks, so phone copies match the web's.
 const currency = new Intl.NumberFormat('en-IN', {
@@ -121,8 +122,8 @@ export function invoiceHtml(invoice: Invoice) {
     }</span></div>
   </div>
   <div class="pair"><span>M/s.</span><span class="grow rule bold">${escape(
-    customer?.companyName ?? ''
-  )} ${escape(customer?.name || '---')}</span></div>
+    formatCustomerTitle(customer?.companyName, customer?.name)
+  )}</span></div>
   <div class="line">
     <div class="pair grow"><span>Vehicle No.</span><span class="grow rule">${escape(
       invoice.vehicleNumber || '---'

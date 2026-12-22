@@ -9,7 +9,7 @@ import { useResolveClassNames } from 'uniwind';
 import { DataProvider } from '@/data/provider';
 import { useSession } from '@/data/session';
 import { FontScaleProvider } from '@/ui/font-scale';
-import { stackToaster, Toaster } from '@/ui/toaster';
+import { Toaster } from '@/ui/toaster';
 
 // @gorhom/bottom-sheet passes web-only hook dependencies; the debug banner then covers the tab bar and sheet footers.
 LogBox.ignoreLogs(['Dependencies should only be used on the web']);
@@ -64,7 +64,6 @@ export default function RootLayout() {
           </Stack.Protected>
         </Stack>
         <Toaster />
-        <Toaster id={stackToaster} />
         <PortalHost />
       </DataProvider>
       </FontScaleProvider>

@@ -22,7 +22,7 @@ import { CardRow } from '@/ui/card-row';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SearchBox, useSearch } from '@/ui/search';
 import { SafeAreaView } from '@/ui/tab-screen';
-import { useToastAfterSheet } from '@/ui/toaster';
+import { useToastAboveControl, useToastAfterSheet } from '@/ui/toaster';
 
 const List = withUniwind(FlashList) as typeof FlashList;
 
@@ -63,10 +63,13 @@ function SupplierRow({
 /** Which sheet is open: none, a new supplier, or an existing one to edit. */
 type Editing = { supplier?: Supplier } | null;
 
+const fabSpaceBelow = 16;
+
 export default function Suppliers() {
   const [editing, setEditing] = useState<Editing>(null);
   const [failedDelete, setFailedDelete] = useState<Supplier | null>(null);
   const insets = useSafeAreaInsets();
+  const placeToastAbove = useToastAboveControl(fabSpaceBelow);
   const toastAfterSheet = useToastAfterSheet(!!editing);
   const search = useSearch();
   const list = useRef<FlashListRef<Supplier>>(null);
@@ -183,7 +186,11 @@ export default function Suppliers() {
           </View>
         }
       />
-      <View className='absolute right-4' style={{ bottom: insets.bottom + 16 }}>
+      <View
+        onLayout={placeToastAbove}
+        className='absolute right-4'
+        style={{ bottom: insets.bottom + fabSpaceBelow }}
+      >
         <Button size='fab' onPress={() => setEditing({})}>
           <Icon as={Plus} size={22} className='text-primary-foreground' />
           <Text numberOfLines={1}>Add supplier</Text>

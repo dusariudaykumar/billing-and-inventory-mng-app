@@ -46,7 +46,7 @@ export default function SendInvoice() {
         </Button>
         <Text
           variant='label'
-          className='text-foreground text-lg'
+          className='text-foreground min-w-0 flex-1 text-center text-lg'
         >
           Send invoice {data ? '#' + data.invoiceNumber : ''}
         </Text>

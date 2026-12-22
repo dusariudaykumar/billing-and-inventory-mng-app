@@ -24,7 +24,7 @@ import { removeLimitText, stockNowText } from '@/stock/stock-words';
 import { ErrorCard } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { Sheet, SheetFieldBox } from '@/ui/sheet';
-import { stackToaster, useToastOnUnmount } from '@/ui/toaster';
+import { useToastOnUnmount } from '@/ui/toaster';
 
 type Action = 'Add' | 'Remove';
 
@@ -72,7 +72,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const [openedAt] = useState(Date.now);
   const fresh = fetchedAt >= openedAt;
-  const toastOnClose = useToastOnUnmount(stackToaster);
+  const toastOnClose = useToastOnUnmount();
   const [action, setAction] = useState<Action>(
     mode === 'remove' ? 'Remove' : 'Add'
   );

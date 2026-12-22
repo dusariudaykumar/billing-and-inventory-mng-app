@@ -271,9 +271,15 @@ export function BillFlow({
         const bottom = Math.min(top + height - barHeight, keyboardTop) - 12;
         const below = targetY + targetHeight - bottom;
         const above = top + contentTop - targetY;
+        // A target taller than the visible area keeps its top (the item name) in view; its end is cut instead.
+        const roomAbove = Math.max(-above, 0);
         const apply = (limit: number) => {
           const change =
-            below > 0 ? Math.min(below, limit) : above > 0 ? -above : 0;
+            below > 0
+              ? Math.min(below, limit, roomAbove)
+              : above > 0
+              ? -above
+              : 0;
           if (change !== 0) {
             scroll.current?.scrollTo({
               y: Math.max(scrollY.current + change, 0),

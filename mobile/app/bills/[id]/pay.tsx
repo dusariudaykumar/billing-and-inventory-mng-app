@@ -31,7 +31,6 @@ import {
   ToggleGroupItem,
 } from '@/components/ui/toggle-group';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
-import { stackToaster } from '@/ui/toaster';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { customerTitle, newKey } from '@/bill/draft';
 import { BottomBar, StatusChip } from '@/bill/parts';
@@ -189,7 +188,6 @@ export default function TakePayment() {
       outcome.data.dueAmount
         ? 'Payment saved.'
         : 'Payment saved. This bill is paid.',
-      { toasterId: stackToaster },
     );
     if (from === 'home') router.dismissTo('/');
     else router.back();
@@ -230,7 +228,7 @@ export default function TakePayment() {
             Take payment
           </Text>
           {data && (
-            <Text variant='hint' numberOfLines={1}>
+            <Text variant='hint' className='text-center'>
               Invoice #{data.invoiceNumber}
             </Text>
           )}

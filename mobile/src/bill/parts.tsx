@@ -26,6 +26,7 @@ import { Text } from '@/components/ui/text';
 import { PaymentStatus } from '@/ui/payment-status';
 import { motion } from '@/ui/motion';
 import { Tile } from '@/ui/list';
+import { useToastAboveControl } from '@/ui/toaster';
 import { exactQuantity, type Line } from './draft';
 import { withUnit } from './line-edits';
 
@@ -366,8 +367,12 @@ function AmountLabel({
 }
 
 export function BottomBar({ children }: { children: ReactNode }) {
+  const placeToastAbove = useToastAboveControl();
   return (
-    <View className='border-border bg-card gap-2 border-t p-4 pb-3'>
+    <View
+      onLayout={placeToastAbove}
+      className='border-border bg-card gap-2 border-t p-4 pb-3'
+    >
       {children}
     </View>
   );
