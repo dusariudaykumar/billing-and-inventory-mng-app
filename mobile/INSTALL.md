@@ -22,7 +22,29 @@ The app uses the live server at https://sri-ranga-rock-drills.vercel.app. The li
 2. Tap **Sign in**.
 3. Choose your store.
 
-The app keeps you signed in. To change the store or to sign out, open **More**.
+The app keeps you signed in for 7 days. After 7 days, it asks you to sign in again. The website does the same. To change the store or to sign out, open **More**.
+
+## Add a user
+
+Nobody can sign up alone. A person who is already signed in adds each new user.
+
+First, the owner approves the new person's email:
+
+1. Sign in to https://vercel.com and open the project of the live server.
+2. Open **Settings**, then **Environment Variables**.
+3. Find `APPROVED_EMAILS` and tap **Edit**.
+4. Add the new email at the end. Put a comma between two emails, for example `ravi@gmail.com, sita@gmail.com`. Spaces and capital letters do not matter.
+5. Tap **Save**.
+6. Open **Deployments**. On the newest deployment, open the **...** menu and tap **Redeploy**. The new list starts to work when the redeploy is ready.
+
+Then add the user:
+
+- In the app, open **More**, then **Add a user**.
+- On the website, open the menu with your name at the bottom of the side bar, then **Add a user**.
+
+Type the name, the email and a password. The new user signs in with that email and password.
+
+A new, empty database has no user. No screen can make the first user, so the first user is made directly in the database. The live database already has users.
 
 ## Update the app
 
