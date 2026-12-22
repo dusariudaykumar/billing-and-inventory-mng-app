@@ -11,7 +11,7 @@ import Share2 from 'lucide-react-native/icons/share-2';
 import Plus from 'lucide-react-native/icons/plus';
 import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
-import { money, wrapAfterHyphens } from '@/format';
+import { invoiceNumberText, money } from '@/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -124,9 +124,9 @@ export default function BillSaved() {
               <Text
                 variant='title'
                 className='text-center'
-                accessibilityLabel={`Invoice #${data.invoiceNumber} is ready`}
+                accessibilityLabel={`Invoice ${invoiceNumberText(data.invoiceNumber).spoken} is ready`}
               >
-                Invoice #{wrapAfterHyphens(data.invoiceNumber)} is ready
+                Invoice {invoiceNumberText(data.invoiceNumber).shown} is ready
               </Text>
               <Text className='text-center' textBreakStrategy='balanced'>
                 {customer ? customerTitle(customer) : 'Customer'}
@@ -144,8 +144,18 @@ export default function BillSaved() {
               </View>
             </>
           ) : (
-            <Text variant='title' className='text-center'>
-              {number ? `Invoice #${number} is ready` : 'Invoice is ready'}
+            <Text
+              variant='title'
+              className='text-center'
+              accessibilityLabel={
+                number
+                  ? `Invoice ${invoiceNumberText(number).spoken} is ready`
+                  : 'Invoice is ready'
+              }
+            >
+              {number
+                ? `Invoice ${invoiceNumberText(number).shown} is ready`
+                : 'Invoice is ready'}
             </Text>
           )}
         </View>

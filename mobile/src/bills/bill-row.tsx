@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
 import type { BillPage } from '@/data/types';
-import { money } from '@/format';
+import { invoiceNumberText, money } from '@/format';
 import { cn } from '@/lib/utils';
 import { dayLabel } from './days';
 import { FittingParts } from './fitting-parts';
@@ -58,7 +58,7 @@ export function BillCard({
     customer?.contactDetails?.phone
   );
   const parts = [
-    '#' + bill.invoiceNumber,
+    invoiceNumberText(bill.invoiceNumber).shown,
     ...(phone ? [' · ' + phone] : []),
     ' · ' + count + (count === 1 ? ' item' : ' items'),
   ];

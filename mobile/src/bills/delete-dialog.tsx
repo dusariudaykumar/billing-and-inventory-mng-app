@@ -1,4 +1,5 @@
 import type { Invoice } from '@/data/types';
+import { invoiceNumberText } from '@/format';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard } from '@/ui/feedback';
 import { deleteBillBody } from './delete-words';
@@ -21,7 +22,7 @@ export function DeleteBillDialog({
   return (
     <ConfirmDialog
       open={open}
-      title={'Delete bill #' + bill.invoiceNumber + '?'}
+      title={'Delete bill ' + invoiceNumberText(bill.invoiceNumber).shown + '?'}
       body={deleteBillBody(bill)}
       action='Delete'
       destructive

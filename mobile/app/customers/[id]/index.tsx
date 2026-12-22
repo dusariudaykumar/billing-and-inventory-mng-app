@@ -1,9 +1,10 @@
 import { HeroAmount } from '@/ui/hero-amount';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -42,7 +43,6 @@ import { motion } from '@/ui/motion';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { useToastAfterSheet } from '@/ui/toaster';
 import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
-import { useFontScale } from '@/ui/font-scale';
 
 function showError(failure: Error) {
   toast(failure.message);
@@ -106,26 +106,46 @@ function OwesCard({
 }
 
 function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
-  const fontScale = useFontScale();
   const [width, setWidth] = useState(0);
   const tiles = [
     { name: 'Business', value: money(stats.totalBusiness) },
     { name: 'Paid', value: money(stats.totalPaid) },
     { name: 'Bills', value: String(stats.totalInvoices) },
   ];
-  const values = tiles.map((tile) => tile.value);
-  const columns = !width || totalsFitInColumns(values, width, fontScale);
+  const measured = useOneLineWidths(tiles.length * 2);
+  const totals = tiles.map((_, index) => ({
+    labelWidth: measured.widths[index * 2],
+    valueWidth: measured.widths[index * 2 + 1],
+  }));
+  const isMeasured = width > 0 && measured.isComplete;
+  const columns = !isMeasured || totalsFitInColumns(totals, width);
   // When one value cannot sit beside its label, every value goes under its label, so the rows match.
-  const stacked = !!width && !totalsFitBesideLabels(tiles, width, fontScale);
+  const stacked = isMeasured && !totalsFitBesideLabels(totals, width);
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {/* Each label and value drawn on one line at the current font size; a font size change redraws them. */}
+      <View
+        pointerEvents='none'
+        accessibilityElementsHidden
+        importantForAccessibility='no-hide-descendants'
+        className='absolute left-0 top-0 w-[2000px] flex-row items-start opacity-0'
+      >
+        {tiles.map((tile, index) => (
+          <Fragment key={tile.name}>
+            <Text variant='hint' onLayout={measured.onLayout(index * 2)}>
+              {tile.name}
+            </Text>
+            <Text variant='amount' onLayout={measured.onLayout(index * 2 + 1)}>
+              {tile.value}
+            </Text>
+          </Fragment>
+        ))}
+      </View>
       {columns ? (
         <View className='flex-row gap-2'>
           {tiles.map((tile) => (
             <Card key={tile.name} className='flex-1 gap-1 p-3'>
-              <Text variant='hint' numberOfLines={1}>
-                {tile.name}
-              </Text>
+              <Text variant='hint'>{tile.name}</Text>
               <Text variant='amount'>{tile.value}</Text>
             </Card>
           ))}
@@ -151,6 +171,23 @@ function Totals({ stats }: { stats: CustomerDetails['stats'] }) {
       )}
     </View>
   );
+}
+
+/** Widths of the texts drawn on one line; onLayout reports each again when its text or the font size changes. */
+function useOneLineWidths(count: number) {
+  const [widths, setWidths] = useState<number[]>(() => Array(count).fill(0));
+  return {
+    widths,
+    isComplete: widths.every((width) => width > 0),
+    onLayout: (index: number) => (event: LayoutChangeEvent) => {
+      const width = event.nativeEvent.layout.width;
+      setWidths((current) =>
+        current[index] === width
+          ? current
+          : current.map((old, at) => (at === index ? width : old))
+      );
+    },
+  };
 }
 
 /** Shown instead of a delete confirm: the server refuses to delete a customer who owes. */

@@ -18,7 +18,7 @@ import { api } from '@/data/api';
 import { isResultUnknown } from '@/data/api-error';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import type { Invoice, InvoiceStatus, PaymentMethod } from '@/data/types';
-import { money, toPaise, wrapAfterHyphens } from '@/format';
+import { invoiceNumberText, money, toPaise } from '@/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -231,9 +231,9 @@ export default function TakePayment() {
             <Text
               variant='hint'
               className='text-center'
-              accessibilityLabel={'Invoice #' + data.invoiceNumber}
+              accessibilityLabel={'Invoice ' + invoiceNumberText(data.invoiceNumber).spoken}
             >
-              Invoice #{wrapAfterHyphens(data.invoiceNumber)}
+              Invoice {invoiceNumberText(data.invoiceNumber).shown}
             </Text>
           )}
         </View>
@@ -254,7 +254,7 @@ export default function TakePayment() {
             {attempt && (
               <Text variant='label'>
                 {money(attempt.request.amount)} by {shownMethodLabel} for
-                invoice #{data.invoiceNumber}
+                invoice {invoiceNumberText(data.invoiceNumber).shown}
               </Text>
             )}
             <Text accessibilityLiveRegion='polite' className='text-destructive'>

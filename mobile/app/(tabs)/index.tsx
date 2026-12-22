@@ -30,7 +30,15 @@ import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
-import { figuresTime, formatDate, money, indiaDay, pricePer, unbroken } from '@/format';
+import {
+  figuresTime,
+  formatDate,
+  invoiceNumberText,
+  money,
+  indiaDay,
+  pricePer,
+  unbroken,
+} from '@/format';
 import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { HeroAmount } from '@/ui/hero-amount';
@@ -272,7 +280,9 @@ export default function Home() {
                     }
                     onPress={() => router.push(`/bills/${bill._id}`)}
                     detail={
-                      '#' + bill.invoiceNumber + ' · ' + unbroken(formatDate(bill.date))
+                      invoiceNumberText(bill.invoiceNumber).shown +
+                      ' · ' +
+                      unbroken(formatDate(bill.date))
                     }
                     aside={
                       <View className='max-w-full flex-row flex-wrap items-center justify-end gap-2'>

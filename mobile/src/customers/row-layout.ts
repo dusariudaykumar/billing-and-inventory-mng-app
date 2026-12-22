@@ -47,43 +47,24 @@ export function mayFitBeside({
   );
 }
 
-// Average dp per figure and per comma or point of a 17 sp amount at font scale 1.
-const amountFigure = 9.5;
-const amountPunctuation = 4.5;
+/** A customer total measured on one line: its label and its value, in dp. */
+export type MeasuredTotal = { labelWidth: number; valueWidth: number };
 
-function amountWidth(value: string) {
-  let width = 0;
-  for (const character of value) {
-    width += character === ',' || character === '.' ? amountPunctuation : amountFigure;
-  }
-  return width;
-}
-
-/** Whether the customer totals fit as three equal tiles; otherwise they show as rows of label and value. */
-export function totalsFitInColumns(values: string[], width: number, fontScale: number) {
+/** Three equal tiles when every label and value fits its tile on one line; otherwise rows of label and value. */
+export function totalsFitInColumns(totals: MeasuredTotal[], width: number) {
   const tileGap = 8;
   const tilePadding = 24;
-  const tileWidth = (width - tileGap * (values.length - 1)) / values.length;
-  const widest = Math.max(...values.map(amountWidth));
-  return widest * fontScale + tilePadding <= tileWidth;
+  const tileWidth = (width - tileGap * (totals.length - 1)) / totals.length;
+  return totals.every(
+    (total) => Math.max(total.labelWidth, total.valueWidth) + tilePadding <= tileWidth
+  );
 }
 
-// Average dp per letter of the 14 sp hint label at font scale 1.
-const labelLetter = 7.5;
-
 /** Whether every total fits on one line with its label (label left, value right); the card is `width` wide. */
-export function totalsFitBesideLabels(
-  rows: { name: string; value: string }[],
-  width: number,
-  fontScale: number
-) {
+export function totalsFitBesideLabels(totals: MeasuredTotal[], width: number) {
   const rowPadding = 32;
   const gap = 12;
-  return rows.every(
-    (row) =>
-      (row.name.length * labelLetter + amountWidth(row.value)) * fontScale +
-        gap +
-        rowPadding <=
-      width
+  return totals.every(
+    (total) => total.labelWidth + gap + total.valueWidth + rowPadding <= width
   );
 }
