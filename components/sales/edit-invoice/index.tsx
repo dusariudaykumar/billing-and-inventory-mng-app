@@ -19,7 +19,9 @@ import { currencyFormat } from '@/helpers/currency-format';
 import { formatCustomerTitle } from '@/helpers/customer-title';
 import {
   ENTER_AMOUNT_PAID_MESSAGE,
+  getDueAmountText,
   getEditTotals,
+  UNKNOWN_DUE_TEXT,
   getOverpaidMessage,
   getPaymentStatus,
   isSavedQuantity,
@@ -126,7 +128,6 @@ const EditInvoice = () => {
     isPaymentChanged && formData.status === InvoiceStatus.PAID
       ? calculations.afterDiscountTotalAmount
       : formData.customerPaid;
-  const dueAmount = calculations.afterDiscountTotalAmount - customerPaid;
   const shownStatus = isPaymentChanged
     ? formData.status
     : getPaymentStatus(customerPaid, calculations.afterDiscountTotalAmount);
@@ -134,6 +135,12 @@ const EditInvoice = () => {
     customerPaid,
     calculations.afterDiscountTotalAmount,
     isPaymentChanged
+  );
+  const dueAmount = calculations.afterDiscountTotalAmount - customerPaid;
+  const dueAmountText = getDueAmountText(
+    dueAmount,
+    paidBoxText,
+    overpaidMessage
   );
 
   // Populate form with existing invoice data
@@ -613,7 +620,7 @@ const EditInvoice = () => {
             <div className='flex items-center justify-between gap-3'>
               <Label
                 htmlFor='discount'
-                className='whitespace-nowrap text-base font-normal'
+                className='whitespace-nowrap text-sm font-normal md:text-base'
               >
                 Discount
               </Label>
@@ -643,7 +650,7 @@ const EditInvoice = () => {
             <div className='flex items-center justify-between gap-3'>
               <Label
                 htmlFor='amount-paid'
-                className='whitespace-nowrap text-base font-normal'
+                className='whitespace-nowrap text-sm font-normal md:text-base'
               >
                 Amount Paid
               </Label>
@@ -685,12 +692,12 @@ const EditInvoice = () => {
               <span className='whitespace-nowrap'>Due Amount</span>
               <span
                 className={
-                  dueAmount > 0 || overpaidMessage
+                  dueAmount > 0 || dueAmountText === UNKNOWN_DUE_TEXT
                     ? 'text-destructive whitespace-nowrap font-bold'
                     : 'whitespace-nowrap font-bold text-green-600'
                 }
               >
-                {overpaidMessage ? '—' : currencyFormat(dueAmount)}
+                {dueAmountText}
               </span>
             </div>
             {overpaidMessage && (

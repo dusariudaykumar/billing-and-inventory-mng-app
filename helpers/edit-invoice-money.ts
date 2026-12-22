@@ -71,9 +71,11 @@ export const getPaymentStatus = (customerPaid: number, totalAmount: number) => {
   return InvoiceStatus.PARTIALLY_PAID;
 };
 
+const isBoxEmpty = (text: string) => text.trim() === '';
+
 /** The payment a typed Amount Paid box sets; null while the box is empty, as no amount is entered yet. */
 export const readAmountPaidBox = (text: string, totalAmount: number) => {
-  if (text.trim() === '') return null;
+  if (isBoxEmpty(text)) return null;
   const typed = Number(text);
   const customerPaid = typed >= totalAmount ? totalAmount : Math.max(typed, 0);
   return {
@@ -99,3 +101,15 @@ export const getOverpaidMessage = (
         customerPaid
       )} paid, so the total cannot be less than that.`;
 };
+
+export const UNKNOWN_DUE_TEXT = '—';
+
+/** Due Amount as the page shows it; no figure while the paid box is empty or the paid amount is over the total. */
+export const getDueAmountText = (
+  dueAmount: number,
+  paidBoxText: string | null,
+  overpaidMessage: string | null
+) =>
+  overpaidMessage || (paidBoxText !== null && isBoxEmpty(paidBoxText))
+    ? UNKNOWN_DUE_TEXT
+    : currencyFormat(dueAmount);
