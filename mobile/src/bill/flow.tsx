@@ -19,6 +19,7 @@ import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
 import {
   isChangedElsewhere,
+  isEditKeyReused,
   isItemRemovedFromStock,
   isResultUnknown,
   isSaveUnconfirmed,
@@ -53,6 +54,7 @@ import {
   type BillMode,
   type CreateAttempt,
   type Draft,
+  type EditAttempt,
   type Line,
 } from './draft';
 import { billNumberError, invoiceNumberStatus } from './invoice-number';
@@ -99,6 +101,12 @@ const pendingFailure: Failure = {
   title: 'Invoice not confirmed',
   message:
     'The last Generate got no reply, so the invoice may already be made. Try again opens it, or makes it once. Your bill is still here.',
+  action: 'tryAgain',
+};
+const pendingEditFailure: Failure = {
+  title: 'Changes not confirmed',
+  message:
+    'The last save got no reply, so your changes may already be saved. Try again saves them once. Your changes are still here.',
   action: 'tryAgain',
 };
 
@@ -165,10 +173,10 @@ export function BillFlow({
     attempt ? pendingFailure : undefined
   );
   const sending = useRef(false);
-  // A new bill keeps its unconfirmed send as the attempt; an edit keeps it here.
-  const isEditUnconfirmed = useRef(false);
+  // A new bill keeps its unconfirmed send as the attempt, outside this screen; an edit keeps it here.
+  const [editAttempt, setEditAttempt] = useState<EditAttempt | null>(null);
   const [finished, setFinished] = useState(false);
-  const locked = attempt !== null;
+  const locked = attempt !== null || editAttempt !== null;
   const scroll = useRef<ScrollViewInstance>(null);
   const scrollBox = useRef<React.ComponentRef<typeof View>>(null);
   const scrollY = useRef(0);
@@ -185,7 +193,7 @@ export function BillFlow({
   // While a Generate has no answer, the bill stays exactly as sent: only Try again or close.
   function unlessLocked<T extends unknown[]>(action: (...args: T) => void) {
     return (...args: T) => {
-      if (locked) setFailure(pendingFailure);
+      if (locked) setFailure(editing ? pendingEditFailure : pendingFailure);
       else action(...args);
     };
   }
@@ -218,7 +226,7 @@ export function BillFlow({
 
   function go(next: Step) {
     if (locked && next !== 2) {
-      setFailure(pendingFailure);
+      setFailure(editing ? pendingEditFailure : pendingFailure);
       return;
     }
     showStep(next);
@@ -403,7 +411,7 @@ export function BillFlow({
         go(0);
         return null;
       }
-      if (editing && isChangedElsewhere(error)) {
+      if (editing && (isChangedElsewhere(error) || isEditKeyReused(error))) {
         onReload?.(error.message);
         return null;
       }
@@ -440,6 +448,10 @@ export function BillFlow({
       );
       return;
     }
+    if (editAttempt) {
+      void send(editAttempt.changes, () => save(editAttempt.payload), onEdited, true);
+      return;
+    }
     const issue = check();
     setProblem(issue);
     if (issue) {
@@ -450,12 +462,9 @@ export function BillFlow({
     const changes = priceChanges(draft.lines);
     const number = shownNumber!;
     if (mode.kind === 'edit') {
-      void send(
-        changes,
-        () => save(editPayload(draft, number, mode)),
-        onEdited,
-        isEditUnconfirmed.current
-      );
+      const nextEdit = { payload: editPayload(draft, number, mode), changes };
+      setEditAttempt(nextEdit);
+      void send(changes, () => save(nextEdit.payload), onEdited, false);
       return;
     }
     const next = { payload: createPayload(draft, number), changes };
@@ -482,8 +491,10 @@ export function BillFlow({
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const error = toApiError(result.error);
       const isUnconfirmed = isSaveUnconfirmed(wasUnconfirmed, error);
-      if (editing) isEditUnconfirmed.current = isUnconfirmed;
-      else if (!isUnconfirmed) setAttempt!(null);
+      if (!isUnconfirmed) {
+        if (editing) setEditAttempt(null);
+        else setAttempt!(null);
+      }
       setFailure(explain(error, isUnconfirmed) ?? undefined);
       return;
     }

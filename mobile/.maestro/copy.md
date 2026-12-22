@@ -155,7 +155,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 
 ## Generate failed
 
-- No reply came (no connection, a lost reply, or the server's 504 deadline): `Invoice not confirmed`, the error's own sentence, then `If the invoice was made, Try again opens it and never makes a second one. Your bill is still here.` Edit bill: `Changes not confirmed`, the error's sentence, then `Your changes are still here.` **(decided)**
+- No reply came (no connection, a lost reply, or the server's 504 deadline): `Invoice not confirmed`, the error's own sentence, then `If the invoice was made, Try again opens it and never makes a second one. Your bill is still here.` Edit bill: `Changes not confirmed`, the error's sentence, then `Your changes are still here.` **(decided)** While the result is unknown the edit stays as sent (each save has its own request key, and Try again sends the same one); a tap on a line or a field shows `Changes not confirmed` / `The last save got no reply, so your changes may already be saved. Try again saves them once. Your changes are still here.`
 - Once a save is not confirmed, it stays so until a reply settles it (a save, an already-saved reply, or the server refusing the bill). A 503 or 500 on `Try again` keeps the title, with `The server did not answer, so it is still not known whether the invoice was made.` (Edit bill: `… whether your changes were saved.`) in place of the error's sentence. **(decided)**
 - `Invoice not made` (Edit bill: `Changes not saved`) only when the server refused or was not reached; 503: `The server is unavailable. Your bill is still here. Trying again is safe.` **(decided)**
 - Buttons `Try again` (same request ID after no reply), `Back to bill`.
