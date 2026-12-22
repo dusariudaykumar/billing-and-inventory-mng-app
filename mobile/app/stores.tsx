@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { api } from '@/data/api';
+import { wrapAfterHyphens } from '@/format';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import { selectStore, signOut, useSession } from '@/data/session';
 import { ConfirmDialog } from '@/ui/confirm-dialog';
@@ -105,9 +106,8 @@ export default function Stores() {
               </View>
               <Text variant='label'>{item.name}</Text>
               <View className='gap-0.5'>
-                {/* A zero-width space after each hyphen lets a long code wrap there, not inside a word. */}
-                <Text variant='hint'>
-                  Code {item.code.replaceAll('-', '-\u200b')}
+                <Text variant='hint' accessibilityLabel={'Code ' + item.code}>
+                  Code {wrapAfterHyphens(item.code)}
                 </Text>
                 {!!item.address && <Text variant='hint'>{item.address}</Text>}
               </View>

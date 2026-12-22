@@ -8,6 +8,7 @@ import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Printer from 'lucide-react-native/icons/printer';
 import Share2 from 'lucide-react-native/icons/share-2';
 import { api } from '@/data/api';
+import { wrapAfterHyphens } from '@/format';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -47,8 +48,11 @@ export default function SendInvoice() {
         <Text
           variant='label'
           className='text-foreground min-w-0 flex-1 text-center text-lg'
+          accessibilityLabel={
+            'Send invoice' + (data ? ' #' + data.invoiceNumber : '')
+          }
         >
-          Send invoice {data ? '#' + data.invoiceNumber : ''}
+          Send invoice {data ? '#' + wrapAfterHyphens(data.invoiceNumber) : ''}
         </Text>
         <Button
           size='icon'

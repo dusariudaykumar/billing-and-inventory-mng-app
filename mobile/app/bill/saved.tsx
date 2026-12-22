@@ -11,7 +11,7 @@ import Share2 from 'lucide-react-native/icons/share-2';
 import Plus from 'lucide-react-native/icons/plus';
 import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
-import { money } from '@/format';
+import { money, wrapAfterHyphens } from '@/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -121,8 +121,12 @@ export default function BillSaved() {
           </Animated.View>
           {data ? (
             <>
-              <Text variant='title' className='text-center'>
-                Invoice #{data.invoiceNumber} is ready
+              <Text
+                variant='title'
+                className='text-center'
+                accessibilityLabel={`Invoice #${data.invoiceNumber} is ready`}
+              >
+                Invoice #{wrapAfterHyphens(data.invoiceNumber)} is ready
               </Text>
               <Text className='text-center' textBreakStrategy='balanced'>
                 {customer ? customerTitle(customer) : 'Customer'}

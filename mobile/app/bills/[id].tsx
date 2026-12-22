@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
+import { wrapAfterHyphens } from '@/format';
 import { Text } from '@/components/ui/text';
 import { api, invoiceTags } from '@/data/api';
 import { cn } from '@/lib/utils';
@@ -98,8 +99,12 @@ export default function BillDetail() {
         >
           <Icon as={ArrowLeft} size={22} />
         </Button>
-        <Text variant='label' className='min-w-0 flex-1 text-center'>
-          {bill ? 'Bill #' + bill.invoiceNumber : 'Bill'}
+        <Text
+          variant='label'
+          className='min-w-0 flex-1 text-center'
+          accessibilityLabel={bill ? 'Bill #' + bill.invoiceNumber : 'Bill'}
+        >
+          {bill ? 'Bill #' + wrapAfterHyphens(bill.invoiceNumber) : 'Bill'}
         </Text>
         {bill && (
           <Button

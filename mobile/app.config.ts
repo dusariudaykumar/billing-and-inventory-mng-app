@@ -37,14 +37,14 @@ const config: ExpoConfig = {
   name: test ? 'SRD Test' : 'SRD Billing',
   slug: 'srd',
   scheme: test ? 'srd-test' : 'srd',
-  version: '1.0.0',
+  version: '1.1.0',
   platforms: ['android'],
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
   android: {
     package: test ? 'in.srd.billing.test' : 'in.srd.billing',
-    versionCode: 1,
+    versionCode: 2,
     permissions: updateUrl
       ? ['android.permission.REQUEST_INSTALL_PACKAGES']
       : [],

@@ -31,6 +31,11 @@ export function unbroken(phrase: string) {
   return phrase.replaceAll(' ', '\u00A0');
 }
 
+/** Lets a code such as an invoice number wrap only after a "-", never inside a group of digits or letters. */
+export function wrapAfterHyphens(code: string) {
+  return code.replaceAll('-', '-\u200B');
+}
+
 export function indiaDay() {
   const indiaOffset = 330 * 60 * 1000;
   return new Date(Date.now() + indiaOffset).toISOString().slice(0, 10);
