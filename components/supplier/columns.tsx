@@ -47,7 +47,21 @@ export const getSupplierCoulmns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Supplier Name' />
       ),
-      cell: ({ row }) => <div>{row.getValue('name')}</div>,
+      cell: ({ row }) => {
+        const { companyName, contactDetails } = row.original;
+        return (
+          <div className='break-words'>
+            {row.getValue('name')}
+            {/* Phone: company and email sit under the name, as their own columns are hidden there. */}
+            <div className='text-muted-foreground mt-1 space-y-0.5 text-xs md:hidden'>
+              {companyName && <p>{companyName}</p>}
+              {contactDetails?.email && (
+                <p className='break-all'>{contactDetails.email}</p>
+              )}
+            </div>
+          </div>
+        );
+      },
       enableSorting: true,
       enableHiding: true,
     },
@@ -56,6 +70,7 @@ export const getSupplierCoulmns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Company Name' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => <div>{row.getValue('companyName')}</div>,
       enableSorting: true,
       enableHiding: true,
@@ -67,7 +82,7 @@ export const getSupplierCoulmns = (
       ),
       cell: ({ row }) => {
         const contactDetails = row.original?.contactDetails;
-        return <div>{contactDetails?.phone}</div>;
+        return <div className='whitespace-nowrap'>{contactDetails?.phone}</div>;
       },
       enableSorting: true,
       enableHiding: true,
@@ -77,6 +92,7 @@ export const getSupplierCoulmns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Email' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => {
         const contactDetails = row.original?.contactDetails;
         return <div>{contactDetails?.email || 'N/A'}</div>;

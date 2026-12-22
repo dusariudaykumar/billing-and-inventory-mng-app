@@ -18,9 +18,12 @@ import { LineAmountsOnPhone } from '@/components/sales/line-amounts-on-phone';
 import { currencyFormat } from '@/helpers/currency-format';
 import { formatCustomerTitle } from '@/helpers/customer-title';
 import {
+  ENTER_AMOUNT_PAID_MESSAGE,
   getEditTotals,
+  getOverpaidMessage,
   getPaymentStatus,
   isSavedQuantity,
+  readAmountPaidBox,
   SavedBillMoney,
 } from '@/helpers/edit-invoice-money';
 import { getLineAmount } from '@/helpers/invoice-amounts';
@@ -99,6 +102,9 @@ const EditInvoice = () => {
   const [discount, setDiscount] = useState(0);
   // The paid amount is sent only after the user changes the payment, never derived from a recomputed total.
   const [isPaymentChanged, setIsPaymentChanged] = useState(false);
+  // What the worker typed in Amount Paid; null while the box shows the paid amount of the form.
+  const [paidBoxText, setPaidBoxText] = useState<string | null>(null);
+  const [isPaidBoxMissing, setIsPaidBoxMissing] = useState(false);
 
   const savedMoney = useMemo<SavedBillMoney>(() => {
     const invoice = invoiceData?.data;
@@ -124,6 +130,11 @@ const EditInvoice = () => {
   const shownStatus = isPaymentChanged
     ? formData.status
     : getPaymentStatus(customerPaid, calculations.afterDiscountTotalAmount);
+  const overpaidMessage = getOverpaidMessage(
+    customerPaid,
+    calculations.afterDiscountTotalAmount,
+    isPaymentChanged
+  );
 
   // Populate form with existing invoice data
   useEffect(() => {
@@ -155,6 +166,8 @@ const EditInvoice = () => {
 
       setDiscount(invoice.discount || 0);
       setIsPaymentChanged(false);
+      setPaidBoxText(null);
+      setIsPaidBoxMissing(false);
     }
   }, [invoiceData]);
 
@@ -240,12 +253,13 @@ const EditInvoice = () => {
         return;
       }
 
-      if (!isPaymentChanged && dueAmount < 0) {
-        toast.error(
-          `This bill already has ${currencyFormat(
-            customerPaid
-          )} paid, so the total cannot be less than that.`
-        );
+      if (paidBoxText !== null && paidBoxText.trim() === '') {
+        setIsPaidBoxMissing(true);
+        return;
+      }
+
+      if (overpaidMessage) {
+        toast.error(overpaidMessage);
         return;
       }
 
@@ -287,7 +301,8 @@ const EditInvoice = () => {
       formData,
       isPaymentChanged,
       customerPaid,
-      dueAmount,
+      paidBoxText,
+      overpaidMessage,
       selectedProducts,
       calculations,
       id,
@@ -392,12 +407,14 @@ const EditInvoice = () => {
             </Label>
             <Select
               value={shownStatus}
-              onValueChange={(value) =>
+              onValueChange={(value) => {
+                setPaidBoxText(null);
+                setIsPaidBoxMissing(false);
                 changePayment(
                   value,
                   value === InvoiceStatus.UNPAID ? 0 : customerPaid
-                )
-              }
+                );
+              }}
             >
               <SelectTrigger>
                 <SelectValue placeholder='Select Invoice Status' />
@@ -571,7 +588,7 @@ const EditInvoice = () => {
           </div>
         </div>
 
-        <div className='mt-6 flex w-full gap-6'>
+        <div className='mt-6 flex w-full flex-col gap-6 md:flex-row'>
           {/* Notes Section */}
           <div className='flex w-full flex-col flex-wrap gap-2'>
             <Label htmlFor='notes'>Notes</Label>
@@ -585,19 +602,24 @@ const EditInvoice = () => {
 
           {/* Billing Info */}
           <div className='flex w-full flex-col gap-2'>
-            <div className='flex items-center justify-between'>
-              <span>Total Amount Before Discount</span>
-              <span>
+            <div className='flex items-center justify-between gap-3'>
+              <span className='whitespace-nowrap'>
+                Total Amount Before Discount
+              </span>
+              <span className='whitespace-nowrap'>
                 {currencyFormat(calculations.beforeDiscountTotalAmount)}
               </span>
             </div>
-            <div className='flex items-center justify-between'>
-              <span>Discount</span>
+            <div className='flex items-center justify-between gap-3'>
+              <Label htmlFor='discount' className='whitespace-nowrap'>
+                Discount
+              </Label>
               <div className='flex items-center justify-center gap-1'>
                 <Minus className='h-4 w-4' />
                 ₹
                 <Input
-                  className='max-w-[150px]'
+                  id='discount'
+                  className='w-44'
                   type='number'
                   value={discount.toString()}
                   max={calculations.beforeDiscountTotalAmount}
@@ -606,53 +628,68 @@ const EditInvoice = () => {
               </div>
             </div>
 
-            <div className='flex items-center justify-between'>
-              <span>Total Amount After Discount</span>
-              <span>
+            <div className='flex items-center justify-between gap-3'>
+              <span className='whitespace-nowrap'>
+                Total Amount After Discount
+              </span>
+              <span className='whitespace-nowrap'>
                 {currencyFormat(calculations.afterDiscountTotalAmount)}
               </span>
             </div>
 
-            <div className='flex items-center justify-between'>
-              <span>Amount Paid</span>
+            <div className='flex items-center justify-between gap-3'>
+              <Label htmlFor='amount-paid' className='whitespace-nowrap'>
+                Amount Paid
+              </Label>
               <div className='flex items-center justify-center gap-1'>
-                <Minus className='h-4 w-4' />
                 ₹
                 <Input
-                  className='max-w-[150px]'
+                  id='amount-paid'
+                  className='w-44'
                   type='number'
-                  // Enable input only when status is PARTIALLY_PAID or PAID
-                  disabled={shownStatus === InvoiceStatus.UNPAID}
-                  value={customerPaid.toString()}
+                  disabled={
+                    shownStatus === InvoiceStatus.UNPAID && paidBoxText === null
+                  }
+                  value={paidBoxText ?? customerPaid.toString()}
+                  aria-invalid={isPaidBoxMissing}
                   onChange={(e) => {
-                    const amountPaid = Number(e.target.value);
-                    if (amountPaid >= calculations.afterDiscountTotalAmount) {
-                      changePayment(
-                        InvoiceStatus.PAID,
-                        calculations.afterDiscountTotalAmount
-                      );
-                    } else if (amountPaid > 0) {
-                      changePayment(InvoiceStatus.PARTIALLY_PAID, amountPaid);
-                    } else {
-                      changePayment(InvoiceStatus.UNPAID, 0);
+                    setPaidBoxText(e.target.value);
+                    setIsPaidBoxMissing(false);
+                    const payment = readAmountPaidBox(
+                      e.target.value,
+                      calculations.afterDiscountTotalAmount
+                    );
+                    if (!payment) return;
+                    changePayment(payment.status, payment.customerPaid);
+                    // A number at or above the total shows the total it was capped to.
+                    if (payment.status === InvoiceStatus.PAID) {
+                      setPaidBoxText(null);
                     }
                   }}
                 />
               </div>
             </div>
+            {isPaidBoxMissing && (
+              <p className='text-destructive text-right text-sm'>
+                {ENTER_AMOUNT_PAID_MESSAGE}
+              </p>
+            )}
 
-            <div className='flex items-center justify-between'>
-              <span>Due Amount</span>
+            <div className='flex items-center justify-between gap-3'>
+              <span className='whitespace-nowrap'>Due Amount</span>
               <span
                 className={
-                  dueAmount > 0
-                    ? 'text-destructive font-bold'
-                    : 'font-bold text-green-600'
+                  dueAmount > 0 || overpaidMessage
+                    ? 'text-destructive whitespace-nowrap font-bold'
+                    : 'whitespace-nowrap font-bold text-green-600'
                 }
               >
-                {currencyFormat(dueAmount)}
+                {overpaidMessage ? '—' : currencyFormat(dueAmount)}
               </span>
             </div>
+            {overpaidMessage && (
+              <p className='text-destructive text-sm'>{overpaidMessage}</p>
+            )}
           </div>
         </div>
 

@@ -1,6 +1,8 @@
 import {
   getEditTotals,
+  getOverpaidMessage,
   getPaymentStatus,
+  readAmountPaidBox,
   isSavedQuantity,
   keepsSavedMoney,
 } from '@/helpers/edit-invoice-money';
@@ -82,6 +84,47 @@ describe('website Edit bill money', () => {
     expect(getPaymentStatus(95, 95)).toBe('Paid');
     expect(getPaymentStatus(100, 105)).toBe('Partially Paid');
     expect(getPaymentStatus(0, 95)).toBe('Unpaid');
+  });
+});
+
+describe('website Amount Paid box', () => {
+  it('changes nothing while the box is empty, so clearing it to retype keeps the paid amount', () => {
+    expect(readAmountPaidBox('', 23200)).toBeNull();
+    expect(readAmountPaidBox('  ', 23200)).toBeNull();
+  });
+
+  it('sets the status from a typed number', () => {
+    expect(readAmountPaidBox('5000', 23200)).toEqual({
+      status: 'Partially Paid',
+      customerPaid: 5000,
+    });
+    expect(readAmountPaidBox('500', 23200)).toEqual({
+      status: 'Partially Paid',
+      customerPaid: 500,
+    });
+    expect(readAmountPaidBox('23200', 23200)).toEqual({
+      status: 'Paid',
+      customerPaid: 23200,
+    });
+    expect(readAmountPaidBox('99999', 23200)).toEqual({
+      status: 'Paid',
+      customerPaid: 23200,
+    });
+    expect(readAmountPaidBox('0', 23200)).toEqual({
+      status: 'Unpaid',
+      customerPaid: 0,
+    });
+  });
+
+  it('refuses a paid amount above the total before the save', () => {
+    expect(getOverpaidMessage(95, 85, false)).toBe(
+      'This bill already has ₹95.00 paid, so the total cannot be less than that.'
+    );
+    expect(getOverpaidMessage(500, 400, true)).toBe(
+      'The amount paid, ₹500.00, is more than the total. Lower the amount paid or the discount.'
+    );
+    expect(getOverpaidMessage(95, 95, false)).toBeNull();
+    expect(getOverpaidMessage(4.25, 4.249, false)).toBeNull();
   });
 });
 

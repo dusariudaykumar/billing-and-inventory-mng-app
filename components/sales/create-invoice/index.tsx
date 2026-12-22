@@ -20,6 +20,11 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { LineAmountsOnPhone } from '@/components/sales/line-amounts-on-phone';
 import { currencyFormat } from '@/helpers/currency-format';
+import {
+  ENTER_AMOUNT_PAID_MESSAGE,
+  getOverpaidMessage,
+  readAmountPaidBox,
+} from '@/helpers/edit-invoice-money';
 import { getBillTotals, getLineAmount } from '@/helpers/invoice-amounts';
 import { toastRequestError } from '@/helpers/request-error-toast';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -53,6 +58,7 @@ interface FormErrors {
   paymentMethod?: string;
   products?: string;
   invoiceNumber?: string;
+  customerPaid?: string;
 }
 
 // Interface for selected items includes inventory items and custom services
@@ -104,6 +110,11 @@ const CreateInvoice = () => {
     beforeDiscountTotalAmount: 0,
     discount: 0,
   });
+  const overpaidMessage = getOverpaidMessage(
+    formData.customerPaid,
+    calculations.afterDiscountTotalAmount,
+    true
+  );
 
   // Custom service modal state
   const [isCustomServiceModalOpen, setIsCustomServiceModalOpen] =
@@ -121,6 +132,8 @@ const CreateInvoice = () => {
     });
 
   const [createInvoice, { isLoading }] = useCreateInvoiceMutation();
+  // What the worker typed in Amount Paid; null while the box shows the paid amount of the form.
+  const [paidBoxText, setPaidBoxText] = useState<string | null>(null);
   // One key per bill, so saving again after an error cannot save the bill twice.
   const [clientRequestId, setClientRequestId] = useState(() =>
     crypto.randomUUID()
@@ -162,9 +175,13 @@ const CreateInvoice = () => {
     if (!formData.invoiceNumber.trim()) {
       newErrors.invoiceNumber = INVOICE_NUMBER_LENGTH_MESSAGE;
     }
+
+    if (paidBoxText !== null && paidBoxText.trim() === '') {
+      newErrors.customerPaid = ENTER_AMOUNT_PAID_MESSAGE;
+    }
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  }, [formData, selectedProducts]);
+    return Object.keys(newErrors).length === 0 && !overpaidMessage;
+  }, [formData, selectedProducts, paidBoxText, overpaidMessage]);
 
   // Update form data and clear errors for that field
   const handleInputChange = useCallback(
@@ -416,7 +433,10 @@ const CreateInvoice = () => {
             </Label>
             <Select
               value={formData.status}
-              onValueChange={(value) => handleInputChange('status', value)}
+              onValueChange={(value) => {
+                setPaidBoxText(null);
+                handleInputChange('status', value);
+              }}
             >
               <SelectTrigger>
                 <SelectValue placeholder='Select Invoice Status' />
@@ -643,19 +663,24 @@ const CreateInvoice = () => {
 
           {/* Billing Info */}
           <div className='flex w-full flex-col gap-2'>
-            <div className='flex items-center justify-between'>
-              <span>Total Amount Before Discount</span>
-              <span>
+            <div className='flex items-center justify-between gap-3'>
+              <span className='whitespace-nowrap'>
+                Total Amount Before Discount
+              </span>
+              <span className='whitespace-nowrap'>
                 {currencyFormat(calculations.beforeDiscountTotalAmount)}
               </span>
             </div>
-            <div className='flex items-center justify-between'>
-              <span>Discount</span>
+            <div className='flex items-center justify-between gap-3'>
+              <Label htmlFor='discount' className='whitespace-nowrap'>
+                Discount
+              </Label>
               <div className='flex items-center justify-center gap-1'>
-                <Minus />
+                <Minus className='h-4 w-4' />
                 ₹
                 <Input
-                  className='max-w-[150px]'
+                  id='discount'
+                  className='w-44'
                   type='number'
                   value={calculations.discount.toString()}
                   max={calculations.beforeDiscountTotalAmount}
@@ -669,50 +694,69 @@ const CreateInvoice = () => {
                 />
               </div>
             </div>
-            <div className='flex items-center justify-between'>
-              <span>Total Amount After Discount</span>
-              <span>
+            <div className='flex items-center justify-between gap-3'>
+              <span className='whitespace-nowrap'>
+                Total Amount After Discount
+              </span>
+              <span className='whitespace-nowrap'>
                 {currencyFormat(calculations.afterDiscountTotalAmount)}
               </span>
             </div>
 
-            <div className='flex items-center justify-between'>
-              <span>Amount Paid</span>
+            <div className='flex items-center justify-between gap-3'>
+              <Label htmlFor='amount-paid' className='whitespace-nowrap'>
+                Amount Paid
+              </Label>
               <div className='flex items-center justify-center gap-1'>
-                <Minus />
                 ₹
                 <Input
-                  className='max-w-[150px]'
+                  id='amount-paid'
+                  className='w-44'
                   type='number'
-                  // Enable input only when status is PARTIALLY_PAID.
-                  disabled={formData.status !== InvoiceStatus.PARTIALLY_PAID}
-                  value={formData.customerPaid.toString()}
+                  disabled={
+                    formData.status !== InvoiceStatus.PARTIALLY_PAID &&
+                    paidBoxText === null
+                  }
+                  value={paidBoxText ?? formData.customerPaid.toString()}
                   max={calculations.afterDiscountTotalAmount}
+                  aria-invalid={Boolean(errors.customerPaid)}
                   onChange={(e) => {
-                    const amountPaid = Number(e.target.value);
-                    // If the entered amount meets/exceeds the total, mark as PAID.
-                    if (amountPaid >= calculations.afterDiscountTotalAmount) {
-                      handleInputChange('status', InvoiceStatus.PAID);
-                      handleInputChange(
-                        'customerPaid',
-                        calculations.afterDiscountTotalAmount
-                      );
-                    } else {
-                      handleInputChange('customerPaid', amountPaid);
+                    setPaidBoxText(e.target.value);
+                    const payment = readAmountPaidBox(
+                      e.target.value,
+                      calculations.afterDiscountTotalAmount
+                    );
+                    if (!payment) return;
+                    handleInputChange('status', payment.status);
+                    handleInputChange('customerPaid', payment.customerPaid);
+                    // A number at or above the total shows the total it was capped to.
+                    if (payment.status === InvoiceStatus.PAID) {
+                      setPaidBoxText(null);
                     }
                   }}
                 />
               </div>
             </div>
+            {errors.customerPaid && (
+              <p className='text-right text-sm text-red-500'>
+                {errors.customerPaid}
+              </p>
+            )}
 
-            <div className='flex items-center justify-between'>
-              <span>Total Amount</span>
-              <span>
-                {currencyFormat(
-                  calculations.afterDiscountTotalAmount - formData.customerPaid
-                )}
+            <div className='flex items-center justify-between gap-3'>
+              <span className='whitespace-nowrap'>Due Amount</span>
+              <span className='whitespace-nowrap font-bold'>
+                {overpaidMessage
+                  ? '—'
+                  : currencyFormat(
+                      calculations.afterDiscountTotalAmount -
+                        formData.customerPaid
+                    )}
               </span>
             </div>
+            {overpaidMessage && (
+              <p className='text-sm text-red-500'>{overpaidMessage}</p>
+            )}
           </div>
         </div>
 

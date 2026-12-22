@@ -12,7 +12,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Customer } from '@/interfaces/response.interface';
+import { currencyFormat } from '@/helpers/currency-format';
+import { Customer, ListedCustomer } from '@/interfaces/response.interface';
 import { Edit, MoreHorizontalIcon, Trash } from 'lucide-react';
 import Link from 'next/link';
 
@@ -20,7 +21,7 @@ export const getCustomerColumns = (
   handleEdit: (customer: Customer) => void,
   handleDelete: (id: string) => void
 ) => {
-  const columns: ColumnDef<Customer>[] = [
+  const columns: ColumnDef<ListedCustomer>[] = [
     {
       id: 'select',
       header: ({ table }) => (
@@ -50,6 +51,7 @@ export const getCustomerColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='# Customer' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => (
         <Link
           href={`/customer-details/${row.original._id}`}
@@ -66,7 +68,28 @@ export const getCustomerColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Customer Name' />
       ),
-      cell: ({ row }) => <div>{row.getValue('name')}</div>,
+      cell: ({ row }) => {
+        const { _id, customerID, companyName, contactDetails } = row.original;
+        return (
+          <div className='break-words'>
+            {row.getValue('name')}
+            {/* Phone: the other columns are hidden there, so their values sit under the name. */}
+            <div className='text-muted-foreground mt-1 space-y-0.5 text-xs md:hidden'>
+              <Link
+                href={`/customer-details/${_id}`}
+                className='text-blue-600 underline underline-offset-2'
+              >
+                #{customerID}
+              </Link>
+              {companyName && <p>{companyName}</p>}
+              <p>{contactDetails?.phone}</p>
+              {contactDetails?.email && (
+                <p className='break-all'>{contactDetails.email}</p>
+              )}
+            </div>
+          </div>
+        );
+      },
       enableSorting: true,
       enableHiding: true,
     },
@@ -75,6 +98,7 @@ export const getCustomerColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Company Name' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => <div>{row.getValue('companyName')}</div>,
       enableSorting: true,
       enableHiding: true,
@@ -84,6 +108,7 @@ export const getCustomerColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Phone No.' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => {
         const contactDetails = row.original?.contactDetails;
         return <div>{contactDetails?.phone}</div>;
@@ -96,6 +121,7 @@ export const getCustomerColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Email' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => {
         const contactDetails = row.original?.contactDetails;
         return <div>{contactDetails?.email || 'N/A'}</div>;
@@ -104,6 +130,22 @@ export const getCustomerColumns = (
       enableHiding: true,
     },
 
+    {
+      accessorKey: 'dueAmount',
+      header: () => <div className='text-right'>Due</div>,
+      cell: ({ row }) => (
+        <div
+          className={
+            row.original.dueAmount > 0
+              ? 'text-destructive whitespace-nowrap text-right font-medium'
+              : 'text-muted-foreground whitespace-nowrap text-right'
+          }
+        >
+          {currencyFormat(row.original.dueAmount)}
+        </div>
+      ),
+      enableSorting: false,
+    },
     {
       id: 'actions',
       header: () => <div className='text-right'>Actions</div>,

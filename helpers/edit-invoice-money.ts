@@ -1,4 +1,5 @@
 import { getBillTotals } from '@/helpers/invoice-amounts';
+import { currencyFormat } from '@/helpers/currency-format';
 import { InvoiceStatus } from '@/interfaces/response.interface';
 
 const toPaise = (rupees: number) => Math.round(rupees * 100);
@@ -68,4 +69,33 @@ export const getPaymentStatus = (customerPaid: number, totalAmount: number) => {
   if (paidPaise >= toPaise(totalAmount)) return InvoiceStatus.PAID;
   if (paidPaise === 0) return InvoiceStatus.UNPAID;
   return InvoiceStatus.PARTIALLY_PAID;
+};
+
+/** The payment a typed Amount Paid box sets; null while the box is empty, as no amount is entered yet. */
+export const readAmountPaidBox = (text: string, totalAmount: number) => {
+  if (text.trim() === '') return null;
+  const typed = Number(text);
+  const customerPaid = typed >= totalAmount ? totalAmount : Math.max(typed, 0);
+  return {
+    status: getPaymentStatus(customerPaid, totalAmount),
+    customerPaid,
+  };
+};
+
+export const ENTER_AMOUNT_PAID_MESSAGE = 'Enter the amount paid.';
+
+/** Why the bill cannot be saved with this paid amount, or null when it can. */
+export const getOverpaidMessage = (
+  customerPaid: number,
+  totalAmount: number,
+  isPaidTyped: boolean
+) => {
+  if (toPaise(customerPaid) <= toPaise(totalAmount)) return null;
+  return isPaidTyped
+    ? `The amount paid, ${currencyFormat(
+        customerPaid
+      )}, is more than the total. Lower the amount paid or the discount.`
+    : `This bill already has ${currencyFormat(
+        customerPaid
+      )} paid, so the total cannot be less than that.`;
 };
