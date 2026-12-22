@@ -25,6 +25,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import {
   CreateCustomerPayload,
   Customer,
+  ListedCustomer,
 } from '@/interfaces/response.interface';
 
 const CustomerTable = () => {
@@ -131,7 +132,7 @@ const CustomerTable = () => {
           />
         </div>
 
-        <DataTable<Customer>
+        <DataTable<ListedCustomer>
           data={data?.data?.customers || []}
           columns={getCustomerColumns(handleEdit, handleDelete)}
           containerClassname='rounded-t-none'

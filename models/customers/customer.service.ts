@@ -37,7 +37,14 @@ export const getAllCustomers = async (
     ]),
     Customer.countDocuments(filter),
   ]);
-  const customers = rows.map((row) => Customer.hydrate(row));
+  const dues = await getDueByCustomer(
+    storeId,
+    rows.map((row) => row._id)
+  );
+  const customers = rows.map((row) => ({
+    ...Customer.hydrate(row).toObject(),
+    dueAmount: dues.get(row._id.toString()) ?? 0,
+  }));
 
   return {
     customers,
@@ -45,6 +52,30 @@ export const getAllCustomers = async (
     currentPage: page,
     totalResults: count,
   };
+};
+
+/** What each of these customers owes on the store's active bills. */
+const getDueByCustomer = async (
+  storeId: mongoose.Types.ObjectId,
+  customerIds: mongoose.Types.ObjectId[]
+) => {
+  const rows = await Sales.aggregate<{
+    _id: mongoose.Types.ObjectId;
+    dueAmount: number;
+  }>([
+    {
+      $match: {
+        storeId,
+        isActive: true,
+        customerId: { $in: customerIds },
+        dueAmount: { $gt: 0 },
+      },
+    },
+    { $group: { _id: '$customerId', dueAmount: { $sum: '$dueAmount' } } },
+  ]);
+  return new Map(
+    rows.map((row) => [row._id.toString(), roundToPaise(row.dueAmount)])
+  );
 };
 
 /**

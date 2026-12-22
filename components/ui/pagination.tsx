@@ -74,11 +74,11 @@ const PaginationPrevious = ({
     aria-label='Go to previous page'
     size='default'
     disabled={disabled}
-    className={cn('gap-1 pl-2.5', className)}
+    className={cn('gap-1 px-2 sm:pl-2.5 sm:pr-4', className)}
     {...props}
   >
     <ChevronLeft className='h-4 w-4' />
-    <span>Previous</span>
+    <span className='sr-only sm:not-sr-only'>Previous</span>
   </PaginationLink>
 );
 PaginationPrevious.displayName = 'PaginationPrevious';
@@ -92,10 +92,10 @@ const PaginationNext = ({
     aria-label='Go to next page'
     size='default'
     disabled={disabled}
-    className={cn('gap-1 pr-2.5', className, disabled && '')}
+    className={cn('gap-1 px-2 sm:pl-4 sm:pr-2.5', className, disabled && '')}
     {...props}
   >
-    <span>Next</span>
+    <span className='sr-only sm:not-sr-only'>Next</span>
     <ChevronRight className='h-4 w-4' />
   </PaginationLink>
 );

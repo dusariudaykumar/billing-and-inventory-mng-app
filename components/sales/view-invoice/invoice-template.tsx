@@ -241,32 +241,34 @@ const InvoiceTemplate: React.FC = () => {
         className='group mx-auto w-full max-w-4xl bg-white group-data-[print=true]:w-[1000px] group-data-[print=true]:min-w-[1000px]'
         ref={printContentRef}
       >
-        <CardContent className='p-4 font-sans text-gray-900 sm:p-6'>
+        <CardContent className='p-4 font-sans text-gray-900 group-data-[print=true]:!p-6 sm:p-6'>
           {/* Header Section */}
-          <header className='mb-4 flex flex-col items-center justify-center sm:mb-6'>
+          <header className='mb-4 flex flex-col items-center justify-center group-data-[print=true]:!mb-6 sm:mb-6'>
             <h6 className='font-bold underline'>ESTIMATE</h6>
             {/* Logo placeholder */}
-            <div className='my-2 flex items-center gap-3 sm:gap-6'>
+            <div className='my-2 flex items-center gap-3 group-data-[print=true]:!gap-6 sm:gap-6'>
               <Image
                 src='/logo.png'
                 alt='SRD Logo'
                 width={84}
                 height={20}
-                className='h-auto w-16 sm:w-auto'
+                className='h-auto w-16 group-data-[print=true]:!h-[68px] group-data-[print=true]:!w-24 sm:w-auto'
               />
-              <h2 className='font-serif text-3xl sm:text-5xl'>SRD</h2>
+              <h2 className='font-serif text-3xl group-data-[print=true]:!text-5xl sm:text-5xl'>
+                SRD
+              </h2>
               <Image
                 src='/rockdrills.jpg'
                 alt='SRD Logo'
                 width={74}
                 height={20}
-                className='h-auto w-14 sm:w-auto'
+                className='h-auto w-14 group-data-[print=true]:!h-24 group-data-[print=true]:!w-24 sm:w-auto'
               />
             </div>
           </header>
 
           {/* Invoice Details Section */}
-          <section className='mb-6 space-y-3 sm:mb-8 sm:space-y-4'>
+          <section className='mb-6 space-y-3 group-data-[print=true]:!mb-8 group-data-[print=true]:!space-y-4 sm:mb-8 sm:space-y-4'>
             <div className='flex flex-col justify-between gap-2 group-data-[print=true]:!flex-row group-data-[print=true]:!items-center group-data-[print=true]:!gap-0 sm:flex-row sm:items-center sm:gap-0'>
               <div className='flex items-center'>
                 <span className='pr-2'>No.</span>
@@ -299,7 +301,7 @@ const InvoiceTemplate: React.FC = () => {
                   {data?.vehicleNumber || '---'}
                 </span>
               </div>
-              <div className='flex sm:ml-8'>
+              <div className='flex group-data-[print=true]:!ml-8 sm:ml-8'>
                 <span className='pr-2'>Cell No.</span>
                 <span className='w-40 border-b border-gray-300'>
                   +91 {data?.customerId?.contactDetails?.phone || '---'}
@@ -347,7 +349,7 @@ const InvoiceTemplate: React.FC = () => {
                 ))}
               </dl>
             </div>
-            <div className='-mx-4 hidden overflow-x-auto group-data-[print=true]:!block sm:mx-0 sm:block print:block'>
+            <div className='-mx-4 hidden overflow-x-auto group-data-[print=true]:!mx-0 group-data-[print=true]:!block sm:mx-0 sm:block print:block'>
               <table className='w-full min-w-[640px] border border-gray-300 text-xs group-data-[print=true]:!text-sm sm:text-sm [&>tr]:last:border-b-0'>
                 <thead className='border-b'>
                   <tr className='bg-gray-50'>
@@ -497,15 +499,19 @@ const InvoiceTemplate: React.FC = () => {
           </section>
 
           {/* Signature Section */}
-          <footer className='mt-12 flex justify-between sm:mt-20'>
+          <footer className='mt-12 flex justify-between group-data-[print=true]:!mt-20 sm:mt-20'>
             <div>
-              <div className='w-32 border-t border-gray-400 pt-1 sm:w-48'>
-                <span className='text-xs sm:text-sm'>Customer Signature</span>
+              <div className='w-32 border-t border-gray-400 pt-1 group-data-[print=true]:!w-48 sm:w-48'>
+                <span className='text-xs group-data-[print=true]:!text-sm sm:text-sm'>
+                  Customer Signature
+                </span>
               </div>
             </div>
             <div>
-              <div className='w-32 border-t border-gray-400 pt-1 sm:w-48'>
-                <span className='text-xs sm:text-sm'>Signature</span>
+              <div className='w-32 border-t border-gray-400 pt-1 group-data-[print=true]:!w-48 sm:w-48'>
+                <span className='text-xs group-data-[print=true]:!text-sm sm:text-sm'>
+                  Signature
+                </span>
               </div>
             </div>
           </footer>
