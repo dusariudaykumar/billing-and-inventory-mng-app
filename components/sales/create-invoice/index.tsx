@@ -672,7 +672,10 @@ const CreateInvoice = () => {
               </span>
             </div>
             <div className='flex items-center justify-between gap-3'>
-              <Label htmlFor='discount' className='whitespace-nowrap'>
+              <Label
+                htmlFor='discount'
+                className='whitespace-nowrap text-base font-normal'
+              >
                 Discount
               </Label>
               <div className='flex items-center justify-center gap-1'>
@@ -704,7 +707,10 @@ const CreateInvoice = () => {
             </div>
 
             <div className='flex items-center justify-between gap-3'>
-              <Label htmlFor='amount-paid' className='whitespace-nowrap'>
+              <Label
+                htmlFor='amount-paid'
+                className='whitespace-nowrap text-base font-normal'
+              >
                 Amount Paid
               </Label>
               <div className='flex items-center justify-center gap-1'>
