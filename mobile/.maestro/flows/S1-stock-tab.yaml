@@ -26,7 +26,7 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Coupling sleeve R32"
     centerElement: true
-# copy.md: a row at zero says Out, not 0 left.
+# copy.md: a row at zero says Out.
 - assertVisible:
     text: "Out"
     below: "Coupling sleeve R32"
