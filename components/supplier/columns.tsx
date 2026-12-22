@@ -21,6 +21,8 @@ export const getSupplierCoulmns = (
   const columns: ColumnDef<Supplier>[] = [
     {
       id: 'select',
+      // Selection has no action yet, so phones give its width to the row.
+      meta: { className: 'hidden md:table-cell' },
       header: ({ table }) => (
         <Checkbox
           checked={
