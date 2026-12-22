@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Supplier } from '@/interfaces/response.interface';
+import { getDistinctCompanyName } from '@/helpers/customer-title';
 import { ColumnDef } from '@tanstack/react-table';
 import { Edit, MoreHorizontalIcon, Trash } from 'lucide-react';
 
@@ -54,7 +55,9 @@ export const getSupplierCoulmns = (
             {row.getValue('name')}
             {/* Phone: company and email sit under the name, as their own columns are hidden there. */}
             <div className='text-muted-foreground mt-1 space-y-0.5 text-xs md:hidden'>
-              {companyName && <p>{companyName}</p>}
+              {getDistinctCompanyName(companyName, row.original.name) && (
+                <p>{companyName}</p>
+              )}
               {contactDetails?.email && (
                 <p className='break-all'>{contactDetails.email}</p>
               )}
@@ -102,7 +105,11 @@ export const getSupplierCoulmns = (
     },
     {
       id: 'actions',
-      header: () => <div className='text-right'>Actions</div>,
+      header: () => (
+        <div className='text-right'>
+          <span className='sr-only md:not-sr-only'>Actions</span>
+        </div>
+      ),
       cell: ({ row }) => {
         const customer = row.original;
 

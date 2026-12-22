@@ -6,7 +6,10 @@ import {
   isSavedQuantity,
   keepsSavedMoney,
 } from '@/helpers/edit-invoice-money';
-import { formatCustomerTitle } from '@/helpers/customer-title';
+import {
+  formatCustomerTitle,
+  getDistinctCompanyName,
+} from '@/helpers/customer-title';
 import {
   formatInvoiceCount,
   formatStockLeft,
@@ -129,6 +132,11 @@ describe('website Amount Paid box', () => {
 });
 
 describe('website labels', () => {
+  it('shows a company under the name only when it says something new', () => {
+    expect(getDistinctCompanyName('Ravi 244', 'ravi 244 ')).toBe('');
+    expect(getDistinctCompanyName('Ravi Drills', 'Ravi')).toBe('Ravi Drills');
+  });
+
   it('prints a company named like the person once', () => {
     expect(formatCustomerTitle('Ram', 'Ram')).toBe('Ram');
     expect(formatCustomerTitle('Ram ', 'ram')).toBe('Ram');

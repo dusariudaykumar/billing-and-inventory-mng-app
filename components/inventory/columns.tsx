@@ -134,7 +134,11 @@ export const getInventoryColumns = (
     },
     {
       id: 'actions',
-      header: () => <div className='text-right'>Actions</div>,
+      header: () => (
+        <div className='text-right'>
+          <span className='sr-only md:not-sr-only'>Actions</span>
+        </div>
+      ),
       cell: ({ row }) => {
         const customer = row.original;
 

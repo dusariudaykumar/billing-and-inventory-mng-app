@@ -1,5 +1,6 @@
 'use client';
 
+import { getDistinctCompanyName } from '@/helpers/customer-title';
 import { ColumnDef } from '@tanstack/react-table';
 
 import { DataTableColumnHeader } from '@/components/table/data-table-column-header';
@@ -81,7 +82,9 @@ export const getCustomerColumns = (
               >
                 #{customerID}
               </Link>
-              {companyName && <p>{companyName}</p>}
+              {getDistinctCompanyName(companyName, row.original.name) && (
+                <p>{companyName}</p>
+              )}
               <p>{contactDetails?.phone}</p>
               {contactDetails?.email && (
                 <p className='break-all'>{contactDetails.email}</p>
@@ -148,7 +151,11 @@ export const getCustomerColumns = (
     },
     {
       id: 'actions',
-      header: () => <div className='text-right'>Actions</div>,
+      header: () => (
+        <div className='text-right'>
+          <span className='sr-only md:not-sr-only'>Actions</span>
+        </div>
+      ),
       cell: ({ row }) => {
         const customer = row.original;
 
