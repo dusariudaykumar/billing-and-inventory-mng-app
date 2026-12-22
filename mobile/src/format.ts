@@ -31,14 +31,12 @@ export function unbroken(phrase: string) {
   return phrase.replaceAll(' ', '\u00A0');
 }
 
+/** The hidden mark where a code may wrap; screen readers get the text without it. */
+export const lineBreakMark = '\u200B';
+
 /** Lets a code such as an invoice number wrap only after a "-", never inside a group of digits or letters. */
 export function wrapAfterHyphens(code: string) {
-  return code.replaceAll('-', '-\u200B');
-}
-
-/** Whether drawn lines of a code from wrapAfterHyphens broke anywhere but after a "-", so a group of digits was split. */
-export function isSplitInsideGroup(lines: string[]) {
-  return lines.slice(0, -1).some((line) => !/-\u200B?\s*$/.test(line));
+  return code.replaceAll('-', '-' + lineBreakMark);
 }
 
 /** The one way the app shows an invoice number: "#" first, wrapping only after a "-"; `spoken` is for screen readers. */

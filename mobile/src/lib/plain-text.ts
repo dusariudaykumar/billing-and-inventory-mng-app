@@ -6,3 +6,10 @@ export function plainText(children: unknown): string | undefined {
   const parts = children.map(plainText);
   return parts.every((part) => part !== undefined) ? parts.join('') : undefined;
 }
+
+/** What a screen reader gets: the full text of a cut line, without hidden line-break marks; undefined when the shown text reads right. */
+export function spokenText(children: unknown, isCut: boolean, lineBreakMark: string) {
+  const text = plainText(children);
+  if (!text || (!isCut && !text.includes(lineBreakMark))) return undefined;
+  return text.replaceAll(lineBreakMark, '');
+}
