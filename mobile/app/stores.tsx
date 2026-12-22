@@ -105,7 +105,10 @@ export default function Stores() {
               </View>
               <Text variant='label'>{item.name}</Text>
               <View className='gap-0.5'>
-                <Text variant='hint'>Code {item.code}</Text>
+                {/* A zero-width space after each hyphen lets a long code wrap there, not inside a word. */}
+                <Text variant='hint'>
+                  Code {item.code.replaceAll('-', '-\u200b')}
+                </Text>
                 {!!item.address && <Text variant='hint'>{item.address}</Text>}
               </View>
             </Pressable>

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Keyboard, Modal, TextInput, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PortalHost } from '@rn-primitives/portal';
 import BottomSheet, {
@@ -170,6 +171,8 @@ export function Sheet({
       onRequestClose={close}
     >
       <RequestSheetClose.Provider value={close}>
+      {/* The backdrop is dark in both themes; mounted last, this wins over the app's 'auto' after a theme switch. */}
+      <StatusBar style='light' />
       <GestureHandlerRootView
         onLayout={(event) => setScreenHeight(event.nativeEvent.layout.height)}
       >
