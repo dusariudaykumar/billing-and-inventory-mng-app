@@ -211,12 +211,7 @@ export function BillFlow({
   const [restoredNotice, setRestoredNotice] = useState(restored);
   const [barHeight, setBarHeight] = useState(0);
   // A restored bill opens with its lines above the notice bar, so the worker sees what came back.
-  const restoredLinesShown = useRef(!restored);
-  useEffect(() => {
-    if (restoredLinesShown.current || barHeight === 0) return;
-    restoredLinesShown.current = true;
-    requestAnimationFrame(() => scroll.current?.scrollToEnd());
-  }, [barHeight]);
+  const [restoredLinesShown, setRestoredLinesShown] = useState(!restored);
   useEffect(() => {
     if (!restoredNotice) return;
     const timer = setTimeout(() => setRestoredNotice(false), undoMilliseconds);
@@ -269,9 +264,9 @@ export function BillFlow({
   function scrollIntoView(target: Measurable, keepInView?: Measurable) {
     scrollBox.current?.measureInWindow((_x, top, _width, height) => {
       target.measureInWindow((_left, targetY, _w, targetHeight) => {
-        // The keyboard covers the bill instead of shrinking it, so its top is the visible bottom.
+        // The keyboard and the notice bar cover the bill instead of shrinking it.
         const keyboardTop = Keyboard.metrics()?.screenY ?? Infinity;
-        const bottom = Math.min(top + height, keyboardTop) - 12;
+        const bottom = Math.min(top + height - barHeight, keyboardTop) - 12;
         const below = targetY + targetHeight - bottom;
         const above = top + contentTop - targetY;
         const apply = (limit: number) => {
@@ -609,6 +604,8 @@ export function BillFlow({
                 }
                 openNewItem={() => setItemSheet(true)}
                 scrollIntoView={scrollIntoView}
+                revealLines={!restoredLinesShown && barHeight > 0}
+                onLinesRevealed={() => setRestoredLinesShown(true)}
               />
             )}
             {step === 1 && (
