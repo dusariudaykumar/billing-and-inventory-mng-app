@@ -5,18 +5,17 @@ import { api } from '@/data/api';
 import { useSession } from '@/data/session';
 import { toast } from 'sonner-native';
 import { saveUsualPrices } from '@/bill/after-save';
+import { customerFromDetails, type Draft } from '@/bill/draft';
+import { BillFlow } from '@/bill/flow';
+import { keptBillKey } from '@/bill/kept-bills';
 import {
   clearNewBill,
-  customerFromDetails,
   hasUnsavedBill,
   setCreateAttempt,
   startNewBill,
   updateNewBill,
   useNewBill,
-  type Draft,
-} from '@/bill/draft';
-import { BillFlow } from '@/bill/flow';
-import { keptBillKey } from '@/bill/kept-bills';
+} from '@/bill/new-bill-store';
 
 export default function NewBill() {
   const session = useSession()!;
