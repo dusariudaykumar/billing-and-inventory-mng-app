@@ -6,11 +6,11 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
-  // Optional: Check for CRON_SECRET if you want to secure it
-  // const { CRON_SECRET } = process.env;
-  // if (req.headers.authorization !== `Bearer ${CRON_SECRET}`) {
-  //   return res.status(401).end('Unauthorized');
-  // }
+  // Vercel sends this header with each scheduled run. Without the secret set, nobody gets in.
+  const { CRON_SECRET } = process.env;
+  if (!CRON_SECRET || req.headers.authorization !== `Bearer ${CRON_SECRET}`) {
+    return res.status(401).json({ success: false, message: 'Unauthorized' });
+  }
 
   if (req.method !== 'GET') {
     return res.status(405).json({ message: 'Method not allowed' });
