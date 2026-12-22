@@ -21,6 +21,7 @@ import {
   isChangedElsewhere,
   isItemRemovedFromStock,
   isResultUnknown,
+  isSaveUnconfirmed,
   isUsedInvoiceNumber,
 } from '@/data/api-error';
 import { useReloadOnReturn } from '@/data/reload-on-return';
@@ -43,11 +44,11 @@ import { CheckStep, type DetailSheet } from './check-step';
 import { CustomerStep } from './customer-step';
 import {
   addStockItem,
+  billTotal,
   createPayload,
   customerFromRecord,
   editPayload,
   subtotal,
-  total,
   type BillCustomer,
   type BillMode,
   type CreateAttempt,
@@ -164,6 +165,8 @@ export function BillFlow({
     attempt ? pendingFailure : undefined
   );
   const sending = useRef(false);
+  // A new bill keeps its unconfirmed send as the attempt; an edit keeps it here.
+  const isEditUnconfirmed = useRef(false);
   const [finished, setFinished] = useState(false);
   const locked = attempt !== null;
   const scroll = useRef<ScrollViewInstance>(null);
@@ -350,13 +353,13 @@ export function BillFlow({
       return 'The discount is more than the subtotal.';
     if (
       mode.kind === 'edit' &&
-      total(draft) < Math.round(mode.customerPaid * 100)
+      billTotal(draft, mode) < Math.round(mode.customerPaid * 100)
     ) {
       return `This bill already has ${money(
         mode.customerPaid
       )} paid, so the total cannot be less than that.`;
     }
-    const totalError = billTotalError(total(draft));
+    const totalError = billTotalError(billTotal(draft, mode));
     if (totalError) return totalError;
     if (!shownNumber) {
       setDetail('number');
@@ -364,7 +367,21 @@ export function BillFlow({
     }
   }
 
-  function explain(error: ApiError): Failure | null {
+  function explain(error: ApiError, isUnconfirmed: boolean): Failure | null {
+    if (isUnconfirmed) {
+      const reason = isResultUnknown(error)
+        ? error.message
+        : editing
+        ? 'The server did not answer, so it is still not known whether your changes were saved.'
+        : 'The server did not answer, so it is still not known whether the invoice was made.';
+      return {
+        title: editing ? 'Changes not confirmed' : 'Invoice not confirmed',
+        message: editing
+          ? `${reason} Your changes are still here.`
+          : `${reason} If the invoice was made, Try again opens it and never makes a second one. Your bill is still here.`,
+        action: 'tryAgain',
+      };
+    }
     const title = editing ? 'Changes not saved' : 'Invoice not made';
     if (error.status === 409) {
       const removed =
@@ -404,15 +421,6 @@ export function BillFlow({
         action: 'tryAgain',
       };
     }
-    if (isResultUnknown(error)) {
-      return {
-        title: editing ? 'Changes not confirmed' : 'Invoice not confirmed',
-        message: editing
-          ? `${error.message} Your changes are still here.`
-          : `${error.message} If the invoice was made, Try again opens it and never makes a second one. Your bill is still here.`,
-        action: 'tryAgain',
-      };
-    }
     return {
       title,
       message: error.message,
@@ -424,7 +432,12 @@ export function BillFlow({
     if (sending.current) return;
     setFailure(undefined);
     if (mode.kind === 'new' && attempt) {
-      void send(attempt.changes, () => create(attempt.payload), onCreated);
+      void send(
+        attempt.changes,
+        () => create(attempt.payload),
+        onCreated,
+        true
+      );
       return;
     }
     const issue = check();
@@ -440,13 +453,14 @@ export function BillFlow({
       void send(
         changes,
         () => save(editPayload(draft, number, mode)),
-        onEdited
+        onEdited,
+        isEditUnconfirmed.current
       );
       return;
     }
     const next = { payload: createPayload(draft, number), changes };
     setAttempt!(next);
-    void send(changes, () => create(next.payload), onCreated);
+    void send(changes, () => create(next.payload), onCreated, false);
   }
 
   async function send<Saved extends Sale>(
@@ -458,7 +472,8 @@ export function BillFlow({
           error: { status?: unknown; message?: string; code?: string };
         }
     >,
-    onSaved: ((saved: Saved, changes: PriceChangeInput[]) => void) | undefined
+    onSaved: ((saved: Saved, changes: PriceChangeInput[]) => void) | undefined,
+    wasUnconfirmed: boolean
   ) {
     sending.current = true;
     const result = await request();
@@ -466,8 +481,10 @@ export function BillFlow({
     if (result.error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const error = toApiError(result.error);
-      if (!editing && !isResultUnknown(error)) setAttempt!(null);
-      setFailure(explain(error) ?? undefined);
+      const isUnconfirmed = isSaveUnconfirmed(wasUnconfirmed, error);
+      if (editing) isEditUnconfirmed.current = isUnconfirmed;
+      else if (!isUnconfirmed) setAttempt!(null);
+      setFailure(explain(error, isUnconfirmed) ?? undefined);
       return;
     }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -482,7 +499,7 @@ export function BillFlow({
       : ArrowLeft;
   const count = draft.lines.length;
   const amount = money(
-    attempt ? attempt.payload.totalAmount : total(draft) / 100
+    attempt ? attempt.payload.totalAmount : billTotal(draft, mode) / 100
   );
   const Entering = direction > 0 ? SlideInRight : SlideInLeft;
 
@@ -519,8 +536,8 @@ export function BillFlow({
                 {shownNumber
                   ? '#' + shownNumber
                   : invoiceNumber.loading
-                    ? '#…'
-                    : 'No.'}
+                  ? '#…'
+                  : 'No.'}
               </Text>
               <Icon as={Pencil} size={16} />
             </Pressable>
@@ -564,6 +581,7 @@ export function BillFlow({
             {step === 1 && (
               <CustomerStep
                 draft={draft}
+                mode={mode}
                 onPick={pickCustomer}
                 onNewCustomer={() => setCustomerSheet(true)}
                 onShowItems={() => go(0)}
@@ -608,17 +626,21 @@ export function BillFlow({
         <BarToast
           toast={
             removed
-              ? { message: 'Line removed.', action: 'Undo', onAction: undoRemove }
+              ? {
+                  message: 'Line removed.',
+                  action: 'Undo',
+                  onAction: undoRemove,
+                }
               : restoredNotice
-                ? {
-                    message: 'Unsaved bill restored.',
-                    action: 'Start over',
-                    onAction: () => {
-                      setRestoredNotice(false);
-                      onStartOver?.();
-                    },
-                  }
-                : null
+              ? {
+                  message: 'Unsaved bill restored.',
+                  action: 'Start over',
+                  onAction: () => {
+                    setRestoredNotice(false);
+                    onStartOver?.();
+                  },
+                }
+              : null
           }
         />
       </View>

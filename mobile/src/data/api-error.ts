@@ -35,13 +35,31 @@ export function isResultUnknown(error: object) {
   );
 }
 
+// These say nothing about the bill: the request was stopped before the bill was looked at.
+const refusalsBeforeTheBill = [401, 403, 408, 429];
+
+/** A save that may have been made stays unconfirmed until a reply settles it: a save, or the server refusing the bill. */
+export function isSaveUnconfirmed(
+  wasUnconfirmed: boolean,
+  error: { status: unknown }
+) {
+  if (isResultUnknown(error)) return true;
+  const refusesTheBill =
+    typeof error.status === 'number' &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    !refusalsBeforeTheBill.includes(error.status);
+  return wasUnconfirmed && !refusesTheBill;
+}
+
 export function describeError(error: FetchBaseQueryError): ApiError {
   const status =
     error.status === 'PARSING_ERROR' ? error.originalStatus : error.status;
   if (typeof status !== 'number')
     return {
       status,
-      message: 'Could not reach the server. Check your connection and try again.',
+      message:
+        'Could not reach the server. Check your connection and try again.',
     };
   // The 503 sentence is decided copy; the server's database message is not for the shop.
   if (status === 503)
@@ -55,11 +73,15 @@ export function describeError(error: FetchBaseQueryError): ApiError {
       ? data.message.trim()
       : '';
   const code =
-    data && typeof data === 'object' && 'code' in data && typeof data.code === 'string'
+    data &&
+    typeof data === 'object' &&
+    'code' in data &&
+    typeof data.code === 'string'
       ? data.code
       : undefined;
   if (status === 409 && code === changedElsewhereCode)
     return { status, message: conflict, code };
-  if (serverMessage) return { status, message: serverMessage, ...(code && { code }) };
+  if (serverMessage)
+    return { status, message: serverMessage, ...(code && { code }) };
   return { status, message: 'The server could not finish this. Try again.' };
 }
