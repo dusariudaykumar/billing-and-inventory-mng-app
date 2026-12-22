@@ -81,6 +81,11 @@ const salesSchema = new mongoose.Schema<ISalesDoc, ISalesModel>(
       type: [String],
       default: [],
     },
+    // The clientRequestId of each edit saved with PUT, so a retried edit is applied once.
+    editRequestIds: {
+      type: [String],
+      default: [],
+    },
   },
   {
     timestamps: true,

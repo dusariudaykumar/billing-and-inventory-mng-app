@@ -18,6 +18,7 @@ export interface ISales {
   clientRequestId?: string;
   clientRequestFingerprint?: string;
   paymentRequestIds?: string[];
+  editRequestIds?: string[];
 }
 
 export interface Item {
