@@ -31,11 +31,13 @@ onFlowStart:
     id: "input-buying-price"
 - eraseText: 30
 - inputText: "900"
+# A short phone needs the field centred above the sheet footer; on a tall phone the form fits and cannot scroll.
 - scrollUntilVisible:
     element:
       id: "input-pieces-in-stock-now"
     visibilityPercentage: 100
     centerElement: true
+    optional: true
 - tapOn:
     id: "input-pieces-in-stock-now"
 - eraseText: 30

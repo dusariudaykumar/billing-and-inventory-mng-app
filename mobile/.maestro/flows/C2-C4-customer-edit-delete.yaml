@@ -49,7 +49,10 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Cannot delete customer"
     timeout: 5000
-- tapOn: "Take payment"
+# On a tall screen the bill rows' own Take payment buttons show behind the dialog.
+- tapOn:
+    text: "Take payment"
+    below: "This customer still owes.*"
 - extendedWaitUntil:
     visible: "Invoice #0020"
     timeout: 15000
