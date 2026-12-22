@@ -216,6 +216,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 - `Change stock`; the whole item name, and under it `6 pcs in stock now` (`6.375 pcs short now` below zero); `Add` / `Remove`; field `Quantity`; chips `+5`, `+10`, `+20`, `+50` (each adds to the field).
 - Result `21 pcs` (`2.625 KG`) and `after saving` on a line under it; its room is kept from the start, so the sheet never moves; button `Save`; toast `Stock updated.`
+- No reply to a save (no connection or a lost reply): `Changes not confirmed. <the error's sentence> Retry checks it and never changes the stock twice.` with `Retry` (XF-1, 8efbcf6).
 - With nothing typed or 0, no before-and-after line, no error, `Less` disabled, and Back closes without `Discard changes?`. Remove more than in stock: `Only 17 pcs in stock.` under the field (`No stock to remove.` at zero or below), `Save` disabled. A server refusal (stock changed on another device) is shown as is, `Only 17 pcs in stock. You cannot remove 30.` (`This item is 4.245 KG short. You cannot remove stock from it.` below zero, `This item has no stock. You cannot remove stock from it.` at zero), and `Save` stays on screen, disabled until the amount changes.
 
 ## Item form (create and edit)
