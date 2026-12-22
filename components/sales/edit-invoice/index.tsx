@@ -354,15 +354,13 @@ const EditInvoice = () => {
             <Label>
               Customer Name <span className='ml-1 text-red-500'>*</span>
             </Label>
-            {/* The customer of a saved bill cannot change here, so the bill's own customer is shown. */}
-            <Input
-              value={formatCustomerTitle(
+            {/* The customer of a saved bill cannot change here; the full name wraps instead of being cut. */}
+            <p className='border-input bg-muted/40 text-muted-foreground min-h-10 break-words rounded-md border px-3 py-2 text-sm'>
+              {formatCustomerTitle(
                 invoiceData?.data?.customerId.companyName,
                 invoiceData?.data?.customerId.name
               )}
-              disabled
-              readOnly
-            />
+            </p>
           </div>
 
           {/* Invoice Date */}
