@@ -52,6 +52,7 @@ export const getSalesColumns = (
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='# Invoice' />
       ),
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => (
         <Link
           href={`/view-invoice/${row.original._id}`}
@@ -71,7 +72,16 @@ export const getSalesColumns = (
       cell: ({ row }) => {
         return (
           <div className='flex items-center gap-2'>
-            <p className='text-sm'>{row.original?.customerInfo?.name}</p>
+            <div className='text-sm'>
+              {/* Phone: the bill number leads the cell, as its own column is hidden there. */}
+              <Link
+                href={`/view-invoice/${row.original._id}`}
+                className='text-blue-600 underline underline-offset-2 md:hidden'
+              >
+                {row.original.invoiceNumber}
+              </Link>
+              <p>{row.original?.customerInfo?.name}</p>
+            </div>
           </div>
         );
       },
