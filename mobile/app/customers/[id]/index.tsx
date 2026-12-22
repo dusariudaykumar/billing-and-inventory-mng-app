@@ -40,7 +40,7 @@ import { ConfirmDialog } from '@/ui/confirm-dialog';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { motion } from '@/ui/motion';
 import { SafeAreaView } from '@/ui/tab-screen';
-import { overHeader, useToastAfterSheet } from '@/ui/toaster';
+import { useToastAfterSheet } from '@/ui/toaster';
 import { WhatsAppChoiceDialog } from '@/whatsapp/choice-dialog';
 import { useFontScale } from '@/ui/font-scale';
 
@@ -216,7 +216,7 @@ export default function CustomerDetail() {
       refresh();
       return;
     }
-    toast('Customer deleted.', overHeader);
+    toast('Customer deleted.');
     goBackToCustomers();
   }
 
