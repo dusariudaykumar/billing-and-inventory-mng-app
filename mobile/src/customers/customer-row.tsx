@@ -12,6 +12,7 @@ import type { CustomerWithDues, DueFilter } from '@/data/types';
 import { money } from '@/format';
 import { mayFitBeside, placeCustomerAmount, type AmountPlace } from './row-layout';
 import { billCount, lastBillText } from './words';
+import { useFontScale } from '@/ui/font-scale';
 
 /** Name and amount on line 1, detail and "due" on line 2; when the name needs more than two lines beside the amount, the amount moves to a line of its own. */
 export function CustomerRow({
@@ -21,7 +22,8 @@ export function CustomerRow({
   customer: CustomerWithDues;
   filter: DueFilter;
 }) {
-  const { fontScale, width } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const fontScale = useFontScale();
   // The list reuses a row for another customer, and a size change needs a fresh measure.
   const layoutKey = [customer._id, fontScale, width].join(' ');
   const [placed, setPlaced] = useState({

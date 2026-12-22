@@ -102,6 +102,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
       ? removeLimitText(current, item.units)
       : undefined) ??
     (action === 'Add' && fresh ? stockAfterAddingError(after) : undefined);
+  const isResultHidden = !fresh || isLoading || !!invalid || value === 0;
 
   function edit(next: string) {
     reset();
@@ -158,8 +159,8 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
         <Text variant='label'>{item.name}</Text>
         {fresh && <Text variant='hint'>{stockNowText(current, item.units)}</Text>}
       </View>
-      <SheetFieldBox className='gap-5'>
-        <View pointerEvents={locked ? 'none' : 'auto'} className='gap-5'>
+      <SheetFieldBox className='gap-4' hasNews={!error && !isResultHidden}>
+        <View pointerEvents={locked ? 'none' : 'auto'} className='gap-4'>
           <ToggleGroup
             type='single'
             value={action}
@@ -259,7 +260,7 @@ function Adjustment({ item, loadError, fetchedAt, refresh }: ItemState) {
               current={current}
               after={after}
               unit={unit}
-              hidden={!fresh || isLoading || !!invalid || value === 0}
+              hidden={isResultHidden}
             />
             {!fresh ? (
               <Skeleton className='absolute inset-0 rounded-2xl' />

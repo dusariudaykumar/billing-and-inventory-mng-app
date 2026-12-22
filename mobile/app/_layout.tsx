@@ -8,6 +8,7 @@ import { PortalHost } from '@rn-primitives/portal';
 import { useResolveClassNames } from 'uniwind';
 import { DataProvider } from '@/data/provider';
 import { useSession } from '@/data/session';
+import { FontScaleProvider } from '@/ui/font-scale';
 import { stackToaster, Toaster } from '@/ui/toaster';
 
 // @gorhom/bottom-sheet passes web-only hook dependencies; the debug banner then covers the tab bar and sheet footers.
@@ -26,6 +27,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView className='flex-1'>
       <StatusBar style='auto' />
+      <FontScaleProvider>
       <DataProvider>
         <Stack
           screenOptions={{
@@ -65,6 +67,7 @@ export default function RootLayout() {
         <Toaster id={stackToaster} />
         <PortalHost />
       </DataProvider>
+      </FontScaleProvider>
     </GestureHandlerRootView>
   );
 }

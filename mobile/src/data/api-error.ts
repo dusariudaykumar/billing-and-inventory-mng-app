@@ -16,6 +16,11 @@ export function isChangedElsewhere(error: { code?: string }) {
   return error.code === changedElsewhereCode;
 }
 
+/** A resent edit whose details differ from the ones saved under its request key. */
+export function isEditKeyReused(error: { code?: string }) {
+  return error.code === 'EDIT_REQUEST_KEY_REUSED';
+}
+
 export function isUsedInvoiceNumber(error: { code?: string }) {
   return error.code === 'INVOICE_NUMBER_USED';
 }

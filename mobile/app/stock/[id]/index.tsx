@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { toast } from 'sonner-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
-import Minus from 'lucide-react-native/icons/minus';
 import Pencil from 'lucide-react-native/icons/pencil';
-import Plus from 'lucide-react-native/icons/plus';
 import Trash from 'lucide-react-native/icons/trash-2';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -15,6 +13,7 @@ import { Text } from '@/components/ui/text';
 import { api } from '@/data/api';
 import { money, quantity, toPaise, unitLabel } from '@/format';
 import { cn } from '@/lib/utils';
+import { AdjustButtons } from '@/stock/adjust-buttons';
 import { ItemRoute, type ItemState } from '@/stock/item-route';
 import { LowBadge } from '@/stock/low-badge';
 import { lowThreshold, roundQuantity } from '@/stock/quantity';
@@ -58,8 +57,6 @@ function Details({ item, loadError }: ItemState) {
   const price = toPaise(sellingPrice);
   const profit = price - toPaise(purchasePrice);
   const path = '/stock/' + _id;
-  // Above font 1.3 the two labels need the icons' room to stay whole on one row.
-  const showIcons = useWindowDimensions().fontScale <= 1.3;
   const [confirming, setConfirming] = useState(false);
   const [remove, { isLoading, error }] = api.useDeleteItemMutation();
 
@@ -123,25 +120,7 @@ function Details({ item, loadError }: ItemState) {
           >
             {'Items below ' + lowThreshold + ' show on Home under Running\u00A0low.'}
           </Text>
-          <View className='mt-2 flex-row gap-3 self-stretch'>
-            <Button
-              className='flex-1 gap-1.5 px-2'
-              onPress={() => router.push(path + '/adjust')}
-            >
-              {showIcons && (
-                <Icon as={Plus} size={20} className='text-primary-foreground' />
-              )}
-              <Text>Add stock</Text>
-            </Button>
-            <Button
-              variant='secondary'
-              className='flex-1 gap-1.5 px-2'
-              onPress={() => router.push(path + '/adjust?mode=remove')}
-            >
-              {showIcons && <Icon as={Minus} size={20} />}
-              <Text>Remove</Text>
-            </Button>
-          </View>
+          <AdjustButtons path={path} />
         </Card>
         <Card className='gap-4 p-4'>
           <Price label='Selling price' value={money(sellingPrice)} />

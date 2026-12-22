@@ -59,7 +59,7 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 - A refresh that fails while figures are shown: `Showing figures from 4:33 pm. Could not reach the server.` with `Retry`; when the server answered with an error, the second part is that error's own sentence (`The server is unavailable. Please try again.` for 503) (the date is added when the figures are from an earlier day).
 - `Recent bills`, `All bills`; rows: business name, `#0030 · <date or time>`, total, status word.
 - `All time` **(decided, H7)**: `Revenue` `₹1,59,480`, `Customers` `12`, `Items` `25`, then `Paid` `₹84,200`, `Partly paid` `₹43,750`, `Not paid` `₹31,530`.
-- Button `New bill`.
+- Floating button `New bill`: the label at the top of Home, the plus icon only while Home is scrolled.
 
 ## More
 
@@ -83,13 +83,13 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - Day header: label and day total (`Today` `₹5,740`; `Monday, 14 Dec` `₹5,750`). During a search the total still covers every bill of that day: `All bills today ₹5,740`, `All bills yesterday ₹5,740`, `All bills that day ₹5,750`. The total moves under the label, on the right, when both do not fit; the amount never splits from itself.
 - Row, two lines: business name (up to 2 lines) and total; when the name would wrap badly beside the total (more than 2 lines, a word broken, or one lone word on line 1), the name takes the full width and the total goes under it, on the right; then `#0030 · 2 items` (lines, services included) and the status chip; a partly paid row's chip is `₹1,020 due`. A search that matched the customer's phone shows it after the number: `#0002 · 98765 00001 · 1 item`. The detail drops `· 2 items`, then the phone, whole, when it does not fit.
 - Empty: `No bills yet.` (the floating `New bill` is the one add button); no match: `No bills match your search.` (the X in the box clears it). A bill whose customer was deleted: `Customer deleted` in grey. Offline with bills shown: `Showing bills from <time>. Could not reach the server.` with `Retry`.
-- Button `New bill`.
+- Floating button: the plus icon only; its spoken name is `New bill`.
 
 ## Bill detail
 
 - Title `Bill #0011`; status word; total; `₹4,900 due`; a date line that contains `24 Aug` (spec `24 Aug, 10:22 pm`).
 - Customer: business name, then under it, full width, `Owes ₹4,270 on 2 other bills` (their dues on other bills); when none: `No other dues` **(decided: PR #4 wording; clearer than the spec mock, whose numbers mixed this bill in)**.
-- Customer deleted: a card `Customer deleted`.
+- Customer deleted: the card shows their name with `Customer deleted` under it in grey, and does not open their page (a card `Customer deleted` alone when the record is gone).
 - Lines: full name, never cut (the amount goes under it, on the right, when the name would wrap badly beside it), `₹3,200 × 2 pcs` (price × quantity, then the unit), amount; a service line: `Service · ₹150 × 4`. Flows accept the unit or not after the quantity.
 - `Subtotal`, `Discount` `− ₹400`, `Total`, `Paid` (no method: the bill keeps only the last one, which is wrong for mixed payments; hidden when nothing is paid), `Balance due`. When any of these has paise, all show paise. An amount that does not fit beside its label goes to the next line, on the right.
 - Vehicle: value `TG 08 M 4521` above `Vehicle number`. Note when present.
@@ -144,6 +144,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - Search placeholder `Name or phone number` **(decided: same as the Customers tab, because search covers phones)**.
 - `Recent customers` (customers of the latest bills); row: business name, `98765 99001 · ₹6,380 due` or `98765 20202 · no dues`; when phone and due do not fit on one line, the due moves to its own line. While the search has the keyboard, the bill summary hides and matches come before `New customer`.
 - New customer sheet: the shared customer form; button `Save and use on this bill`.
+- A new bill whose customer was deleted (on the website, or before a restored bill came back): Next and Generate open this step with `Ram was deleted. Choose another customer for this bill.` in red at the top. On the check step the customer card says `Customer deleted` in red instead of what they owe.
 
 ## Step 3: check
 
@@ -155,7 +156,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 
 ## Generate failed
 
-- No reply came (no connection, a lost reply, or the server's 504 deadline): `Invoice not confirmed`, the error's own sentence, then `If the invoice was made, Try again opens it and never makes a second one. Your bill is still here.` Edit bill: `Changes not confirmed`, the error's sentence, then `Your changes are still here.` **(decided)**
+- No reply came (no connection, a lost reply, or the server's 504 deadline): `Invoice not confirmed`, the error's own sentence, then `If the invoice was made, Try again opens it and never makes a second one. Your bill is still here.` Edit bill: `Changes not confirmed`, the error's sentence, then `Your changes are still here.` **(decided)** While the result is unknown the edit stays as sent (each save has its own request key, and Try again sends the same one); a tap on a line or a field shows `Changes not confirmed` / `The last save got no reply, so your changes may already be saved. Try again saves them once. Your changes are still here.`
 - Once a save is not confirmed, it stays so until a reply settles it (a save, an already-saved reply, or the server refusing the bill). A 503 or 500 on `Try again` keeps the title, with `The server did not answer, so it is still not known whether the invoice was made.` (Edit bill: `… whether your changes were saved.`) in place of the error's sentence. **(decided)**
 - `Invoice not made` (Edit bill: `Changes not saved`) only when the server refused or was not reached; 503: `The server is unavailable. Your bill is still here. Trying again is safe.` **(decided)**
 - Buttons `Try again` (same request ID after no reply), `Back to bill`.
@@ -165,9 +166,9 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 
 - `Done` (fixed at the top); `Invoice #0031 is ready` (the number shows at once, before the invoice loads); the customer name; `₹14,000` with `Not paid yet` beside it (or the status word after a payment).
 - `Getting paid now?`, `Take it before you send, so the invoice shows it.`, `Take payment`.
-- `Send on WhatsApp`, `Sends the invoice PDF to 98765 43210`; `Print`; `Other apps`.
+- `Print`; `Other apps` under the payment card. Fixed at the bottom, always in view: `Send on WhatsApp`, `Sends the invoice PDF to 98765 43210`, then `Start next bill`.
 - No stock or price box. Only when a new usual price fails to save: an error card `The usual price of Drill rod 6 ft did not change. <reason>` with `Retry`.
-- `Start next bill` (fixed at the bottom).
+- A send failure shows above `Send on WhatsApp` in the bottom bar.
 
 ## Payment sheet
 
@@ -201,7 +202,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - Search placeholder `Search stock`; `Clear search`; no match: `No matching items.`; empty store: `No items in stock yet.` with no button.
 - Row: name at full width on line 1; line 2: price `₹1,650 each` (`₹280 per KG` for KG) on the left, on the right `8 pcs left` (`2.5 KG left`) when under 10 (`Out` at zero, `600.25 pcs short` below zero, in red), else `<qty> <unit>` (`35 L`, `29 KG`).
 - Order: newest first, as the server returns.
-- Button `Add item`.
+- Floating button: the plus icon only; its spoken name is `Add item`.
 
 ## Item detail
 
@@ -232,7 +233,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - `Total to collect` counts every unpaid bill in the store, also bills of deleted customers, the same as Home's To collect, the web dashboard and the Bills tab. The customer counts (`Owe money` `8`, Home's `8 customers`) count customers who are not deleted. No line under the total says how much of it is from deleted customers. **(decided by the owner, 21 Dec)**
 - Row: business name; `2 bills · last on 13 Nov` (bills with dues on Owe money, all bills on All; last = their latest bill; `last today` / `last yesterday`); right side the due with `due` under it in grey, or `No dues`. No initials. When the name needs a third line beside the amount, the amount moves to a line of its own under the detail. A customer without bills: `No bills yet`.
 - Search placeholder `Name or phone number`; no match `No customers match your search.`; empty Owe money `Nobody owes you money right now.`; empty store `No customers yet.` on both filters (the floating `New customer` is the way to add).
-- Button `New customer`.
+- Floating button: the plus icon only; its spoken name is `New customer`.
 - Refresh failed with a list on screen: `Showing customers from 3:14 pm. Could not reach the server.` with `Retry`.
 
 ## Customer detail

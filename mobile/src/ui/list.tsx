@@ -3,6 +3,7 @@ import { Pressable, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { minTitleWidth, rowLayout } from './row-layout';
+import { useFontScale } from '@/ui/font-scale';
 
 /** A list row. When the title would drop under about 12 letters, the leading tile goes, then the trailing part moves under the text. */
 export function ListRow({
@@ -18,7 +19,7 @@ export function ListRow({
   trailing?: ReactNode;
   onPress?: () => void;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useFontScale();
   const [width, setWidth] = useState(0);
   const [leadingWidth, setLeadingWidth] = useState(0);
   const [trailingWidth, setTrailingWidth] = useState(0);
@@ -123,7 +124,7 @@ export function TwoLineRow({
   asideDetail?: ReactNode;
   onPress?: () => void;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useFontScale();
   const [width, setWidth] = useState(0);
   const [leadingWidth, setLeadingWidth] = useState(0);
   const [asideWidth, setAsideWidth] = useState(0);
@@ -243,7 +244,8 @@ const AsideOwnLine = createContext<{ isOwnLine: boolean; report: () => void } | 
 
 /** Wraps the StackedRows of one card, so their asides line up. */
 export function StackedList({ children }: { children: ReactNode }) {
-  const { width, fontScale } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const fontScale = useFontScale();
   const [ownLineAt, setOwnLineAt] = useState('');
   const size = width + '/' + fontScale;
   const isOwnLine = ownLineAt === size;

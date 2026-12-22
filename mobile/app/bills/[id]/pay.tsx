@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
-  PixelRatio,
   ScrollView,
-  useWindowDimensions,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -39,6 +37,7 @@ import { customerTitle, newKey } from '@/bill/draft';
 import { BottomBar, StatusChip } from '@/bill/parts';
 import { groupIndian, readPaise, rupeesText } from '@/numbers';
 import { amountTyped } from '@/bills/amount-typed';
+import { useFontScale } from '@/ui/font-scale';
 
 const methods: { method: PaymentMethod; label: string; icon: LucideIcon }[] = [
   { method: 'Cash', label: 'Cash', icon: Banknote },
@@ -70,9 +69,8 @@ const largestAmountSize = 48;
 const smallestAmountSize = 16;
 
 // The amount is the one figure here that may shrink, so a crore amount stays on one line.
-function fitAmountSize(width: number, characters: number) {
+function fitAmountSize(width: number, characters: number, scale: number) {
   if (!width) return largestAmountSize;
-  const scale = PixelRatio.getFontScale();
   // 72 is the ₹ sign, the gap and the padding; a digit is about 0.62 em wide.
   const size = (width - 72 * scale) / (Math.max(characters, 4) * 0.62 * scale);
   return Math.max(
@@ -84,7 +82,8 @@ function fitAmountSize(width: number, characters: number) {
 export default function TakePayment() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const [openedAt] = useState(Date.now);
-  const isLargeText = useWindowDimensions().fontScale > 1.25;
+  const fontScale = useFontScale();
+  const isLargeText = fontScale > 1.25;
   // Load fresh each time the sheet opens, so the due includes a payment whose reply was lost.
   const fresh = { refetchOnMountOrArgChange: true } as const;
   const invoice = api.useInvoiceQuery(id, fresh);
@@ -201,7 +200,7 @@ export default function TakePayment() {
   const shownAmount = groupIndian(
     attempt ? rupeesText(paise!) : (amount ?? ''),
   );
-  const amountSize = fitAmountSize(fieldWidth, shownAmount.length);
+  const amountSize = fitAmountSize(fieldWidth, shownAmount.length, fontScale);
   const fieldError = attempt
     ? null
     : tooMuch

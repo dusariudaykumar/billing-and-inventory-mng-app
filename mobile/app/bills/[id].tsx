@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { toast } from 'sonner-native';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -25,6 +25,7 @@ import { useReloadOnReturn } from '@/data/reload-on-return';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
+import { useFontScale } from '@/ui/font-scale';
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -40,7 +41,7 @@ export default function BillDetail() {
     isLoading,
     isFetching,
   } = api.useInvoiceQuery(id);
-  const isLargeText = useWindowDimensions().fontScale >= 1.4;
+  const isLargeText = useFontScale() >= 1.4;
   useReloadOnReturn(refetch);
   const [confirm, setConfirm] = useState(false);
   const [remove, deletion] = api.useDeleteInvoiceMutation();

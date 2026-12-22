@@ -38,13 +38,22 @@ test('a row keeps the name at about 12 letters before it changes shape', () => {
   assert.ok(minTitleWidth(1.3) > minTitle);
 });
 
-test('one failure vibrates once, also when the worker opens several screens that show it', () => {
-  const offline = 'Could not reach the server. Check your connection and try again.';
-  assert.equal(claimErrorSignal(offline, 10_000), true);
-  assert.equal(claimErrorSignal(offline, 10_400), false);
-  assert.equal(claimErrorSignal(offline, 25_000), false);
-  assert.equal(claimErrorSignal('The server is unavailable. Please try again.', 25_000), true);
-  assert.equal(claimErrorSignal(offline, 41_000), true);
+test('one outage vibrates once, though each screen words it its own way', () => {
+  const homeNote = { status: 'FETCH_ERROR', message: 'Showing figures from 9:10 am. Could not reach the server.' };
+  const billsCard = { status: 'FETCH_ERROR', message: 'Could not reach the server. Check your connection and try again.' };
+  const serverDown = { status: 503, message: 'The server is unavailable. Please try again.' };
+  assert.equal(claimErrorSignal(homeNote, 10_000), true);
+  assert.equal(claimErrorSignal(billsCard, 36_000), false);
+  assert.equal(claimErrorSignal({ ...billsCard, status: 'TIMEOUT_ERROR' }, 50_000), false);
+  assert.equal(claimErrorSignal(serverDown, 50_000), true);
+  assert.equal(claimErrorSignal(billsCard, 81_000), true);
+});
+
+test('a refusal vibrates for each new sentence, not once per outage', () => {
+  const refusal = { status: 400, message: 'Enter a quantity above zero.' };
+  assert.equal(claimErrorSignal(refusal, 100_000), true);
+  assert.equal(claimErrorSignal(refusal, 100_500), false);
+  assert.equal(claimErrorSignal({ status: 400, message: 'Enter a price.' }, 100_600), true);
 });
 
 test('a refetch with the same error stays silent; a new message or a failed Retry does not', () => {

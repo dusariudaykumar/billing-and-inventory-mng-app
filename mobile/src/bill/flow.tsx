@@ -17,8 +17,10 @@ import FileText from 'lucide-react-native/icons/file-text';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
+import { isCustomerDeleted } from '@/data/customer-status';
 import {
   isChangedElsewhere,
+  isEditKeyReused,
   isItemRemovedFromStock,
   isResultUnknown,
   isSaveUnconfirmed,
@@ -46,6 +48,7 @@ import {
   addStockItem,
   billTotal,
   createPayload,
+  customerTitle,
   customerFromRecord,
   editPayload,
   subtotal,
@@ -53,6 +56,7 @@ import {
   type BillMode,
   type CreateAttempt,
   type Draft,
+  type EditAttempt,
   type Line,
 } from './draft';
 import { billNumberError, invoiceNumberStatus } from './invoice-number';
@@ -99,6 +103,12 @@ const pendingFailure: Failure = {
   title: 'Invoice not confirmed',
   message:
     'The last Generate got no reply, so the invoice may already be made. Try again opens it, or makes it once. Your bill is still here.',
+  action: 'tryAgain',
+};
+const pendingEditFailure: Failure = {
+  title: 'Changes not confirmed',
+  message:
+    'The last save got no reply, so your changes may already be saved. Try again saves them once. Your changes are still here.',
   action: 'tryAgain',
 };
 
@@ -165,10 +175,10 @@ export function BillFlow({
     attempt ? pendingFailure : undefined
   );
   const sending = useRef(false);
-  // A new bill keeps its unconfirmed send as the attempt; an edit keeps it here.
-  const isEditUnconfirmed = useRef(false);
+  // A new bill keeps its unconfirmed send as the attempt, outside this screen; an edit keeps it here.
+  const [editAttempt, setEditAttempt] = useState<EditAttempt | null>(null);
   const [finished, setFinished] = useState(false);
-  const locked = attempt !== null;
+  const locked = attempt !== null || editAttempt !== null;
   const scroll = useRef<ScrollViewInstance>(null);
   const scrollBox = useRef<React.ComponentRef<typeof View>>(null);
   const scrollY = useRef(0);
@@ -179,18 +189,29 @@ export function BillFlow({
   const [create, created] = api.useCreateInvoiceMutation();
   const [save, saved] = api.useUpdateInvoiceMutation();
   const busy = created.isLoading || saved.isLoading;
+  // An edit may keep a deleted customer (the server refuses only a higher due); a new bill may not.
+  const chosenCustomer = api.useCustomerQuery(draft.customer?.id ?? '', {
+    skip: editing || !draft.customer,
+  });
+  const deletedCustomerNotice =
+    draft.customer && chosenCustomer.currentData && isCustomerDeleted(chosenCustomer.currentData)
+      ? customerTitle(draft.customer) + ' was deleted. Choose another customer for this bill.'
+      : undefined;
   const invoiceNumber = useInvoiceNumber(draft, mode);
   const shownNumber = attempt?.payload.invoiceNumber ?? invoiceNumber.number;
 
   // While a Generate has no answer, the bill stays exactly as sent: only Try again or close.
   function unlessLocked<T extends unknown[]>(action: (...args: T) => void) {
     return (...args: T) => {
-      if (locked) setFailure(pendingFailure);
+      if (locked) setFailure(editing ? pendingEditFailure : pendingFailure);
       else action(...args);
     };
   }
 
   const [restoredNotice, setRestoredNotice] = useState(restored);
+  const [barHeight, setBarHeight] = useState(0);
+  // A restored bill opens with its lines above the notice bar, so the worker sees what came back.
+  const [restoredLinesShown, setRestoredLinesShown] = useState(!restored);
   useEffect(() => {
     if (!restoredNotice) return;
     const timer = setTimeout(() => setRestoredNotice(false), undoMilliseconds);
@@ -218,7 +239,7 @@ export function BillFlow({
 
   function go(next: Step) {
     if (locked && next !== 2) {
-      setFailure(pendingFailure);
+      setFailure(editing ? pendingEditFailure : pendingFailure);
       return;
     }
     showStep(next);
@@ -243,9 +264,9 @@ export function BillFlow({
   function scrollIntoView(target: Measurable, keepInView?: Measurable) {
     scrollBox.current?.measureInWindow((_x, top, _width, height) => {
       target.measureInWindow((_left, targetY, _w, targetHeight) => {
-        // The keyboard covers the bill instead of shrinking it, so its top is the visible bottom.
+        // The keyboard and the notice bar cover the bill instead of shrinking it.
         const keyboardTop = Keyboard.metrics()?.screenY ?? Infinity;
-        const bottom = Math.min(top + height, keyboardTop) - 12;
+        const bottom = Math.min(top + height - barHeight, keyboardTop) - 12;
         const below = targetY + targetHeight - bottom;
         const above = top + contentTop - targetY;
         const apply = (limit: number) => {
@@ -349,6 +370,10 @@ export function BillFlow({
       go(1);
       return 'Choose a customer for this bill.';
     }
+    if (deletedCustomerNotice) {
+      go(1);
+      return deletedCustomerNotice;
+    }
     if (draft.discount > subtotal(draft.lines))
       return 'The discount is more than the subtotal.';
     if (
@@ -403,7 +428,7 @@ export function BillFlow({
         go(0);
         return null;
       }
-      if (editing && isChangedElsewhere(error)) {
+      if (editing && (isChangedElsewhere(error) || isEditKeyReused(error))) {
         onReload?.(error.message);
         return null;
       }
@@ -440,6 +465,10 @@ export function BillFlow({
       );
       return;
     }
+    if (editAttempt) {
+      void send(editAttempt.changes, () => save(editAttempt.payload), onEdited, true);
+      return;
+    }
     const issue = check();
     setProblem(issue);
     if (issue) {
@@ -450,12 +479,9 @@ export function BillFlow({
     const changes = priceChanges(draft.lines);
     const number = shownNumber!;
     if (mode.kind === 'edit') {
-      void send(
-        changes,
-        () => save(editPayload(draft, number, mode)),
-        onEdited,
-        isEditUnconfirmed.current
-      );
+      const nextEdit = { payload: editPayload(draft, number, mode), changes };
+      setEditAttempt(nextEdit);
+      void send(changes, () => save(nextEdit.payload), onEdited, false);
       return;
     }
     const next = { payload: createPayload(draft, number), changes };
@@ -482,8 +508,10 @@ export function BillFlow({
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       const error = toApiError(result.error);
       const isUnconfirmed = isSaveUnconfirmed(wasUnconfirmed, error);
-      if (editing) isEditUnconfirmed.current = isUnconfirmed;
-      else if (!isUnconfirmed) setAttempt!(null);
+      if (!isUnconfirmed) {
+        if (editing) setEditAttempt(null);
+        else setAttempt!(null);
+      }
       setFailure(explain(error, isUnconfirmed) ?? undefined);
       return;
     }
@@ -556,7 +584,7 @@ export function BillFlow({
           scrollEventThrottle={32}
           contentContainerClassName='gap-4 pt-5'
           // Room under the last row so anything can scroll above the open keyboard.
-          contentContainerStyle={{ paddingBottom: 32 + keyboardHeight }}
+          contentContainerStyle={{ paddingBottom: 32 + keyboardHeight + barHeight }}
         >
           <Animated.View
             key={step}
@@ -576,6 +604,8 @@ export function BillFlow({
                 }
                 openNewItem={() => setItemSheet(true)}
                 scrollIntoView={scrollIntoView}
+                revealLines={!restoredLinesShown && barHeight > 0}
+                onLinesRevealed={() => setRestoredLinesShown(true)}
               />
             )}
             {step === 1 && (
@@ -587,6 +617,7 @@ export function BillFlow({
                 onShowItems={() => go(0)}
                 scrollToTop={() => scroll.current?.scrollTo({ y: 0 })}
                 scrollIntoView={scrollIntoView}
+                deletedCustomerNotice={deletedCustomerNotice}
               />
             )}
             {step === 2 && (
@@ -611,7 +642,8 @@ export function BillFlow({
               retry={invoiceNumber.refetch}
             />
           )}
-          {problem && (
+          {/* The customer step shows the deleted-customer sentence at its top, in view; not again under the list. */}
+          {problem && problem !== deletedCustomerNotice && (
             <View className='flex-row items-start gap-2 px-5'>
               <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
               <Text
@@ -624,6 +656,7 @@ export function BillFlow({
           )}
         </ScrollView>
         <BarToast
+          onHeightChange={setBarHeight}
           toast={
             removed
               ? {
@@ -658,7 +691,9 @@ export function BillFlow({
           <Button
             disabled={count === 0}
             className={cn(count === 0 && 'bg-muted')}
-            onPress={() => go(editing || draft.customer ? 2 : 1)}
+            onPress={() =>
+              go(editing || (draft.customer && !deletedCustomerNotice) ? 2 : 1)
+            }
           >
             <Text className={cn(count === 0 && 'text-muted-foreground')}>
               {editing ? 'Done' : 'Next'}

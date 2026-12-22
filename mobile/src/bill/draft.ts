@@ -213,6 +213,7 @@ export function editPayload(
   mode: Extract<BillMode, { kind: 'edit' }>
 ) {
   const fields = {
+    clientRequestId: newKey(),
     id: mode.invoiceId,
     updatedAt: mode.updatedAt,
     invoiceNumber,
@@ -325,6 +326,10 @@ export function draftFromInvoice(invoice: Invoice): {
 // unknown the details stay frozen; a later save with other details gets a new key.
 export type CreateAttempt = {
   payload: CreatePayload;
+  changes: PriceChangeInput[];
+};
+export type EditAttempt = {
+  payload: ReturnType<typeof editPayload>;
   changes: PriceChangeInput[];
 };
 export type NewBill = {

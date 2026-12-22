@@ -68,7 +68,7 @@ export type CustomerDetails = {
   email: string;
   phone: string;
   address: string;
-  status: string;
+  status: 'Active' | 'Inactive';
   customerSince: string;
   stats: {
     totalBusiness: number;
@@ -126,7 +126,8 @@ export type Sales = Totals & {
   sales: (Sale & { customerInfo?: Customer })[];
 };
 export type BillPage = Sales & { dayTotals: DayTotal[] };
-type InvoiceCustomer = Omit<Customer, 'createdAt' | 'updatedAt'> | null;
+// isActive is false once the customer is deleted; their old bills keep pointing at them.
+type InvoiceCustomer = (Omit<Customer, 'createdAt' | 'updatedAt'> & { isActive: boolean }) | null;
 export type Invoice = Omit<Sale, 'customerId'> & {
   customerId: InvoiceCustomer;
   customerDues: UnpaidInvoices;

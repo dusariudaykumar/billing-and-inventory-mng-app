@@ -8,6 +8,7 @@ import Calendar from 'lucide-react-native/icons/calendar';
 import NotebookPen from 'lucide-react-native/icons/notebook-pen';
 import Hash from 'lucide-react-native/icons/hash';
 import { api } from '@/data/api';
+import { isCustomerDeleted } from '@/data/customer-status';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import { money } from '@/format';
 import { Card } from '@/components/ui/card';
@@ -94,6 +95,12 @@ function Owes({ customerId, mode }: { customerId: string; mode: BillMode }) {
     return (
       <Text variant='hint' className='text-red'>
         Could not load what they owe. {error.message}
+      </Text>
+    );
+  if (details.currentData && isCustomerDeleted(details.currentData))
+    return (
+      <Text variant='hint' className='text-red'>
+        Customer deleted
       </Text>
     );
   const due = details.currentData?.stats.dueAmount;
