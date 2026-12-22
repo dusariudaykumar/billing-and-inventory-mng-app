@@ -17,6 +17,7 @@ import FileText from 'lucide-react-native/icons/file-text';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
+import { isCustomerDeleted } from '@/data/customer-status';
 import {
   isChangedElsewhere,
   isEditKeyReused,
@@ -47,6 +48,7 @@ import {
   addStockItem,
   billTotal,
   createPayload,
+  customerTitle,
   customerFromRecord,
   editPayload,
   subtotal,
@@ -187,6 +189,14 @@ export function BillFlow({
   const [create, created] = api.useCreateInvoiceMutation();
   const [save, saved] = api.useUpdateInvoiceMutation();
   const busy = created.isLoading || saved.isLoading;
+  // An edit may keep a deleted customer (the server refuses only a higher due); a new bill may not.
+  const chosenCustomer = api.useCustomerQuery(draft.customer?.id ?? '', {
+    skip: editing || !draft.customer,
+  });
+  const deletedCustomerNotice =
+    draft.customer && chosenCustomer.currentData && isCustomerDeleted(chosenCustomer.currentData)
+      ? customerTitle(draft.customer) + ' was deleted. Choose another customer for this bill.'
+      : undefined;
   const invoiceNumber = useInvoiceNumber(draft, mode);
   const shownNumber = attempt?.payload.invoiceNumber ?? invoiceNumber.number;
 
@@ -364,6 +374,10 @@ export function BillFlow({
     if (!draft.customer) {
       go(1);
       return 'Choose a customer for this bill.';
+    }
+    if (deletedCustomerNotice) {
+      go(1);
+      return deletedCustomerNotice;
     }
     if (draft.discount > subtotal(draft.lines))
       return 'The discount is more than the subtotal.';
@@ -606,6 +620,7 @@ export function BillFlow({
                 onShowItems={() => go(0)}
                 scrollToTop={() => scroll.current?.scrollTo({ y: 0 })}
                 scrollIntoView={scrollIntoView}
+                deletedCustomerNotice={deletedCustomerNotice}
               />
             )}
             {step === 2 && (
@@ -630,7 +645,8 @@ export function BillFlow({
               retry={invoiceNumber.refetch}
             />
           )}
-          {problem && (
+          {/* The customer step shows the deleted-customer sentence at its top, in view; not again under the list. */}
+          {problem && problem !== deletedCustomerNotice && (
             <View className='flex-row items-start gap-2 px-5'>
               <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
               <Text
@@ -678,7 +694,9 @@ export function BillFlow({
           <Button
             disabled={count === 0}
             className={cn(count === 0 && 'bg-muted')}
-            onPress={() => go(editing || draft.customer ? 2 : 1)}
+            onPress={() =>
+              go(editing || (draft.customer && !deletedCustomerNotice) ? 2 : 1)
+            }
           >
             <Text className={cn(count === 0 && 'text-muted-foreground')}>
               {editing ? 'Done' : 'Next'}

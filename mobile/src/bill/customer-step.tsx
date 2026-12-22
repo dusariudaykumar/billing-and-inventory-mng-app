@@ -5,6 +5,7 @@ import Search from 'lucide-react-native/icons/search';
 import Plus from 'lucide-react-native/icons/plus';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Check from 'lucide-react-native/icons/check';
+import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
 import { money } from '@/format';
@@ -40,9 +41,12 @@ export function CustomerStep({
   onShowItems,
   scrollToTop,
   scrollIntoView,
+  deletedCustomerNotice,
 }: {
   draft: Draft;
   mode: BillMode;
+  /** Set when the bill's customer was deleted: the worker picks another one here. */
+  deletedCustomerNotice?: string;
   onPick: (customer: BillCustomer) => void;
   onNewCustomer: () => void;
   onShowItems: () => void;
@@ -99,6 +103,14 @@ export function CustomerStep({
 
   return (
     <View className='gap-3.5 px-5'>
+      {deletedCustomerNotice && (
+        <View className='bg-rose flex-row items-start gap-2 rounded-2xl p-3.5'>
+          <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
+          <Text accessibilityLiveRegion='polite' className='text-red flex-1'>
+            {deletedCustomerNotice}
+          </Text>
+        </View>
+      )}
       {!searching && (
         <Pressable
           accessibilityRole='button'

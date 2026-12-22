@@ -89,7 +89,7 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 
 - Title `Bill #0011`; status word; total; `₹4,900 due`; a date line that contains `24 Aug` (spec `24 Aug, 10:22 pm`).
 - Customer: business name, then under it, full width, `Owes ₹4,270 on 2 other bills` (their dues on other bills); when none: `No other dues` **(decided: PR #4 wording; clearer than the spec mock, whose numbers mixed this bill in)**.
-- Customer deleted: a card `Customer deleted`.
+- Customer deleted: the card shows their name with `Customer deleted` under it in grey, and does not open their page (a card `Customer deleted` alone when the record is gone).
 - Lines: full name, never cut (the amount goes under it, on the right, when the name would wrap badly beside it), `₹3,200 × 2 pcs` (price × quantity, then the unit), amount; a service line: `Service · ₹150 × 4`. Flows accept the unit or not after the quantity.
 - `Subtotal`, `Discount` `− ₹400`, `Total`, `Paid` (no method: the bill keeps only the last one, which is wrong for mixed payments; hidden when nothing is paid), `Balance due`. When any of these has paise, all show paise. An amount that does not fit beside its label goes to the next line, on the right.
 - Vehicle: value `TG 08 M 4521` above `Vehicle number`. Note when present.
@@ -144,6 +144,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - Search placeholder `Name or phone number` **(decided: same as the Customers tab, because search covers phones)**.
 - `Recent customers` (customers of the latest bills); row: business name, `98765 99001 · ₹6,380 due` or `98765 20202 · no dues`; when phone and due do not fit on one line, the due moves to its own line. While the search has the keyboard, the bill summary hides and matches come before `New customer`.
 - New customer sheet: the shared customer form; button `Save and use on this bill`.
+- A new bill whose customer was deleted (on the website, or before a restored bill came back): Next and Generate open this step with `Ram was deleted. Choose another customer for this bill.` in red at the top. On the check step the customer card says `Customer deleted` in red instead of what they owe.
 
 ## Step 3: check
 
