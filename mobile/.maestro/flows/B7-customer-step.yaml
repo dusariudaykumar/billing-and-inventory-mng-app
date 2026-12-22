@@ -23,15 +23,22 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Annapurna Rigs"
 - assertVisible: "Annapurna Rigs"
+# The row draws the phone and the dues as separate texts.
 - scrollUntilVisible:
-    element: "98765 99001 · ₹6,380 due"
-- assertVisible: "98765 99001 · ₹6,380 due"
+    element: "98765 99001"
+- assertVisible: "98765 99001"
+- assertVisible:
+    text: "₹6,380.due"
+    below: "Annapurna Rigs"
 - scrollUntilVisible:
     element: "Balaji Borewells"
 - assertVisible: "Balaji Borewells"
 - scrollUntilVisible:
-    element: "98765 20202 · no dues"
-- assertVisible: "98765 20202 · no dues"
+    element: "98765 20202"
+- assertVisible: "98765 20202"
+- assertVisible:
+    text: "no dues"
+    below: "Balaji Borewells"
 - takeScreenshot: B7-customers
 - scrollUntilVisible:
     element: "Name or phone number"
@@ -39,8 +46,11 @@ onFlowStart:
 - tapOn: "Name or phone number"
 - inputText: "Gopal"
 - extendedWaitUntil:
-    visible: "98765 55667 · ₹9,170 due"
+    visible: "98765 55667"
     timeout: 10000
+- assertVisible:
+    text: "₹9,170.due"
+    below: "Gopal Drilling"
 - tapOn: "Gopal Drilling"
 - extendedWaitUntil:
     visible: "Already owes.₹9,170"

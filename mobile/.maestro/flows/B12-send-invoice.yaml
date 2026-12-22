@@ -30,8 +30,9 @@ onFlowStart:
 - assertVisible: "SUB TOTAL:"
 - assertVisible: "₹8,500\\.00"
 - assertVisible: "- ₹400\\.00"
+- assertVisible: "PAID:"
 - assertVisible: "- ₹3,200\\.00"
-- assertVisible: "TOTAL:"
+- assertVisible: "BALANCE DUE:"
 - assertVisible: "₹4,900\\.00"
 - takeScreenshot: B12-preview
 - tapOn: "Save PDF"

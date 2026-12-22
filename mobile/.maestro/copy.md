@@ -34,12 +34,12 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 
 ## Sign in
 
-- `SRD Billing`, `Bills, stock and dues for every SRD store.`
+- `SRD Billing`, `Bills, stock and dues for every SRD store.` (`SRD store` never breaks, so flows match the space with `.`)
 - Fields `Email`, `Password` with `Show` / `Hide`; button `Sign in`.
 - An email with no `@` or no domain: `Enter a valid email address.` under `Email`, before sending.
 - `Forgot password? Ask the owner to reset it.`, `You stay signed in on this phone for 7 days.`
 - No sign-up on this screen **(decided: a signed-in user adds accounts from More, `Add a user`)**. Email has the keyboard's Next key, Password has Done.
-- Server sentences shown as is (the server answers one sentence for an unknown email and a wrong password).
+- Server sentences shown as is (the server answers one sentence for an unknown email and a wrong password: `Email or password is wrong.`).
 
 ## Store picker
 
@@ -54,7 +54,7 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 - To collect card: `To collect`, `₹57,880` (paise smaller and grey; the amount shrinks to keep them, and only when the whole figure does not fit at the smallest size it shows whole rupees, rounded half up), `8 customers`, `See who owes` **(decided: no Take payment button on the card; payments start from a bill or a customer)**.
 - Today card **(decided, from U2 fix 1)**: `Today`, `1 bill`, `₹5,740` (bills by invoice date, today in India).
 - `Sales in December`, `4 bills`, `₹19,490`, `₹7,340 more than November` in whole rupees with an up or down arrow (or `less than`, or `Same as November`; the words after the amount never break, so flows match them with `.`); chart month labels `Jul` … `Dec`. **(decided: the full month name, as in the title `Sales in December`; the dashboard API gives `Nov`, so the app maps it)**
-- `Running low`, `All stock` (opens the complete Stock list); rows lowest first: `Coupling sleeve R32`, `₹780 each`, `Out` (`600.25 pcs short` below zero, in red); each row has `Add stock`. Empty: `No items are running low.`
+- `Running low`, `All stock` (opens the complete Stock list); rows lowest first: `Coupling sleeve R32`, `₹780 each`, `Out` (`600.25 pcs short` below zero, in red); tapping a row opens `Change stock` (no `Add stock` label, per the design). Empty: `No items are running low.`
 - `Collect from`, `All dues`; rows: business name, `3 bills` (bills with dues), due `₹9,170 due`.
 - A refresh that fails while figures are shown: `Showing figures from 4:33 pm. Could not reach the server.` with `Retry`; when the server answered with an error, the second part is that error's own sentence (`The server is unavailable. Please try again.` for 503) (the date is added when the figures are from an earlier day).
 - `Recent bills`, `All bills`; rows: business name, `#0030 · <date or time>`, total, status word.
@@ -258,7 +258,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 ## Suppliers (decided; no canvas screen, U4b wording)
 
-- Title `Suppliers`; search placeholder `Name or business`; row: business name, `Narsimha Rao · 98480 11111`.
+- Title `Suppliers`; search placeholder `Name or business`; row: business name, `98480 11111 · Narsimha Rao` (phone first).
 - Button `Add supplier`; sheet `New supplier` / `Edit supplier` with the customer form's fields; `Save supplier`; toast `Supplier saved.`
 - Tapping a supplier opens `Edit supplier`, which has `Delete supplier`; dialog over the sheet `Delete supplier?`, `This supplier leaves the Suppliers list. You cannot undo this.`, `Cancel` (back to the sheet), `Delete` (`confirm-delete-supplier`); toast `Supplier deleted.`
 - A failed delete: one card `Deccan Drill Spares was not deleted. Could not reach the server. Check your connection and try again.` with `Retry`, which sends the delete again.

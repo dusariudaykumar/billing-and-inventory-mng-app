@@ -55,8 +55,8 @@ onFlowStart:
     element: "Getting paid now\\?"
 - assertVisible: "Getting paid now\\?"
 - scrollUntilVisible:
-    element: "Sends the invoice PDF to 98765 43210"
-- assertVisible: "Sends the invoice PDF to 98765 43210"
+    element: "Sends the invoice PDF to 98765.43210"
+- assertVisible: "Sends the invoice PDF to 98765.43210"
 - scrollUntilVisible:
     element: "Print"
 - assertVisible: "Print"

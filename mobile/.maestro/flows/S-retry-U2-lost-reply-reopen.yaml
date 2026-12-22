@@ -12,18 +12,21 @@ onFlowStart:
 - tapOn: "Button bit 38 mm"
 - extendedWaitUntil: { visible: "In stock", timeout: 15000 }
 - tapOn: "Add stock"
-- extendedWaitUntil: { visible: ".*· 6 pcs now", timeout: 15000 }
+- extendedWaitUntil: { visible: "6 pcs in stock now", timeout: 15000 }
 - tapOn: "\\+5"
 - runScript: { file: ../scripts/act.js, env: { ACTION: net-dropreply } }
 - tapOn: "Save"
 - extendedWaitUntil: { visible: "Retry", timeout: 30000 }
 - runScript: { file: ../scripts/act.js, env: { ACTION: net-pass } }
 - tapOn: "Close"
+# The typed +5 is unsaved, so Close asks first.
+- extendedWaitUntil: { visible: "Discard changes\\?", timeout: 5000 }
+- tapOn: { id: "confirm-discard" }
 - extendedWaitUntil: { visible: "In stock", timeout: 5000 }
 - extendedWaitUntil: { visible: "11", timeout: 15000 }
 - takeScreenshot: U2-detail-after-close
 - tapOn: "Add stock"
-- extendedWaitUntil: { visible: ".*· 11 pcs now", timeout: 15000 }
+- extendedWaitUntil: { visible: "11 pcs in stock now", timeout: 15000 }
 - assertVisible: { id: "input-quantity", text: "" }
 - assertNotVisible: "16 pcs"
 - takeScreenshot: U2-reopened-11-empty
@@ -37,4 +40,4 @@ onFlowStart:
 - runScript: { file: ../scripts/act.js, env: { ACTION: assert-stock, NAME: "Button bit 38 mm", QUANTITY: "16" } }
 - assertVisible: "Stock updated."
 - tapOn: "Remove"
-- extendedWaitUntil: { visible: ".*· 16 pcs now", timeout: 15000 }
+- extendedWaitUntil: { visible: "16 pcs in stock now", timeout: 15000 }

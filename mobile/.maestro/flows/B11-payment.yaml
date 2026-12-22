@@ -21,9 +21,7 @@ onFlowStart:
     visible: "Invoice #0011"
     timeout: 10000
 - assertVisible: "Gopal Drilling"
-- assertVisible: "Still due"
-- assertVisible: "₹4,900"
-- assertVisible: "of ₹8,100"
+- assertVisible: "Still due ₹4,900 of.₹8,100"
 - assertVisible: "Full ₹4,900"
 - assertVisible: "How did they pay\\?"
 - assertVisible: "Cash"
@@ -50,7 +48,7 @@ onFlowStart:
     visible: "Payment saved."
     timeout: 15000
 - extendedWaitUntil:
-    visible: "₹3,900 due"
+    visible: "₹3,900.due"
     timeout: 15000
 - runScript:
     file: ../scripts/act.js
@@ -63,7 +61,10 @@ onFlowStart:
 - tapOn: "Full ₹3,900"
 - tapOn: "Cash"
 - assertVisible: "Paid"
-- assertVisible: "Gopal Drilling will still owe ₹4,270 on 2 bills."
+- scrollUntilVisible:
+    element: "Gopal Drilling will still owe ₹4,270 on 2 bills\\."
+    visibilityPercentage: 100
+- assertVisible: "Gopal Drilling will still owe ₹4,270 on 2 bills\\."
 - tapOn: "Save payment"
 - extendedWaitUntil:
     visible: "Payment saved. This bill is paid."

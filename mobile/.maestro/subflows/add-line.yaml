@@ -11,6 +11,8 @@ appId: ${APP_ID}
     visible: "Add ${ITEM}"
     timeout: 10000
 - tapOn: "Add ${ITEM}"
-- extendedWaitUntil:
-    visible: "Find or add an item"
+# The list keeps its scroll after an add, so the emptied box can be above the screen (maestro.md Q1).
+- scrollUntilVisible:
+    element: "Find or add an item"
+    direction: UP
     timeout: 5000

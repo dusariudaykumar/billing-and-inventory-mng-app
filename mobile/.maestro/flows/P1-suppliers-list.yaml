@@ -16,7 +16,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "Hyderabad Rock Tools"
     timeout: 15000
-- assertVisible: "Narsimha Rao · 98480 11111"
+- assertVisible: "98480 11111 · Narsimha Rao"
 - assertVisible: "Deccan Drill Spares"
 - assertVisible: "Vizag Pneumatics"
 - takeScreenshot: P1-suppliers

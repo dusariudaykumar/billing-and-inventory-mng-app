@@ -38,17 +38,23 @@ onFlowStart:
 - assertVisible: "₹2,600"
 # The item screen is a stack screen with no tab bar.
 - back
+# The "Item saved." toast covers the tab bar while it shows.
+- extendedWaitUntil:
+    notVisible: "Item saved\\."
+    timeout: 10000
 - tapOn: "Bills"
 - tapOn: "#0030 · 2 items"
 - extendedWaitUntil:
     visible: "Bill #0030"
     timeout: 15000
 - assertVisible: "Drill rod 4 ft"
-- assertVisible: "₹2,450 × 2.*"
+- assertVisible: "₹2,450.×.2.*"
 - assertNotVisible: "Drill rod 4 feet"
 - back
 - tapOn: "Stock"
 - tapOn: "Search stock"
+# The Stock tab keeps its last search when you come back to it.
+- eraseText: 30
 - inputText: "Hammer"
 - extendedWaitUntil:
     visible: "Hammer oil"
@@ -74,7 +80,9 @@ onFlowStart:
     timeout: 15000
 - takeScreenshot: S5-conflict
 - extendedWaitUntil:
-    visible: "₹450"
+    visible:
+      id: "input-selling-price"
+      text: "450"
     timeout: 15000
 - runScript:
     file: ../scripts/act.js

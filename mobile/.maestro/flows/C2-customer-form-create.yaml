@@ -36,6 +36,12 @@ onFlowStart:
     id: "input-phone"
 - eraseText: 30
 - inputText: "9876501234"
+# The field starts half under the fixed Save bar; scroll it into view as a person would.
+- scrollUntilVisible:
+    element:
+      id: "input-email-optional"
+    visibilityPercentage: 100
+    centerElement: true
 - tapOn:
     id: "input-email-optional"
 - eraseText: 30

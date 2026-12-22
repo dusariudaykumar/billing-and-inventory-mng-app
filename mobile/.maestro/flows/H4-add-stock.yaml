@@ -11,13 +11,12 @@ onFlowStart:
 - scrollUntilVisible:
     element: "Coupling sleeve R32"
     centerElement: true
-- tapOn:
-    text: "Add stock"
-    index: 0
+# The row itself opens Change stock; it has no "Add stock" label.
+- tapOn: "Coupling sleeve R32"
 - extendedWaitUntil:
     visible: "Change stock"
     timeout: 10000
-- assertVisible: ".*· 0 pcs now"
+- assertVisible: "0 pcs in stock now"
 - tapOn: "\\+5"
 - assertVisible: "5 pcs"
 - assertVisible: "after saving"

@@ -49,8 +49,11 @@ onFlowStart:
     timeout: 5000
 - tapOn: "Take payment"
 - extendedWaitUntil:
-    visible: "Invoice #0020 · Gopal Drilling"
+    visible: "Invoice #0020"
     timeout: 15000
+- assertVisible:
+    text: "Gopal Drilling"
+    below: "Invoice #0020"
 - back
 - runScript:
     file: ../scripts/act.js

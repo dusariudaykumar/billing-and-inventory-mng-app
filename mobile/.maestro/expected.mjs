@@ -38,7 +38,7 @@ const storeId = (code) => stores.find((store) => store.code === code)._id;
 const now = Date.now();
 const today = dayOf(now);
 const lines = { TODAY_LONG: `${part(now, { weekday: 'long' })}, ${part(now, { day: 'numeric', month: 'long' })}` };
-lines.TODAY_SHORT = part(now, { day: 'numeric', month: 'short' });
+lines.TODAY_SHORT = part(now, { day: 'numeric', month: 'short' }).replace(/ /g, '.');
 
 for (const [prefix, code] of [['S1', 'SRD-01'], ['S2', 'SRD-02']]) {
   const sales = await api(`/api/sales?storeId=${storeId(code)}&limit=100&sort=invoiceDate`);
@@ -56,13 +56,15 @@ for (const [prefix, code] of [['S1', 'SRD-01'], ['S2', 'SRD-02']]) {
   lines[`${prefix}_MONTH_BILLS`] = billWord(inMonth(month).length);
   lines[`${prefix}_MONTH_TOTAL`] = rupees(sum(inMonth(month)));
   lines[`${prefix}_MONTH_DIFF`] =
-    difference === 0 ? `Same as ${previousName}` : `${rupees(Math.abs(difference))} ${difference > 0 ? 'more' : 'less'} than ${previousName}`;
+    // A pattern: the words after the amount are joined with no-break spaces.
+    difference === 0 ? `Same.as.${previousName}` : `${rupees(Math.abs(difference))} ${difference > 0 ? 'more' : 'less'}.than.${previousName}`;
 
   sales.dayTotals.slice(0, 3).forEach((entry, index) => {
     lines[`${prefix}_DAY${index + 1}_LABEL`] = dayLabel(entry.day, today);
     lines[`${prefix}_DAY${index + 1}_TOTAL`] = rupees(entry.totalAmount);
   });
-  for (const bill of sales.sales) lines[`${prefix}_DATE_${bill.invoiceNumber}`] = part(bill.invoiceDate, { day: 'numeric', month: 'short' });
+  // A pattern, not text: the app may join day and month with a no-break space.
+  for (const bill of sales.sales) lines[`${prefix}_DATE_${bill.invoiceNumber}`] = part(bill.invoiceDate, { day: 'numeric', month: 'short' }).replace(/ /g, '.');
   const last = sales.sales[0];
   lines[`${prefix}_NEXT_INVOICE`] = String(Number(last.invoiceNumber) + 1).padStart(last.invoiceNumber.length, '0');
 }
