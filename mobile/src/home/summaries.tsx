@@ -173,9 +173,10 @@ export function CollectFrom({
                 (customer.invoiceCount === 1 ? ' bill' : ' bills')
               }
               aside={
-                <Text variant='amount' className='text-orange'>
+                <Text variant='amount' className='text-orange text-right'>
                   {money(customer.dueAmount)}
-                  <Text variant='hint'> due</Text>
+                  {/* One unit with its amount, so a long amount moves to its own line whole, at the right. */}
+                  <Text variant='hint'>{'\u00A0due'}</Text>
                 </Text>
               }
             />

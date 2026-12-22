@@ -49,13 +49,23 @@ export function useRequestSheetClose() {
 /** For a field built without FormField: keeps the whole box, message included, above the footer. */
 export function SheetFieldBox({
   className,
+  hasNews,
   children,
 }: {
   className?: string;
+  /** True while the box's last part shows a result the worker must read; it scrolls into view when it appears. */
+  hasNews?: boolean;
   children: ReactNode;
 }) {
   const reveal = useContext(RevealFocusedInput);
   const box = useRef<React.ComponentRef<typeof View>>(null);
+  const revealLatest = useRef(reveal);
+  useLayoutEffect(() => {
+    revealLatest.current = reveal;
+  });
+  useEffect(() => {
+    if (hasNews) revealLatest.current?.(box.current);
+  }, [hasNews]);
   return (
     <View
       ref={box}

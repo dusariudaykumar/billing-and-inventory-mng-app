@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useNavigation } from 'expo-router';
+import { useSegments } from 'expo-router';
 import { Toaster as SonnerToaster, toast } from 'sonner-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useResolveClassNames } from 'uniwind';
@@ -7,6 +7,8 @@ import { motion } from './motion';
 
 // Screens without the tab bar and FAB send toasts here, so they sit low and leave the screen's buttons free.
 export const stackToaster = 'stack';
+// Above the tab bar and the floating button of a tab screen.
+const overTabsOffset = 212;
 
 type ToastOptions = Parameters<typeof toast>[1];
 
@@ -16,7 +18,9 @@ export function Toaster({ id }: { id?: typeof stackToaster }) {
   const title = useResolveClassNames('font-body text-base text-primary-foreground');
   const action = useResolveClassNames('bg-transparent');
   const actionText = useResolveClassNames('font-label text-base text-yellow');
-  const offset = id ? insets.bottom + 16 : 212;
+  // After Back to a tab, a toast raised on a stack screen would sit on the tab bar and swallow its taps.
+  const isTabScreenOnTop = useSegments()[0] === '(tabs)';
+  const offset = id && !isTabScreenOnTop ? insets.bottom + 16 : overTabsOffset;
   // With no height, Android treats the toast as outside the screen and leaves it out of accessibility (TalkBack, tests).
   // A top margin moves only top toasts (a bottom-anchored box ignores it), so they sit under the 60 dp screen header.
   const positioner = {
@@ -65,20 +69,15 @@ export function useToastAfterSheet(open: boolean, toasterId?: typeof stackToaste
 
 // For a sheet that is its own route. Android gives no Modal dismiss callback, and a toast that animates while
 // the sheet's window is destroyed crashes the app in dispatchDraw, so the toast starts after the window is gone.
-// toasterId is for a stack screen under the sheet; over a tab screen the toast keeps clear of the tab bar.
 export function useToastOnUnmount(toasterId?: typeof stackToaster) {
   const pending = useRef<string | null>(null);
-  const navigation = useNavigation();
   useEffect(
     () => () => {
       const message = pending.current;
       if (!message) return;
-      setTimeout(() => {
-        const isTabScreenUnder = navigation.getState()?.routes.at(-1)?.name === '(tabs)';
-        toast(message, { toasterId: isTabScreenUnder ? undefined : toasterId });
-      }, motion.slide);
+      setTimeout(() => toast(message, { toasterId }), motion.slide);
     },
-    [toasterId, navigation]
+    [toasterId]
   );
   return (message: string) => {
     pending.current = message;

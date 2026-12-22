@@ -59,7 +59,6 @@ export default function Bills() {
   }, [search]);
 
   const query = api.useBillPagesInfiniteQuery({ search });
-  useReloadOnReturn(query.refetch);
   const {
     data,
     currentData,
@@ -69,6 +68,7 @@ export default function Bills() {
     refetch,
     fetchNextPage,
   } = query;
+  useReloadOnReturn(refetch, !!requestError);
   const { rows, error: totalError } = useMemo(
     () => groupBills(data?.pages ?? []),
     [data]
@@ -118,6 +118,7 @@ export default function Bills() {
             error={
               currentData && query.fulfilledTimeStamp
                 ? {
+                    status: 'status' in error ? error.status : undefined,
                     message:
                       'Showing bills from ' +
                       shownTime(query.fulfilledTimeStamp) +

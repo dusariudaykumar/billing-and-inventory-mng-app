@@ -59,7 +59,7 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 - A refresh that fails while figures are shown: `Showing figures from 4:33 pm. Could not reach the server.` with `Retry`; when the server answered with an error, the second part is that error's own sentence (`The server is unavailable. Please try again.` for 503) (the date is added when the figures are from an earlier day).
 - `Recent bills`, `All bills`; rows: business name, `#0030 · <date or time>`, total, status word.
 - `All time` **(decided, H7)**: `Revenue` `₹1,59,480`, `Customers` `12`, `Items` `25`, then `Paid` `₹84,200`, `Partly paid` `₹43,750`, `Not paid` `₹31,530`.
-- Button `New bill`.
+- Floating button `New bill`: the label at the top of Home, the plus icon only while Home is scrolled.
 
 ## More
 
@@ -83,7 +83,7 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - Day header: label and day total (`Today` `₹5,740`; `Monday, 14 Dec` `₹5,750`). During a search the total still covers every bill of that day: `All bills today ₹5,740`, `All bills yesterday ₹5,740`, `All bills that day ₹5,750`. The total moves under the label, on the right, when both do not fit; the amount never splits from itself.
 - Row, two lines: business name (up to 2 lines) and total; when the name would wrap badly beside the total (more than 2 lines, a word broken, or one lone word on line 1), the name takes the full width and the total goes under it, on the right; then `#0030 · 2 items` (lines, services included) and the status chip; a partly paid row's chip is `₹1,020 due`. A search that matched the customer's phone shows it after the number: `#0002 · 98765 00001 · 1 item`. The detail drops `· 2 items`, then the phone, whole, when it does not fit.
 - Empty: `No bills yet.` (the floating `New bill` is the one add button); no match: `No bills match your search.` (the X in the box clears it). A bill whose customer was deleted: `Customer deleted` in grey. Offline with bills shown: `Showing bills from <time>. Could not reach the server.` with `Retry`.
-- Button `New bill`.
+- Floating button: the plus icon only; its spoken name is `New bill`.
 
 ## Bill detail
 
@@ -201,7 +201,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - Search placeholder `Search stock`; `Clear search`; no match: `No matching items.`; empty store: `No items in stock yet.` with no button.
 - Row: name at full width on line 1; line 2: price `₹1,650 each` (`₹280 per KG` for KG) on the left, on the right `8 pcs left` (`2.5 KG left`) when under 10 (`Out` at zero, `600.25 pcs short` below zero, in red), else `<qty> <unit>` (`35 L`, `29 KG`).
 - Order: newest first, as the server returns.
-- Button `Add item`.
+- Floating button: the plus icon only; its spoken name is `Add item`.
 
 ## Item detail
 
@@ -232,7 +232,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 - `Total to collect` counts every unpaid bill in the store, also bills of deleted customers, the same as Home's To collect, the web dashboard and the Bills tab. The customer counts (`Owe money` `8`, Home's `8 customers`) count customers who are not deleted. No line under the total says how much of it is from deleted customers. **(decided by the owner, 21 Dec)**
 - Row: business name; `2 bills · last on 13 Nov` (bills with dues on Owe money, all bills on All; last = their latest bill; `last today` / `last yesterday`); right side the due with `due` under it in grey, or `No dues`. No initials. When the name needs a third line beside the amount, the amount moves to a line of its own under the detail. A customer without bills: `No bills yet`.
 - Search placeholder `Name or phone number`; no match `No customers match your search.`; empty Owe money `Nobody owes you money right now.`; empty store `No customers yet.` on both filters (the floating `New customer` is the way to add).
-- Button `New customer`.
+- Floating button: the plus icon only; its spoken name is `New customer`.
 - Refresh failed with a list on screen: `Showing customers from 3:14 pm. Could not reach the server.` with `Retry`.
 
 ## Customer detail

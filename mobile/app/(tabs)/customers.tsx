@@ -62,8 +62,8 @@ export default function Customers() {
     { skip: filter !== 'all' }
   );
   const query = filter === 'due' ? owing : all;
-  useReloadOnReturn(query.refetch);
   const { data, currentData, error, isFetching, isFetchingNextPage } = query;
+  useReloadOnReturn(query.refetch, !!error);
   const { width, fontScale } = useWindowDimensions();
   // A display-size change keeps the screen open; a fresh mount lays the list and search out at the new size at once.
   const layoutKey = width + ' ' + fontScale;
@@ -97,6 +97,7 @@ export default function Customers() {
   const listError =
     error && data && query.fulfilledTimeStamp
       ? {
+          status: 'status' in error ? error.status : undefined,
           message:
             'Showing customers from ' +
             figuresTime(query.fulfilledTimeStamp, indiaDay()) +
@@ -105,7 +106,7 @@ export default function Customers() {
       : error;
 
   return (
-    <TabScreen label='New customer' onPress={() => setSheetOpen(true)}>
+    <TabScreen label='New customer' iconOnly onPress={() => setSheetOpen(true)}>
       <View key={'search ' + layoutKey} className='gap-4 px-5 pt-5 pb-3'>
         {/* With the keyboard up at a large font, the title and total would leave no room for a whole result. */}
         {!keyboardOpen && <Text variant='title'>Customers</Text>}
