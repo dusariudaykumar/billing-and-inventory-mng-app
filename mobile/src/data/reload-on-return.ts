@@ -16,18 +16,26 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Reloads a screen's data when the app comes back while the screen is on top, or when the screen is opened after that. */
-export function useReloadOnReturn(reload: () => void) {
+/**
+ * Reloads a screen's data when the app comes back while the screen is on top, or when the screen is opened after that.
+ * A screen whose last load failed also reloads each time the worker comes back to it, so a past outage does not stay.
+ */
+export function useReloadOnReturn(reload: () => void, hasFailed = false) {
   const focused = useIsFocused();
   const lastReturn = useSyncExternalStore(subscribe, () => returnedAt);
   const reloadedFor = useRef(lastReturn);
+  const wasFocused = useRef(focused);
   const latestReload = useRef(reload);
   useEffect(() => {
     latestReload.current = reload;
   });
   useEffect(() => {
-    if (!focused || reloadedFor.current === lastReturn) return;
-    reloadedFor.current = lastReturn;
-    latestReload.current();
-  }, [focused, lastReturn]);
+    const isBackInView = focused && !wasFocused.current;
+    wasFocused.current = focused;
+    if (!focused) return;
+    if (reloadedFor.current !== lastReturn) {
+      reloadedFor.current = lastReturn;
+      latestReload.current();
+    } else if (isBackInView && hasFailed) latestReload.current();
+  }, [focused, lastReturn, hasFailed]);
 }

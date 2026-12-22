@@ -108,7 +108,7 @@ export default function Stock() {
   }
 
   return (
-    <TabScreen label='Add item' onPress={addItem}>
+    <TabScreen label='Add item' iconOnly onPress={addItem}>
       <View className='gap-3 px-5 pt-5 pb-3'>
         <Text variant='title'>Stock</Text>
         <View className='border-input bg-card flex-row items-center gap-2 rounded-[14px] border pl-3.5'>

@@ -64,6 +64,19 @@ function CustomerBalance({ bill }: { bill: Invoice }) {
     );
   }
   const name = customer.companyName || customer.name;
+  if (!customer.isActive) {
+    return (
+      <Card className='flex-row items-center gap-3 px-4 py-3'>
+        <Tile className='rounded-full'>
+          <Text variant='label'>{initials(name)}</Text>
+        </Tile>
+        <View className='min-w-0 flex-1 gap-0.5'>
+          <Text variant='label'>{name}</Text>
+          <Text variant='hint'>Customer deleted</Text>
+        </View>
+      </Card>
+    );
+  }
   return (
     <Card>
       <Pressable

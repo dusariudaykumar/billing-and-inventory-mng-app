@@ -2,6 +2,8 @@ import { Fragment, useEffect, useState } from 'react';
 import {
   AppState,
   Image,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -106,7 +108,10 @@ export default function Home() {
     refetch();
     today.refetch();
   }
-  useReloadOnReturn(refresh);
+  useReloadOnReturn(refresh, !!loadError);
+  function trackScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    setIsScrolled(event.nativeEvent.contentOffset.y > 8);
+  }
   const hasDues = !!data?.stats.customersWithDuesCount;
   const loadStatus = loadError && 'status' in loadError ? loadError.status : undefined;
   const reason =
@@ -119,7 +124,10 @@ export default function Home() {
       <ScrollView
         contentContainerClassName={cn('gap-4 p-5', fabClearance)}
         scrollEventThrottle={100}
-        onScroll={(event) => setIsScrolled(event.nativeEvent.contentOffset.y > 8)}
+        onScroll={trackScroll}
+        // The throttle can drop the last scroll event, so the button would keep its icon-only shape at the top.
+        onScrollEndDrag={trackScroll}
+        onMomentumScrollEnd={trackScroll}
         refreshControl={
           <RefreshControl
             refreshing={isPulled}
@@ -145,6 +153,7 @@ export default function Home() {
           (shownSince.length ? (
             <ErrorCard
               error={{
+                status: loadStatus,
                 message:
                   'Showing figures from ' +
                   figuresTime(Math.min(...shownSince), day) +

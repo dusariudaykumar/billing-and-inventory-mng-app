@@ -3,6 +3,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { money, splitPaise, wholeRupees } from '@/format';
 import { cn } from '@/lib/utils';
+import { useFontScale } from '@/ui/font-scale';
 
 const heroText = 'text-[44px] leading-[56px]';
 // The smallest size the amount may shrink to; the unseen copy is set at it.
@@ -25,7 +26,8 @@ export function HeroAmount({
   amount: number;
   className?: string;
 }) {
-  const { width, fontScale } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const fontScale = useFontScale();
   const [hasRoomForPaise, setHasRoomForPaise] = useState(true);
   const { rupees, paise } = splitPaise(money(amount));
   const layoutKey = width + ' ' + fontScale;

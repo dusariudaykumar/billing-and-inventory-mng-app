@@ -276,6 +276,8 @@ export function ItemsStep({
   openCustom,
   openNewItem,
   scrollIntoView,
+  revealLines,
+  onLinesRevealed,
 }: {
   draft: Draft;
   mode: BillMode;
@@ -287,8 +289,12 @@ export function ItemsStep({
   openCustom: (kind: CustomLine['kind']) => void;
   openNewItem: () => void;
   scrollIntoView: ScrollIntoView;
+  /** Scrolls the bill's lines into view once, for a bill restored under its notice bar. */
+  revealLines: boolean;
+  onLinesRevealed: () => void;
 }) {
   const searchBox = useRef<React.ComponentRef<typeof View>>(null);
+  const billLinesBox = useRef<React.ComponentRef<typeof View>>(null);
   const firstMatch = useRef<React.ComponentRef<typeof View>>(null);
   const lineKeys = draft.lines.map((line) => line.key).join('|');
   const [seenLines, setSeenLines] = useState<{
@@ -333,6 +339,16 @@ export function ItemsStep({
     return () => clearTimeout(timer);
   }, [firstMatchId, latestScroll]);
 
+  const latestLinesRevealed = useLatest(onLinesRevealed);
+  useEffect(() => {
+    if (!revealLines) return;
+    const timer = setTimeout(() => {
+      if (billLinesBox.current) latestScroll.current(billLinesBox.current, billLinesBox.current);
+      latestLinesRevealed.current();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [revealLines, latestScroll, latestLinesRevealed]);
+
   function setLine(key: string, change: (line: Line) => Line) {
     update((current) => ({
       ...current,
@@ -353,7 +369,7 @@ export function ItemsStep({
   }
 
   const billLines = (
-    <View key='bill' className='gap-3.5 px-5'>
+    <View key='bill' ref={billLinesBox} collapsable={false} className='gap-3.5 px-5'>
       <View className='flex-row items-center justify-between gap-2'>
         <Text variant='label'>On this bill</Text>
         {draft.lines.length > 0 && (

@@ -173,8 +173,9 @@ export function CollectFrom({
                 (customer.invoiceCount === 1 ? ' bill' : ' bills')
               }
               aside={
-                <Text variant='amount' className='text-orange'>
+                <Text variant='amount' className='text-orange text-right'>
                   {money(customer.dueAmount)}
+                  {/* Right-aligned, so a wrapped "due" stays under the amount at the right end. */}
                   <Text variant='hint'> due</Text>
                 </Text>
               }

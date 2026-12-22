@@ -130,8 +130,10 @@ function customerPages(filter: DueFilter) {
   };
 }
 
-type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> &
-  (
+// The key makes a resend of the same edit safe: the server answers it as already saved.
+export type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> & {
+  clientRequestId: string;
+} & (
     | Pick<InvoiceInput, 'items' | 'totalAmount'>
     | { items?: never; totalAmount?: number }
   );

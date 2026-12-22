@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, View } from 'react-native';
+import { Keyboard } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -213,28 +213,23 @@ export function ItemSheet({
         {...wrappingField}
         sheet
       />
-      <View className='flex-row items-start gap-3'>
-        <View className='flex-1'>
-          <FormField
-            control={form.control}
-            name='sellingPrice'
-            label='Selling price'
-            prefix='₹'
-            keyboardType='decimal-pad'
-            sheet
-          />
-        </View>
-        <View className='flex-1'>
-          <FormField
-            control={form.control}
-            name='purchasePrice'
-            label='Buying price'
-            prefix='₹'
-            keyboardType='decimal-pad'
-            sheet
-          />
-        </View>
-      </View>
+      {/* One price per row, so a crore price shows whole at a large font. */}
+      <FormField
+        control={form.control}
+        name='sellingPrice'
+        label='Selling price'
+        prefix='₹'
+        keyboardType='decimal-pad'
+        sheet
+      />
+      <FormField
+        control={form.control}
+        name='purchasePrice'
+        label='Buying price'
+        prefix='₹'
+        keyboardType='decimal-pad'
+        sheet
+      />
       {pricesValid ? (
         <Text
           variant='hint'

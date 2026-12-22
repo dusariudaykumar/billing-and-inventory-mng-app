@@ -7,11 +7,11 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { isChangedElsewhere } from '@/data/api-error';
-import { claimErrorSignal, isNewFailure } from './error-signal';
+import { claimErrorSignal, isNewFailure, type Failure } from './error-signal';
 
-/** The one error vibration of a failure; error cards that show the same message soon after stay silent. */
-export function signalFailure(message: string) {
-  if (claimErrorSignal(message, Date.now()))
+/** The one error vibration of an outage; error cards that show it soon after stay silent. */
+function signalFailure(failure: Failure) {
+  if (claimErrorSignal(failure, Date.now()))
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 }
 
@@ -29,7 +29,8 @@ export function ErrorCard({
   retry,
   isAutomatic,
 }: {
-  error: { message?: string; code?: string };
+  /** Keep the request's status when the message is rewritten, so one outage vibrates once. */
+  error: { status?: unknown; message?: string; code?: string };
   // Leave out for a refusal that the same request would only get again.
   retry?: () => void;
   /** For work the worker did not start, such as a background check: it vibrates only when Retry fails again. */
@@ -51,7 +52,7 @@ export function ErrorCard({
     retried.current = false;
     if (!isNew || !isInView || (isAutomatic && !wasRetried)) return;
     if (wasRetried) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    else signalFailure(message);
+    else signalFailure({ status: error.status, message });
   }, [error, message, isInView, isAutomatic]);
   return (
     <View className='bg-rose flex-row items-center gap-3 rounded-2xl p-3.5'>
