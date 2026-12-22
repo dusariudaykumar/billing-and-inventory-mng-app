@@ -295,7 +295,7 @@ const InvoiceTemplate: React.FC = () => {
             <div className='flex flex-col justify-between gap-2 group-data-[print=true]:!flex-row group-data-[print=true]:!gap-0 sm:flex-row sm:gap-0'>
               <div className='flex flex-1'>
                 <span className='whitespace-nowrap pr-2'>Vehicle No.</span>
-                <span className='flex-1 truncate border-b border-gray-300'>
+                <span className='min-w-0 flex-1 break-words border-b border-gray-300'>
                   {data?.vehicleNumber || '---'}
                 </span>
               </div>

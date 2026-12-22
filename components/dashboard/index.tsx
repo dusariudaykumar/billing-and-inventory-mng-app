@@ -263,7 +263,7 @@ const Dashboard = () => {
                     </div>
                     <div className='col-span-1 flex items-center gap-1.5 md:gap-2'>
                       <Phone className='text-muted-foreground h-3 w-3 shrink-0 md:h-4 md:w-4' />
-                      <span className='truncate text-xs md:text-sm'>
+                      <span className='min-w-0 break-words text-xs md:text-sm'>
                         {customer.contactInfo.phone}
                       </span>
                     </div>
@@ -426,7 +426,7 @@ const Dashboard = () => {
                         </AvatarFallback>
                       </Avatar>
                       <div className='min-w-0 flex-1'>
-                        <p className='truncate text-sm font-semibold sm:font-medium md:text-base'>
+                        <p className='break-words text-sm font-semibold sm:font-medium md:text-base'>
                           {sale.customerInfo?.name || 'Unknown'}
                         </p>
                         <div className='text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:mt-0'>
@@ -441,8 +441,8 @@ const Dashboard = () => {
                         </div>
                       </div>
                     </div>
-                    <div className='mt-3 flex items-center justify-between gap-3 border-t pt-3 sm:mt-0 sm:flex-col sm:items-end sm:border-0 sm:pt-0'>
-                      <p className='text-base font-semibold sm:text-sm sm:font-medium md:text-base'>
+                    <div className='mt-3 flex items-center justify-between gap-3 border-t pt-3 sm:mt-0 sm:shrink-0 sm:flex-col sm:items-end sm:border-0 sm:pl-3 sm:pt-0'>
+                      <p className='whitespace-nowrap text-base font-semibold tabular-nums sm:text-sm sm:font-medium md:text-base'>
                         {currencyFormat(sale.totalAmount)}
                       </p>
                       <Badge
@@ -528,11 +528,11 @@ const Dashboard = () => {
             {/* Desktop Table Layout */}
             <div className='hidden overflow-x-auto rounded-md border md:block'>
               {/* Custom Table Header */}
-              <div className='bg-muted/50 grid grid-cols-4 border-b px-4 py-3 text-sm font-medium'>
-                <div className='col-span-1'>Item</div>
-                <div className='col-span-1'>Unit</div>
-                <div className='col-span-1 text-right'>Quantity</div>
-                <div className='col-span-1 text-right'>Price</div>
+              <div className='bg-muted/50 grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-4 border-b px-4 py-3 text-sm font-medium'>
+                <div>Item</div>
+                <div>Unit</div>
+                <div className='text-right'>Quantity</div>
+                <div className='text-right'>Price</div>
               </div>
 
               {/* Table Body */}
@@ -545,18 +545,16 @@ const Dashboard = () => {
                   lowStockItems.map((item) => (
                     <div
                       key={item._id}
-                      className='hover:bg-muted/10 grid grid-cols-4 px-4 py-3'
+                      className='hover:bg-muted/10 grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-4 px-4 py-3'
                     >
-                      <div className='col-span-1 truncate text-sm font-medium'>
+                      <div className='min-w-0 break-words text-sm font-medium'>
                         {item.name}
                       </div>
-                      <div className='col-span-1 truncate text-sm'>
-                        {item.units}
-                      </div>
-                      <div className='col-span-1 flex justify-end'>
+                      <div className='text-sm'>{item.units}</div>
+                      <div className='flex items-start justify-end'>
                         <Badge
                           variant='outline'
-                          className={`text-sm ${
+                          className={`whitespace-nowrap text-sm ${
                             item.quantity < 3
                               ? 'border-red-200 bg-red-100 text-red-800'
                               : 'border-yellow-200 bg-yellow-100 text-yellow-800'
@@ -565,7 +563,7 @@ const Dashboard = () => {
                           {formatStockLeft(item.quantity, item.units)}
                         </Badge>
                       </div>
-                      <div className='col-span-1 text-right text-sm'>
+                      <div className='whitespace-nowrap text-right text-sm'>
                         {currencyFormat(item.sellingPrice)}
                       </div>
                     </div>
