@@ -25,6 +25,7 @@ import { useReloadOnReturn } from '@/data/reload-on-return';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
+import { useToastAboveControl } from '@/ui/toaster';
 import { useFontScale } from '@/ui/font-scale';
 
 function goBack() {
@@ -42,6 +43,7 @@ export default function BillDetail() {
     isFetching,
   } = api.useInvoiceQuery(id);
   const isLargeText = useFontScale() >= 1.4;
+  const placeToastAbove = useToastAboveControl();
   useReloadOnReturn(refetch);
   const [confirm, setConfirm] = useState(false);
   const [remove, deletion] = api.useDeleteInvoiceMutation();
@@ -96,7 +98,7 @@ export default function BillDetail() {
         >
           <Icon as={ArrowLeft} size={22} />
         </Button>
-        <Text variant='label' numberOfLines={1} className='flex-1 text-center'>
+        <Text variant='label' className='min-w-0 flex-1 text-center'>
           {bill ? 'Bill #' + bill.invoiceNumber : 'Bill'}
         </Text>
         {bill && (
@@ -175,7 +177,10 @@ export default function BillDetail() {
       {bill && (
         <>
           {/* One row at every text size: at large text the icons give their room to the labels. */}
-          <View className='bg-card flex-row items-center gap-3 px-5 py-3'>
+          <View
+            onLayout={placeToastAbove}
+            className='bg-card flex-row items-center gap-3 px-5 py-3'
+          >
             <Button
               onPress={send}
               className={cn(

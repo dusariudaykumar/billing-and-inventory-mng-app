@@ -126,10 +126,11 @@ export function groupIndian(text: string) {
   return head + ',' + whole.slice(-3) + fraction;
 }
 
-/** The text a rupee field shows after a keystroke: grouped, or the text before it when the keystroke adds a third decimal. */
+/** The text a rupee field shows after a keystroke: grouped, or the text before it when the keystroke adds a second point or a third decimal. */
 export function rupeesTyped(typed: string, before: string) {
-  const fraction = /\.(\d*)$/.exec(typed.replace(/,/g, ''))?.[1] ?? '';
-  return fraction.length > rupeeDecimals ? before : groupIndian(typed);
+  const [, fraction, ...extraPoints] = typed.replace(/,/g, '').split('.');
+  const isRefused = extraPoints.length > 0 || (fraction?.length ?? 0) > rupeeDecimals;
+  return isRefused ? before : groupIndian(typed);
 }
 
 /** Paise as the text a rupee field starts with: 125000 as "1250", 125050 as "1250.50". */
