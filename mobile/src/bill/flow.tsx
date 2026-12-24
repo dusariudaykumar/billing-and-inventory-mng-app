@@ -151,7 +151,6 @@ function useInvoiceNumber(draft: Draft, mode: BillMode) {
       },
     }),
     refetch: usesNextNumber ? next.refetch : undefined,
-    isFetching: next.isFetching,
   };
 }
 
@@ -780,11 +779,13 @@ export function BillFlow({
               )}
             </Animated.View>
             {step === 2 && invoiceNumber.error && invoiceNumber.refetch && (
-              <ErrorCard
-                error={invoiceNumber.error}
-                retry={invoiceNumber.refetch}
-                isRetrying={invoiceNumber.isFetching}
-              />
+              <View className='px-5'>
+                <ErrorCard
+                  error={invoiceNumber.error}
+                  retry={invoiceNumber.refetch}
+                  isRetrying={invoiceNumber.loading}
+                />
+              </View>
             )}
             {/* The customer step shows the deleted-customer sentence at its top, in view; not again under the list. */}
             {problem && problem !== deletedCustomerNotice && (
