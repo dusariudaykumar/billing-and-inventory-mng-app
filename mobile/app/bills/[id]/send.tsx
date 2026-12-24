@@ -65,7 +65,11 @@ export default function SendInvoice() {
       </View>
       <View className='flex-1 gap-3 px-4'>
         {invoice.error && (
-          <ErrorCard error={invoice.error} retry={invoice.refetch} />
+          <ErrorCard
+            error={invoice.error}
+            retry={invoice.refetch}
+            isRetrying={invoice.isFetching}
+          />
         )}
         {!html && !invoice.error && <SkeletonRows count={4} />}
         {html && (

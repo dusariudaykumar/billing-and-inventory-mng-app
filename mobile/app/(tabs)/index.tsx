@@ -111,7 +111,8 @@ export default function Home() {
   const [isScrolled, setIsScrolled] = useState(false);
   // Only a pull shows the spinner; a reload on return would cover whatever row is in view.
   const [isPulled, setIsPulled] = useState(false);
-  if (isPulled && !isFetching && !today.isFetching) setIsPulled(false);
+  const isRefreshing = isFetching || today.isFetching;
+  if (isPulled && !isRefreshing) setIsPulled(false);
   function refresh() {
     refetch();
     today.refetch();
@@ -169,9 +170,14 @@ export default function Home() {
                   reason,
               }}
               retry={refresh}
+              isRetrying={isRefreshing}
             />
           ) : (
-            <ErrorCard error={loadError} retry={refresh} />
+            <ErrorCard
+              error={loadError}
+              retry={refresh}
+              isRetrying={isRefreshing}
+            />
           ))}
         {isLoading && <SkeletonRows />}
         {data && (
