@@ -4,6 +4,62 @@ Use Node 22.13 or later in the Node 22 series, JDK 17 and the Android SDK. Set `
 
 Run `npm ci` here, then `npx tsc --noEmit` to check the app. The web project has its own dependencies and build.
 
+## Test the app like a user
+
+Use the app yourself: look at the screen, decide what to do, tap, and check the result. [agent-device](https://github.com/callstack/agent-device) gives an agent the screen as a short text list, and each tap returns what changed. The Maestro flows in [`.maestro`](.maestro/README.md) replay fixed steps, so run them only as an extra check before a release.
+
+The test tools are not in this repo. Give every session its own names and ports, so that sessions do not share a phone or a database.
+
+1. Install agent-device once per machine: `npm i -g agent-device@0.22.12`.
+2. Start a phone, a server with test data, and the app. Run `npm ci` in this directory first. `<worktree>` is the root of the repo, not `mobile`.
+
+   ```sh
+   T=<folder with the test tools>
+   export AGENT_DEVICE_SESSION=<name>
+   . $T/env.sh
+   $T/redroid-up.sh <phone-name> <adb-port>
+   $T/backend-up.sh <git-ref> <mongo-port> <server-port>
+   node $T/seed.mjs http://127.0.0.1:<server-port> mongo-<server-port>
+   $T/dev-loop.sh <adb-port> <metro-port> <worktree> <server-port>
+   ```
+
+   Repeat the first three lines in every new shell. `seed.mjs` prints the test sign-in. `dev-loop.sh` prints the Metro PID, which you need in step 4. It opens a debug app that loads its JavaScript from your worktree, so a saved change shows on the phone without an APK build.
+
+3. Open the app and use it. Copy each `@e` reference exactly as the last output printed it, including a suffix such as `-s224246`.
+
+   ```sh
+   agent-device open in.srd.billing.test.dev --platform android --serial 127.0.0.1:<adb-port>
+   agent-device press @e21-s224246 --settle                         # tap, then print what changed
+   agent-device press @e21-s224246 --count 2 --interval-ms 80       # tap twice
+   agent-device fill @e10-s224246 "20" --settle                     # replace the text in a field
+   agent-device type "12.345" --delay-ms 150                        # type key by key in the focused field
+   agent-device scroll down --settle
+   agent-device back --system --settle                              # the Android back button
+   agent-device snapshot -i                                         # list what is on the screen
+   agent-device screenshot <file>.png
+   ```
+
+4. Stop everything you started.
+
+   ```sh
+   agent-device close
+   $T/dev-loop-stop.sh <metro-pid>
+   $T/backend-down.sh <server-port>
+   $T/redroid-down.sh <phone-name>
+   ```
+
+While you test:
+
+- Go beyond the expected path. Enter wrong amounts, go back halfway, tap twice, and use long names.
+- Look at a screenshot of every screen you judge. The text list does not show layout, colours, or text that is cut off.
+- If a tap prints `+0 -0`, or a button on the screenshot is not in the list, run `agent-device snapshot --raw`.
+- Test odd amounts with `type`, because `fill` can skip the checks that run on each key.
+- To press the back arrow of the app, use its `@e` reference. The label `Back` also matches the Android navigation bar.
+- Before `agent-device keyboard dismiss`, check with `agent-device keyboard status` that the keyboard is open.
+- The box "Open debugger to view warnings." belongs to the debug app. It is not a fault.
+- Close the agent-device session before you run Maestro or `uiautomator dump`. Only one tool at a time can read the screen.
+- Build a test APK only for the final check. An APK build slows every other session on the machine.
+
 ## Test APK
 
 Start the local web server on port 3202. Connect the Android device with adb and run these commands in this directory.
