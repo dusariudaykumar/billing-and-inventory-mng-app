@@ -16,6 +16,8 @@ const {
 const nextConfig = {
   // reactStrictMode: true,
   swcMinify: true,
+  // The website does not use tests/, so its build does not type-check them; `npm run typecheck` does.
+  typescript: { tsconfigPath: 'tsconfig.build.json' },
   productionBrowserSourceMaps: true,
   webpack: (config) => {
     config.devtool = 'source-map';
