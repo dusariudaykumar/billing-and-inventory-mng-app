@@ -222,7 +222,11 @@ export function StockView({
             )}
             {stock.error && (
               <View className='px-5'>
-                <ErrorCard error={stock.error} retry={stock.refetch} />
+                <ErrorCard
+                  error={stock.error}
+                  retry={stock.refetch}
+                  isRetrying={stock.isFetching}
+                />
               </View>
             )}
           </View>

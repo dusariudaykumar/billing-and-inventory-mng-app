@@ -203,7 +203,7 @@ const LineRow = memo(function LineRow({
   );
 });
 
-// Android redraws every mounted row on each scrolled frame, so a long bill scrolled slowly.
+// Android redraws every mounted row on each scrolled frame, which makes a long bill scroll slowly.
 // Off-screen rows are left out only when every view from the ScrollView down to the rows asks for it.
 function OnlyVisibleDrawn(props: ViewProps) {
   return <View removeClippedSubviews collapsable={false} {...props} />;

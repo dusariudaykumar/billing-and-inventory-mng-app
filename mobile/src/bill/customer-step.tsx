@@ -149,7 +149,13 @@ export function CustomerStep({
           {query ? 'Customers matching “' + query + '”' : 'Recent customers'}
         </Text>
       )}
-      {list.error && <ErrorCard error={list.error} retry={list.refetch} />}
+      {list.error && (
+        <ErrorCard
+          error={list.error}
+          retry={list.refetch}
+          isRetrying={list.isFetching}
+        />
+      )}
       {list.isFetching && !list.currentData && <SkeletonRows count={4} />}
       {list.currentData && rows.length === 0 && (
         <EmptyState

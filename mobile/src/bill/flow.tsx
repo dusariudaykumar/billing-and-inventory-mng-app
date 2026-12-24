@@ -151,6 +151,7 @@ function useInvoiceNumber(draft: Draft, mode: BillMode) {
       },
     }),
     refetch: usesNextNumber ? next.refetch : undefined,
+    isFetching: next.isFetching,
   };
 }
 
@@ -782,6 +783,7 @@ export function BillFlow({
               <ErrorCard
                 error={invoiceNumber.error}
                 retry={invoiceNumber.refetch}
+                isRetrying={invoiceNumber.isFetching}
               />
             )}
             {/* The customer step shows the deleted-customer sentence at its top, in view; not again under the list. */}
