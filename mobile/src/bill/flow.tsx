@@ -8,7 +8,6 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import Animated, {
-  FadeIn,
   SlideInLeft,
   SlideInRight,
 } from 'react-native-reanimated';
@@ -730,10 +729,10 @@ export function BillFlow({
               key={step}
               removeClippedSubviews={step === 0}
               collapsable={false}
-              // The bill does not slide: Android drops rows that start off to the side and may never bring them back.
-              entering={(step === 0 ? FadeIn : Entering).duration(
-                motion.progress
-              )}
+              // The bill has no entrance: a slide makes Android leave out its rows, which start off screen.
+              entering={
+                step === 0 ? undefined : Entering.duration(motion.progress)
+              }
             >
               {step === 0 && (
                 <BillView
