@@ -1,22 +1,44 @@
-import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
-import { api } from './api';
+// No imports: the unit tests run this file directly in Node.
 
-type ApiStore = {
-  getState: () => Parameters<typeof api.util.selectInvalidatedBy>[0];
-  dispatch: ThunkDispatch<ReturnType<ApiStore['getState']>, unknown, UnknownAction>;
-};
+const tickMs = 5000;
+const ticksBeforeCheck = [1, 2, 4, 8];
+const longestWaitTicks = 12;
 
-/** While a query is failed for want of a server, asks every 5 s; the first answer reloads every 'Offline' query. */
-export function startOfflineCheck(store: ApiStore) {
-  const timer = setInterval(() => {
-    const failed = api.util.selectInvalidatedBy(store.getState(), ['Offline']);
-    if (failed.length === 0) return;
-    void store.dispatch(
-      api.endpoints.connection.initiate(undefined, {
-        subscribe: false,
-        forceRefetch: true,
-      })
-    );
-  }, 5000);
+/** 'loading' means that a query which failed for want of a server is already being sent again. */
+export type Outage = 'none' | 'loading' | 'failed';
+
+export function describeOutage(failedQueryStatuses: unknown[]): Outage {
+  if (failedQueryStatuses.length === 0) return 'none';
+  return failedQueryStatuses.includes('pending') ? 'loading' : 'failed';
+}
+
+/** During an outage, asks the server after 5, 10, 20, 40 and then every 60 s; the waits count only while nothing loads. */
+export function startOfflineCheck({
+  readOutage,
+  askServer,
+}: {
+  readOutage: () => Outage;
+  askServer: () => PromiseLike<unknown>;
+}) {
+  let checksSent = 0;
+  let ticksWaited = 0;
+  let isAsking = false;
+  const timer = setInterval(async () => {
+    const outage = readOutage();
+    if (outage === 'none') {
+      checksSent = 0;
+      ticksWaited = 0;
+      return;
+    }
+    if (outage === 'loading' || isAsking) return;
+    ticksWaited += 1;
+    const ticksNeeded = ticksBeforeCheck[checksSent] ?? longestWaitTicks;
+    if (ticksWaited < ticksNeeded) return;
+    checksSent += 1;
+    ticksWaited = 0;
+    isAsking = true;
+    await askServer();
+    isAsking = false;
+  }, tickMs);
   return () => clearInterval(timer);
 }

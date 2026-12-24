@@ -4,7 +4,7 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { Provider } from 'react-redux';
 import { api } from './api';
-import { startOfflineCheck } from './offline-check';
+import { describeOutage, startOfflineCheck } from './offline-check';
 import { markReturnToApp } from './reload-on-return';
 import { cache, isCurrent, useSession, type Session } from './session';
 
@@ -28,9 +28,19 @@ function firstPage(value: unknown) {
   return { pages: pages.slice(0, 1), pageParams: pageParams.slice(0, 1) };
 }
 
+type ApiState = Parameters<typeof api.util.selectInvalidatedBy>[0];
+
+function readOutage(state: ApiState) {
+  return describeOutage(
+    api.util
+      .selectInvalidatedBy(state, ['Offline'])
+      .map(({ queryCacheKey }) => state.api.queries[queryCacheKey]?.status)
+  );
+}
+
 function createStore(session: Session | null) {
   const persist: Middleware =
-    ({ dispatch }) =>
+    ({ dispatch, getState }) =>
     (next) =>
     (action) => {
       const result = next(action);
@@ -40,7 +50,9 @@ function createStore(session: Session | null) {
         endpointName: string;
         originalArgs?: { page?: number; search?: string };
       };
-      dispatch(api.util.invalidateTags(['Offline']));
+      // While one of them loads, RTK Query would hold this back and send that one again the moment it fails.
+      if (readOutage(getState()) === 'failed')
+        dispatch(api.util.invalidateTags(['Offline']));
       if (
         cachedQueries.has(endpointName) &&
         !originalArgs?.search &&
@@ -75,15 +87,28 @@ function createStore(session: Session | null) {
   return store;
 }
 
+function watchForOutages(store: ReturnType<typeof createStore>) {
+  return startOfflineCheck({
+    readOutage: () => readOutage(store.getState()),
+    askServer: () =>
+      store.dispatch(
+        api.endpoints.connection.initiate(undefined, {
+          subscribe: false,
+          forceRefetch: true,
+        })
+      ),
+  });
+}
+
 export function DataProvider({ children }: { children: ReactNode }) {
   const session = useSession();
   const store = useMemo(() => createStore(session), [session]);
   useEffect(() => {
     let stopOfflineCheck =
-      AppState.currentState === 'background' ? null : startOfflineCheck(store);
+      AppState.currentState === 'background' ? null : watchForOutages(store);
     const subscription = AppState.addEventListener('change', (state) => {
       stopOfflineCheck?.();
-      stopOfflineCheck = state === 'active' ? startOfflineCheck(store) : null;
+      stopOfflineCheck = state === 'active' ? watchForOutages(store) : null;
       if (state === 'active') markReturnToApp();
     });
     return () => {
