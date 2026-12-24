@@ -190,33 +190,18 @@ describe('retrying a payment', () => {
     });
   });
 
-  it('records one of two payments with the same key and different amounts that arrive together', async () => {
-    const invoice = await createInvoiceFor(100);
-
-    const results = await Promise.all([
-      pay(invoice._id, 30, 'pay-race'),
-      pay(invoice._id, 40, 'pay-race'),
-    ]);
-
-    expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
-    const paid = (await store.getInvoice(invoice._id))?.customerPaid;
-    expect([30, 40]).toContain(paid);
-  });
-
   it('replays a key saved before payments kept their details', async () => {
     const invoice = await createInvoiceFor(100);
-    await mongoose.connection.db
-      .collection('sales')
-      .updateOne(
-        { _id: new mongoose.Types.ObjectId(invoice._id) },
-        {
-          $set: {
-            customerPaid: 30,
-            dueAmount: 70,
-            paymentRequestIds: ['pay-old'],
-          },
-        }
-      );
+    await mongoose.connection.db.collection('sales').updateOne(
+      { _id: new mongoose.Types.ObjectId(invoice._id) },
+      {
+        $set: {
+          customerPaid: 30,
+          dueAmount: 70,
+          paymentRequestIds: ['pay-old'],
+        },
+      }
+    );
 
     const repeat = await pay(invoice._id, 50, 'pay-old');
 

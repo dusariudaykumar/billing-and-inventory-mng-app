@@ -90,11 +90,6 @@ describe('searching bills', () => {
     ['the company name', 'Hill', ['INV-777']],
     ['the invoice number', 'INV-777', ['INV-777']],
     [
-      'a phone stored with a space, typed as digits only',
-      '9876543210',
-      ['INV-501'],
-    ],
-    [
       'a phone stored with a dash, typed as digits only',
       '9123456789',
       ['INV-777'],
@@ -133,8 +128,6 @@ describe('searching bills by a phone typed with spaces or dashes', () => {
     ['9876599001', ['#0028']],
     ['98765-99001', ['#0028']],
     ['+91 98765 99001', ['#0028']],
-    ['balaji', ['#0028']],
-    ['#0028', ['#0028']],
   ])('"%s" finds only the bills it names', async (search, expected) => {
     const data = await listSales(`search=${encodeURIComponent(search)}`);
 

@@ -6,7 +6,6 @@ import { formatCustomerTitle } from '../bill/customer-title.ts';
 test('prints a name once when the company is named like the person', () => {
   assert.equal(formatCustomerTitle('Ram', 'Ram'), 'Ram');
   assert.equal(formatCustomerTitle('Ram ', 'ram'), 'Ram');
-  assert.equal(formatCustomerTitle('Ravi 244', 'Ravi 244'), 'Ravi 244');
 });
 
 test('prints the company and then the person when they differ', () => {

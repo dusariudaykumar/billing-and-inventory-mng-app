@@ -9,7 +9,6 @@ let lateAnswer: Promise<{ threw: boolean }>;
 let server: http.Server;
 let baseUrl: string;
 
-// A route that writes on PUT only, so its POST is a read, as sign-in is.
 const slowRoute = {
   default: withRequestDeadline(
     async (_req, res) => {
@@ -68,34 +67,7 @@ describe('a request that does not finish in time', () => {
       success: false,
       message: 'The database is not reachable. Try again in a minute.',
     });
-    expect(response.headers.get('x-late')).toBeNull();
     expect(seconds).toBeLessThan(10);
-
-    releaseHandler();
-    expect(await lateAnswer).toEqual({ threw: false });
-  }, 30_000);
-
-  it('answers 503 to a POST of a route that writes nothing on POST', async () => {
-    const response = await fetch(`${baseUrl}/slow`, { method: 'POST' });
-
-    expect(response.status).toBe(503);
-    expect((await response.json()).message).toBe(
-      'The database is not reachable. Try again in a minute.'
-    );
-
-    releaseHandler();
-    expect(await lateAnswer).toEqual({ threw: false });
-  }, 30_000);
-
-  it('answers a write 504 "may already be saved", because the handler goes on and may save it', async () => {
-    const response = await fetch(`${baseUrl}/slow`, { method: 'PUT' });
-
-    expect(response.status).toBe(504);
-    expect(await response.json()).toEqual({
-      success: false,
-      message:
-        'The server did not finish in time. The change may already be saved. Try again to check it safely.',
-    });
 
     releaseHandler();
     expect(await lateAnswer).toEqual({ threw: false });

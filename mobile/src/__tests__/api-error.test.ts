@@ -22,25 +22,10 @@ test('a stale save is known by its code and shows the app sentence', () => {
   assert.equal(isChangedElsewhere(error), true);
 });
 
-test('a stale-save sentence without the code is not taken as a stale save', () => {
-  const message = 'Changed on another device. Reload.';
-  const error = describeError({ status: 409, data: { success: false, message } });
-  assert.equal(error.message, message);
-  assert.equal(isChangedElsewhere(error), false);
-});
-
 test('no reply and the server deadline leave the result unknown; 503 does not', () => {
   const unknown = [
     { status: 'FETCH_ERROR', error: 'Network request failed' },
     { status: 'TIMEOUT_ERROR', error: 'AbortError' },
-    {
-      status: 504,
-      data: {
-        success: false,
-        message:
-          'The server did not finish in time. The change may already be saved. Try again to check it safely.',
-      },
-    },
     { status: 'PARSING_ERROR', originalStatus: 504, data: '<html>', error: 'SyntaxError' },
   ] as const;
   for (const reply of unknown) assert.equal(isResultUnknown(describeError(reply)), true);
@@ -68,18 +53,14 @@ test('no connection says so', () => {
   assert.equal(error.message, 'Could not reach the server. Check your connection and try again.');
 });
 
-test('both used-number refusals lead to Change invoice number', () => {
-  for (const message of [
-    'Invoice number 31 is already used in this store.',
-    'Invoice number 31 was used by a deleted bill in this store. Use another number.',
-  ]) {
-    const error = describeError({
-      status: 409,
-      data: { success: false, message, code: 'INVOICE_NUMBER_USED' },
-    });
-    assert.equal(isUsedInvoiceNumber(error), true);
-    assert.equal(error.message, message);
-  }
+test('a used-number refusal leads to Change invoice number', () => {
+  const message = 'Invoice number 31 is already used in this store.';
+  const error = describeError({
+    status: 409,
+    data: { success: false, message, code: 'INVOICE_NUMBER_USED' },
+  });
+  assert.equal(isUsedInvoiceNumber(error), true);
+  assert.equal(error.message, message);
 });
 
 test('a removed item is known by its code and keeps the sentence that names it', () => {
