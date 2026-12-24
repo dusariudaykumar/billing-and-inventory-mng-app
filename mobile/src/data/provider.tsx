@@ -4,6 +4,7 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { Provider } from 'react-redux';
 import { api } from './api';
+import { startOfflineCheck } from './offline-check';
 import { markReturnToApp } from './reload-on-return';
 import { cache, isCurrent, useSession, type Session } from './session';
 
@@ -78,10 +79,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const session = useSession();
   const store = useMemo(() => createStore(session), [session]);
   useEffect(() => {
+    let stopOfflineCheck =
+      AppState.currentState === 'background' ? null : startOfflineCheck(store);
     const subscription = AppState.addEventListener('change', (state) => {
+      stopOfflineCheck?.();
+      stopOfflineCheck = state === 'active' ? startOfflineCheck(store) : null;
       if (state === 'active') markReturnToApp();
     });
     return () => {
+      stopOfflineCheck?.();
       subscription.remove();
       store.dispatch(api.util.resetApiState());
     };

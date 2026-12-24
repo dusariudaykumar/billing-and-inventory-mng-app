@@ -78,6 +78,7 @@ export const invoiceTags = [...saleTags, 'Inventory'] as const;
 const itemTags = ['Inventory', 'Dashboard'] as const;
 type DataTag =
   | (typeof invoiceTags)[number]
+  | 'Suppliers'
   | { type: (typeof invoiceTags)[number]; id: string };
 // Lists carry this id, so a new bill reloads them without reloading every open bill or customer.
 const billLists = { type: 'Sales', id: 'LIST' } as const;
@@ -107,7 +108,7 @@ function customerPages(filter: DueFilter) {
         limit: 25,
       },
     }),
-    providesTags: [customerLists],
+    providesTags: queryTags(customerLists),
   };
 }
 
@@ -147,6 +148,11 @@ export const api = createApi({
     stores: build.query<Store[], void>({
       query: () => ({ url: 'stores' }),
       providesTags: queryTags(),
+    }),
+    // No screen shows this one, so asking again during an outage changes nothing on screen.
+    connection: build.query<null, void>({
+      query: () => ({ url: 'stores' }),
+      transformResponse: () => null,
     }),
     store: build.query<Store, string>({
       query: (id) => ({ url: 'stores', params: { id } }),
@@ -199,7 +205,7 @@ export const api = createApi({
       query: () => ({ url: 'sales/next-invoice-number' }),
       transformResponse: (data: { invoiceNumber: string | null }) =>
         data.invoiceNumber,
-      providesTags: [billLists],
+      providesTags: queryTags(billLists),
     }),
     invoice: build.query<Invoice, string>({
       query: (id) => ({
@@ -362,7 +368,7 @@ export const api = createApi({
           limit: 25,
         },
       }),
-      providesTags: ['Suppliers'],
+      providesTags: queryTags('Suppliers'),
     }),
     createSupplier: build.mutation<Supplier, SupplierInput>({
       query: (body) => ({ url: 'suppliers', method: 'POST', body }),
