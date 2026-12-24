@@ -1,5 +1,5 @@
 import { memo, useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type ViewProps } from 'react-native';
 import Animated, {
   FadeIn,
   interpolateColor,
@@ -16,10 +16,10 @@ import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { money, unitLabel } from '@/format';
 import { isPieces } from '@/stock/quantity';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
+import { CardRow } from '@/ui/card-row';
 import { motion } from '@/ui/motion';
 import { AddChipRow } from './add-chip-row';
 import {
@@ -90,8 +90,10 @@ const LineRow = memo(function LineRow({
   const [card, cream] = useCSSVariable(['--color-card', '--color-cream']);
   const flash = useSharedValue(isNew ? 1 : 0);
   useEffect(() => {
+    if (!isNew) return;
+    flash.value = 1;
     flash.value = withTiming(0, { duration: motion.flash });
-  }, [flash]);
+  }, [flash, isNew]);
   // Opaque colours: a see-through highlight let the red remove action behind the row show.
   const highlight = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
@@ -204,10 +206,17 @@ const LineRow = memo(function LineRow({
   );
 });
 
+// Android redraws every mounted row on each scrolled frame, so a long bill scrolled slowly.
+// Off-screen rows are left out only when every view from the ScrollView down to the rows asks for it.
+function OnlyVisibleDrawn(props: ViewProps) {
+  return <View removeClippedSubviews collapsable={false} {...props} />;
+}
+
 /** What is on the bill so far. */
 export function BillView({
   draft,
   mode,
+  isShown,
   seenLines,
   leaving,
   openNewItem,
@@ -216,6 +225,8 @@ export function BillView({
 }: {
   draft: Draft;
   mode: BillMode;
+  /** False while the stock view covers the bill; new lines get their highlight when it is shown again. */
+  isShown: boolean;
   /** Keys of the lines from the last time the bill was shown; other lines get the highlight. */
   seenLines: ReadonlySet<string>;
   leaving: ReadonlySet<string>;
@@ -228,9 +239,9 @@ export function BillView({
   const onReplace = useStableCallback(actions.onReplace);
   const onGone = useStableCallback(actions.onGone);
   return (
-    <View className='gap-3.5'>
+    <OnlyVisibleDrawn className='gap-3.5'>
       <AddChipRow openNewItem={openNewItem} openCustom={openCustom} />
-      <View className='gap-3.5 px-5'>
+      <OnlyVisibleDrawn className='gap-3.5 px-5'>
         <View className='flex-row items-center justify-between gap-2'>
           <Text variant='label'>On this bill</Text>
           {draft.lines.length > 0 && (
@@ -242,25 +253,30 @@ export function BillView({
             {'Nothing on this bill yet. Add items from stock, a custom item or a\u00a0service.'}
           </Text>
         ) : (
-          <Card>
+          <OnlyVisibleDrawn>
             {draft.lines.map((line, index) => (
-              <LineRow
+              <CardRow
                 key={line.key}
-                line={line}
-                shortage={shortageText(line, mode)}
-                isNew={!seenLines.has(line.key)}
-                isFirst={index === 0}
-                isLeaving={leaving.has(line.key)}
-                onOpen={onOpen}
-                onQuantity={onQuantity}
-                onRemove={onRemove}
-                onReplace={onReplace}
-                onGone={onGone}
-              />
+                first={index === 0}
+                last={index === draft.lines.length - 1}
+              >
+                <LineRow
+                  line={line}
+                  shortage={shortageText(line, mode)}
+                  isNew={isShown && !seenLines.has(line.key)}
+                  isFirst={index === 0}
+                  isLeaving={leaving.has(line.key)}
+                  onOpen={onOpen}
+                  onQuantity={onQuantity}
+                  onRemove={onRemove}
+                  onReplace={onReplace}
+                  onGone={onGone}
+                />
+              </CardRow>
             ))}
-          </Card>
+          </OnlyVisibleDrawn>
         )}
-      </View>
-    </View>
+      </OnlyVisibleDrawn>
+    </OnlyVisibleDrawn>
   );
 }

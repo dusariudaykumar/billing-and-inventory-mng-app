@@ -207,8 +207,8 @@ export function BillFlow({
   const scroll = useRef<ScrollViewInstance>(null);
   const scrollBox = useRef<React.ComponentRef<typeof View>>(null);
   const scrollY = useRef(0);
-  // Set when a line is added away from the bill; the bill scrolls to it once it is laid out.
-  const scrollToNewLine = useRef(false);
+  // Set when the bill has a new line to show; it stays at its end through layout changes until the worker touches it.
+  const showsNewLine = useRef(false);
   const stepScrollY = useRef<Partial<Record<Step, number>>>({});
   const [removed, setRemoved] = useState<RemovedLine | null>(null);
   const keyboardHeight = useKeyboardHeight();
@@ -252,6 +252,7 @@ export function BillFlow({
   const showStep = useCallback(
     (next: Step) => {
       stepScrollY.current[step] = scrollY.current;
+      showsNewLine.current = false;
       setSeenLines(lineKeys(draft.lines));
       setItemsView({ kind: 'bill' });
       const y = next > step ? 0 : stepScrollY.current[next] ?? 0;
@@ -266,18 +267,14 @@ export function BillFlow({
 
   const showBill = useCallback(() => {
     if (draft.lines.some((candidate) => !seenLines.has(candidate.key)))
-      scrollToNewLine.current = true;
+      showsNewLine.current = true;
     Keyboard.dismiss();
     setDirection(-1);
     setItemsView({ kind: 'bill' });
   }, [draft.lines, seenLines]);
 
   function openStock(initialSearch: string, autoFocus: boolean) {
-    // The rows still sliding away unmount with the bill view and would never report their line gone.
-    draft.lines
-      .filter((candidate) => leaving.has(candidate.key))
-      .forEach(finishRemove);
-    scrollY.current = 0;
+    showsNewLine.current = false;
     setProblem(undefined);
     setSeenLines(lineKeys(draft.lines));
     setDirection(1);
@@ -355,8 +352,12 @@ export function BillFlow({
     go(2);
   }
 
+  function scrollToNewLine() {
+    if (showsNewLine.current) scroll.current?.scrollToEnd();
+  }
+
   function showNewLine() {
-    scrollToNewLine.current = true;
+    showsNewLine.current = true;
     showBill();
   }
 
@@ -402,7 +403,7 @@ export function BillFlow({
   }
 
   function removeLine(target: Line) {
-    // Only rows of the bill slide away; the stock view has none to report the line gone.
+    // Behind the stock view nobody sees the row slide away, and the picker must offer Add at once.
     if (inStock) finishRemove(target);
     else setLeaving((current) => new Set(current).add(target.key));
   }
@@ -694,46 +695,25 @@ export function BillFlow({
         <StepBar step={step} />
       </View>
       {step === 0 && !inStock && (
-        <Animated.View entering={Entering.duration(motion.progress)}>
-          <OpenStockButton onPress={() => openStock('', true)} />
-        </Animated.View>
+        <OpenStockButton onPress={() => openStock('', true)} />
       )}
       <View ref={scrollBox} collapsable={false} className='flex-1'>
-        {inStock ? (
-          <Animated.View
-            className='flex-1'
-            entering={Entering.duration(motion.progress)}
-          >
-            <StockView
-              lines={draft.lines}
-              mode={mode}
-              initialSearch={itemsView.initialSearch}
-              autoFocus={itemsView.autoFocus}
-              roomBelow={barHeight}
-              openNewItem={openNewItem}
-              openCustom={openCustom}
-              onAdd={(item) => {
-                addItem(item);
-                void Haptics.selectionAsync();
-              }}
-              onQuantity={setQuantity}
-              onOpen={openLine}
-              onRemove={removeLine}
-            />
-          </Animated.View>
-        ) : (
           <ScrollView
             ref={scroll}
+            removeClippedSubviews
+            // The bill stays built behind the stock view: a long one takes long to build again on each View bill.
+            className={cn('flex-1', inStock && 'opacity-0')}
+            importantForAccessibility={inStock ? 'no-hide-descendants' : 'auto'}
+            onTouchStart={() => {
+              showsNewLine.current = false;
+            }}
+            onLayout={scrollToNewLine}
             keyboardShouldPersistTaps='handled'
             onScroll={(event) => {
               scrollY.current = event.nativeEvent.contentOffset.y;
             }}
             scrollEventThrottle={32}
-            onContentSizeChange={() => {
-              if (!scrollToNewLine.current) return;
-              scrollToNewLine.current = false;
-              scroll.current?.scrollToEnd();
-            }}
+            onContentSizeChange={scrollToNewLine}
             // No side padding: each step pads itself, so the chip row can run to the screen edges.
             contentContainerClassName='gap-4 pt-5'
             // Room under the last customer so any row can scroll above the open keyboard.
@@ -743,12 +723,15 @@ export function BillFlow({
           >
             <Animated.View
               key={step}
+              removeClippedSubviews
+              collapsable={false}
               entering={Entering.duration(motion.progress)}
             >
               {step === 0 && (
                 <BillView
                   draft={draft}
                   mode={mode}
+                  isShown={!inStock}
                   seenLines={seenLines}
                   leaving={leaving}
                   openNewItem={openNewItem}
@@ -807,6 +790,28 @@ export function BillFlow({
               </View>
             )}
           </ScrollView>
+        {inStock && (
+          <Animated.View
+            className='bg-background absolute inset-0'
+            entering={Entering.duration(motion.progress)}
+          >
+            <StockView
+              lines={draft.lines}
+              mode={mode}
+              initialSearch={itemsView.initialSearch}
+              autoFocus={itemsView.autoFocus}
+              roomBelow={barHeight}
+              openNewItem={openNewItem}
+              openCustom={openCustom}
+              onAdd={(item) => {
+                addItem(item);
+                void Haptics.selectionAsync();
+              }}
+              onQuantity={setQuantity}
+              onOpen={openLine}
+              onRemove={removeLine}
+            />
+          </Animated.View>
         )}
         <BarToast
           onHeightChange={setBarHeight}
