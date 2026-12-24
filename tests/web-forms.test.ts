@@ -163,7 +163,10 @@ beforeAll(async () => {
   Simulate = testUtils.Simulate;
   const { createRoot } = await import('react-dom/client');
   root = createRoot(document.querySelector('#root') as Element);
-  // Loading the whole screens takes most of the time on a busy machine, so no single test's time limit covers it.
+});
+
+// Its own hook, because loading the whole screens can take a minute on a busy machine.
+beforeAll(async () => {
   EditInvoice = (await import('@/components/sales/edit-invoice')).default;
   InventoryTable = (await import('@/components/inventory/inventory-table'))
     .default;

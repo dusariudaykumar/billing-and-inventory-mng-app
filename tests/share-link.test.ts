@@ -58,7 +58,7 @@ describe('sharing a bill image', () => {
     expect(response.body.data.shareableLink).toMatch(
       /^https:\/\/files\.example\.test\/Invoice_101_/
     );
-  }, 30_000);
+  });
 
   it('names the upload, not the database, when the upload fails', async () => {
     upload.error = new Error('Request Timeout');

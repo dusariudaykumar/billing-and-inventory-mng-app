@@ -55,5 +55,5 @@ describe('when MongoDB stops while the server is warm', () => {
       bearerToken: setup.token,
     });
     expect(verify.status).toBe(200);
-  }, 60_000);
+  });
 });

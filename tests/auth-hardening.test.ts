@@ -80,8 +80,7 @@ describe('VX-3 a stranger learns which emails have an account', () => {
     const unknown = await time('nobody@example.test', 10);
     // If every unknown-email answer is faster than every known-email answer, one request tells them apart.
     expect(unknown.max).toBeGreaterThan(known.min);
-    // 21 sign-ins at bcrypt cost 10 can outlast the 30 s default when other work shares the CPU.
-  }, 120_000);
+  });
 });
 
 describe('VX-4 who may add a user or run a migration', () => {

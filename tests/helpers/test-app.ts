@@ -40,6 +40,8 @@ export interface RequestOptions {
 export const startReplicaSet = () =>
   MongoMemoryReplSet.create({
     binary: { version: '8.0.4' },
+    // The default 10 s is too short when other work shares the CPU.
+    instanceOpts: [{ launchTimeout: 60_000 }],
     replSet: {
       count: 1,
       storageEngine: 'wiredTiger',

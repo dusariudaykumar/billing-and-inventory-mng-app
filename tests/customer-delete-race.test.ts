@@ -62,7 +62,7 @@ describe('VF-002 a bill and its customer’s delete sent at the same moment', ()
       );
     }
     expect(await countDuesUnderDeletedCustomers()).toBe(0);
-  }, 120_000);
+  });
 });
 
 describe('VF-002 an edit that raises a paid bill and the customer’s delete sent at the same moment', () => {
@@ -95,5 +95,5 @@ describe('VF-002 an edit that raises a paid bill and the customer’s delete sen
 
     expect(outcomes.filter((outcome) => outcome === '200 | 200')).toEqual([]);
     expect(await countDuesUnderDeletedCustomers()).toBe(0);
-  }, 120_000);
+  });
 });

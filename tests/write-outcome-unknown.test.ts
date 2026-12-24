@@ -73,7 +73,7 @@ describe('VF-003 a bill save that passes the deadline while MongoDB is paused', 
     ]);
     expect(await bills()).toBe(1);
     expect(await store.getStock(item._id)).toBe(9);
-  }, 60_000);
+  });
 });
 
 describe('VF-003 a single write whose retry finds no server', () => {
