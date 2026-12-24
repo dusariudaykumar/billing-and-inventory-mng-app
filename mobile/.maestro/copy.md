@@ -106,14 +106,17 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 ## New bill, step 1: items
 
 - Header `New bill`, `#0031` (last invoice number + 1).
-- Search label `Search stock`, placeholder `Find or add an item` **(FX decision AU066)**; it clears after an item is added.
-- Buttons `New item to stock`, `Custom item`, `Service` (outline, icon and label; one row that scrolls sideways, the next button partly visible).
-- Stock rows: name with `Add` beside it; below, full width: `₹2,750 · 3 pcs left`, `₹780 · 0 pcs in stock` at zero, or `₹780 · 6 pcs short` (red) below zero (no unit when the item has none). Tapping a row adds one; items already on the bill leave this list. While a search is typed, the `Add from stock` heading hides and adding closes the keyboard.
+- Two views: the bill, and the stock list. A bill with no lines opens on the stock list; a bill with lines, and every return from another step, opens on the bill.
+- Bill view: a button `Find or add an item` that looks like the search box and opens the stock list with the keyboard up; then the buttons below; then `On this bill`.
+- Stock list: search label `Search stock`, placeholder `Find or add an item`, `Clear search`. The search stays after an add and clears when the list closes. Android Back returns to the bill when it has lines.
+- Buttons `New item to stock`, `Custom item`, `Service` (outline, icon and label; one row that scrolls sideways, the next button partly visible). They hide in the stock list while a search is typed. Saving any of the three shows the bill with the new line in view.
+- Stock rows, under `Add from stock` when nothing is searched: name with `Add` beside it; below, full width: `₹2,750 · 3 pcs left`, `₹780 · 0 pcs in stock` at zero, or `₹780 · 6 pcs short` (red) below zero (no unit when the item has none). Tapping a row adds one. An item on the bill keeps its place: `Add` becomes the stepper (minus at 1 removes the line), or for a measured item a button with its quantity (`1.5 KG`) that opens the line sheet; tapping the row also opens the sheet.
+- `No stock item matches “<search>”.` with `New item to stock` only when the server finds nothing; an empty store shows `No items in stock yet.`
 - Empty bill: `Nothing on this bill yet. Add items from stock, a custom item or a service.`
 - `On this bill`, `Tap a line to change price`. Line: name, `₹2,750 × 4 =`, `₹11,000`; a measured item keeps its unit: `₹9,200.50 × 3.125 m`.
 - Removing a line (swipe left, or `Remove from bill`) shows `Line removed.` with `Undo` above the footer for five seconds. Undo puts the line back in its place; a tap just after the bar leaves does nothing. Opening New bill with an unsaved bill shows `Unsaved bill restored.` with `Start over` in the same bar.
 - Quiet note under a line above stock: `1 pcs short after this bill.` (amber), then `You can still make this bill. Fix the stock count later in Stock.` It never blocks. Piece lines have a stepper; measured lines show their count with the unit (`1.5 KG`).
-- Footer: a total row `2 lines` `₹14,200` above a full-width `Next` **(decided in UI3: also when a customer is already chosen; editing a bill shows `Done`)**.
+- Footer: a total row `2 lines` `₹14,200` above a full-width `Next` **(decided in UI3: also when a customer is already chosen; editing a bill shows `Done`)**. In the stock list the button is `View bill`; with the keyboard open the footer is one row above it: lines and total on the left, `View bill` on the right.
 
 ## Line price sheet
 

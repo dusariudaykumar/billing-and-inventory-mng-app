@@ -23,6 +23,24 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "1 line"
     timeout: 5000
+# The search stays, so a second size needs no new search; minus at 1 takes the line off again.
+- assertVisible: "More Shank adaptor R32"
+- tapOn: "Add Coupling sleeve R32"
+- extendedWaitUntil:
+    visible: "2 lines"
+    timeout: 5000
+- tapOn: "Fewer Coupling sleeve R32"
+- extendedWaitUntil:
+    visible: "Line removed\\."
+    timeout: 5000
+- assertVisible: "Undo"
+- assertVisible: "Add Coupling sleeve R32"
+- assertVisible: "1 line"
+- takeScreenshot: B3-stock-list
+- tapOn: "View bill"
+- extendedWaitUntil:
+    visible: "On this bill"
+    timeout: 5000
 - runFlow:
     file: ../subflows/set-line.yaml
     env:

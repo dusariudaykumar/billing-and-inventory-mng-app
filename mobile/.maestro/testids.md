@@ -42,6 +42,7 @@ Not test IDs, but flows find these by their label, so keep them:
 - Skeleton rows: `accessibilityLabel="Loading"` on the skeleton block.
 - Home header: the account button `accessibilityLabel="More"`; the store name is a button with the store name as text.
 - Search boxes: a clear button with `accessibilityLabel="Clear search"`.
+- Stock list of a bill: `Add <item name>`; once on the bill, `Fewer <item name>` and `More <item name>` for pieces, or `Change <item name>, <quantity>` for a measured item.
 - Bottom tabs: the visible labels Home, Bills, Stock, Customers.
 
 ## Notes
