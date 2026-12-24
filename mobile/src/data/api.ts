@@ -6,6 +6,7 @@ import {
 } from '@reduxjs/toolkit/query/react';
 import { describeError, type ApiError } from './api-error';
 import { readReply } from './reply';
+import { isNoReply, sendWithRetries } from './retry-read';
 import { checkVersion, type UpdateInfo } from './update';
 import { expireSession, type Session } from './session';
 import type {
@@ -53,16 +54,16 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
   if (scoped && !session?.store) {
     return { error: { status: 400, message: 'Choose a store first.' } };
   }
-  const result = await request(
-    {
-      ...args,
-      params: scoped
-        ? { ...args.params, storeId: session?.store?._id }
-        : args.params,
-      headers: session ? { Authorization: 'Bearer ' + session.token } : {},
-    },
-    api,
-    options
+  const scopedArgs = {
+    ...args,
+    params: scoped
+      ? { ...args.params, storeId: session?.store?._id }
+      : args.params,
+    headers: session ? { Authorization: 'Bearer ' + session.token } : {},
+  };
+  const result = await sendWithRetries(
+    () => request(scopedArgs, api, options),
+    { method: args.method, signal: api.signal }
   );
   if (result.error) {
     const error = describeError(result.error);
@@ -120,12 +121,7 @@ export type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> 
 
 function queryTags(...tags: DataTag[]) {
   return (_data: unknown, error?: ApiError) => {
-    if (
-      error &&
-      (error.status === 503 ||
-        error.status === 'FETCH_ERROR' ||
-        error.status === 'TIMEOUT_ERROR')
-    ) {
+    if (error && (error.status === 503 || isNoReply(error))) {
       return [...tags, 'Offline' as const];
     }
     return tags;
