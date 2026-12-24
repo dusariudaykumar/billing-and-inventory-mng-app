@@ -195,7 +195,9 @@ export const getCustomerDetailsHandler = async (
     };
     const [sales, allSales, paidSales] = await Promise.all([
       Sales.find(customerSales).sort({ invoiceDate: -1 }).limit(10),
-      Sales.find(customerSales),
+      Sales.find(customerSales)
+        .select('totalAmount dueAmount customerPaid')
+        .lean(),
       getRecentPaidSales(storeObjectId, id as string),
     ]);
 
