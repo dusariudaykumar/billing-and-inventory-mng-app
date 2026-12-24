@@ -114,7 +114,7 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - `No stock item matches “<search>”.` with `New item to stock` only when the server finds nothing; an empty store shows `No items in stock yet.`
 - Empty bill: `Nothing on this bill yet. Add items from stock, a custom item or a service.`
 - `On this bill`, `Tap a line to change price`. Line: name, `₹2,750 × 4 =`, `₹11,000`; a measured item keeps its unit: `₹9,200.50 × 3.125 m`.
-- Removing a line (swipe left, or `Remove from bill`) shows `Line removed.` with `Undo` above the footer for five seconds. Undo puts the line back in its place; a tap just after the bar leaves does nothing. Opening New bill with an unsaved bill shows `Unsaved bill restored.` with `Start over` in the same bar.
+- Removing a line (swipe left, or `Remove from bill`) shows `Line removed.` with `Undo` above the footer for five seconds. Undo puts the line back in its place; a tap just after the bar leaves does nothing. While the bar shows, adding the same stock item again is the same as Undo. Opening New bill with an unsaved bill shows `Unsaved bill restored.` with `Start over` in the same bar.
 - Quiet note under a line above stock: `1 pcs short after this bill.` (amber), then `You can still make this bill. Fix the stock count later in Stock.` It never blocks. Piece lines have a stepper; measured lines show their count with the unit (`1.5 KG`).
 - Footer: a total row `2 lines` `₹14,200` above a full-width `Next` **(decided in UI3: also when a customer is already chosen; editing a bill shows `Done`)**. In the stock list the button is `View bill`; with the keyboard open the footer is one row above it: lines and total on the left, `View bill` on the right.
 

@@ -64,7 +64,11 @@ import {
 } from './draft';
 import { billNumberError, invoiceNumberStatus } from './invoice-number';
 import { ItemsBar } from './items-bar';
-import { restoreLine, type RemovedLine } from './line-edits';
+import {
+  restoreLine,
+  undoRemovalByAdding,
+  type RemovedLine,
+} from './line-edits';
 import {
   BarToast,
   BottomBar,
@@ -346,9 +350,12 @@ export function BillFlow({
   }
 
   function addItem(item: Item) {
+    if (undoRemovalByAdding(draft.lines, item._id, removed)) setRemoved(null);
     update((current) => ({
       ...current,
-      lines: addStockItem(current.lines, item),
+      lines:
+        undoRemovalByAdding(current.lines, item._id, removed) ??
+        addStockItem(current.lines, item),
     }));
   }
 
