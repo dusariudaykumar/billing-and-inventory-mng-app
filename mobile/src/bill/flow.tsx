@@ -7,7 +7,11 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
-import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  SlideInLeft,
+  SlideInRight,
+} from 'react-native-reanimated';
 import { router, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import X from 'lucide-react-native/icons/x';
@@ -266,8 +270,8 @@ export function BillFlow({
   );
 
   const showBill = useCallback(() => {
-    if (draft.lines.some((candidate) => !seenLines.has(candidate.key)))
-      showsNewLine.current = true;
+    const lastLine = draft.lines[draft.lines.length - 1];
+    if (lastLine && !seenLines.has(lastLine.key)) showsNewLine.current = true;
     Keyboard.dismiss();
     setDirection(-1);
     setItemsView({ kind: 'bill' });
@@ -703,6 +707,7 @@ export function BillFlow({
             removeClippedSubviews
             // The bill stays built behind the stock view: a long one takes long to build again on each View bill.
             className={cn('flex-1', inStock && 'opacity-0')}
+            pointerEvents={inStock ? 'none' : 'auto'}
             importantForAccessibility={inStock ? 'no-hide-descendants' : 'auto'}
             onTouchStart={() => {
               showsNewLine.current = false;
@@ -723,9 +728,12 @@ export function BillFlow({
           >
             <Animated.View
               key={step}
-              removeClippedSubviews
+              removeClippedSubviews={step === 0}
               collapsable={false}
-              entering={Entering.duration(motion.progress)}
+              // The bill does not slide: Android drops rows that start off to the side and may never bring them back.
+              entering={(step === 0 ? FadeIn : Entering).duration(
+                motion.progress
+              )}
             >
               {step === 0 && (
                 <BillView
