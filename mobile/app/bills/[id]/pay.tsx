@@ -246,7 +246,11 @@ export default function TakePayment() {
         contentContainerClassName='gap-3 px-5 pb-4 pt-2'
       >
         {invoice.error && !data && (
-          <ErrorCard error={invoice.error} retry={invoice.refetch} />
+          <ErrorCard
+            error={invoice.error}
+            retry={invoice.refetch}
+            isRetrying={invoice.isFetching}
+          />
         )}
         {!data && !invoice.error && <SkeletonRows count={3} />}
         {data && problem && (

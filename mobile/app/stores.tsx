@@ -65,7 +65,9 @@ export default function Stores() {
               can switch any time from Home.
             </Text>
             {isLoading && <SkeletonRows count={2} />}
-            {error && <ErrorCard error={error} retry={refetch} />}
+            {error && (
+              <ErrorCard error={error} retry={refetch} isRetrying={isFetching} />
+            )}
             {data?.length === 0 && (
               <EmptyState
                 message='There are no stores yet. Add one on the web.'

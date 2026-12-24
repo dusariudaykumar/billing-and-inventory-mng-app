@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useIsFocused } from 'expo-router';
@@ -27,12 +27,15 @@ function useIsInView() {
 export function ErrorCard({
   error,
   retry,
+  isRetrying = false,
   isAutomatic,
 }: {
   /** Keep the request's status when the message is rewritten, so one outage vibrates once. */
   error: { status?: unknown; message?: string; code?: string };
   // Leave out for a refusal that the same request would only get again.
   retry?: () => void;
+  /** Pass the query's isFetching: Retry shows it is working, but only after the worker's own tap. */
+  isRetrying?: boolean;
   /** For work the worker did not start, such as a background check: it vibrates only when Retry fails again. */
   isAutomatic?: boolean;
 }) {
@@ -40,8 +43,16 @@ export function ErrorCard({
   const signalledMessage = useRef<string | null>(null);
   const retried = useRef(false);
   const isInView = useIsInView();
+  const [isTapped, setIsTapped] = useState(false);
+  const [wasRetrying, setWasRetrying] = useState(isRetrying);
+  if (isRetrying !== wasRetrying) {
+    setWasRetrying(isRetrying);
+    if (!isRetrying) setIsTapped(false);
+  }
   // A refetch gives a new error object with the same message; only a new failure on the screen in view vibrates.
   useEffect(() => {
+    // Some screens build the error anew on each render; the tapped Retry has not failed until its request ends.
+    if (retried.current && isRetrying) return;
     const isNew = isNewFailure({
       signalledMessage: signalledMessage.current,
       message,
@@ -53,7 +64,7 @@ export function ErrorCard({
     if (!isNew || !isInView || (isAutomatic && !wasRetried)) return;
     if (wasRetried) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     else signalFailure({ status: error.status, message });
-  }, [error, message, isInView, isAutomatic]);
+  }, [error, message, isInView, isAutomatic, isRetrying]);
   return (
     <View className='bg-rose flex-row items-center gap-3 rounded-2xl p-3.5'>
       <Text accessibilityLiveRegion='polite' className='text-destructive flex-1'>
@@ -63,8 +74,10 @@ export function ErrorCard({
         <Button
           variant='secondary'
           size='sm'
+          busy={isTapped && isRetrying}
           onPress={() => {
             retried.current = true;
+            setIsTapped(true);
             retry();
           }}
         >
