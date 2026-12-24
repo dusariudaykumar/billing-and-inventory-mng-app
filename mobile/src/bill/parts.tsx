@@ -28,7 +28,12 @@ import { PaymentStatus } from '@/ui/payment-status';
 import { motion } from '@/ui/motion';
 import { Tile } from '@/ui/list';
 import { useToastAboveControl } from '@/ui/toaster';
-import { exactQuantity, type Line } from './draft';
+import {
+  exactQuantity,
+  stockAfter,
+  type BillMode,
+  type Line,
+} from './draft';
 import { withUnit } from './line-edits';
 
 export const steps = ['Items', 'Customer', 'Invoice'];
@@ -430,6 +435,14 @@ export function stockCountText(quantity: number, units: string) {
   const count = countText(Math.abs(quantity));
   const counted = unit ? `${count}\u00a0${unit}` : count;
   return quantity < 0 ? `${counted} short` : `${counted} in stock`;
+}
+
+/** "1 pcs short after this bill." when the line takes more than the stock has, else null. */
+export function shortageText(line: Line, mode: BillMode) {
+  const after = line.kind === 'stock' ? stockAfter(line, mode) : null;
+  return after !== null && after < 0
+    ? stockCountText(after, line.units) + ' after this\u00a0bill.'
+    : null;
 }
 
 export function countText(count: number) {

@@ -24,7 +24,6 @@ import { motion } from '@/ui/motion';
 import { AddChipRow } from './add-chip-row';
 import {
   lineAmount,
-  stockAfter,
   type BillMode,
   type Draft,
   type CustomLine,
@@ -35,7 +34,7 @@ import {
   countText,
   LineName,
   rateText,
-  stockCountText,
+  shortageText,
   Stepper,
   useStableCallback,
 } from './parts';
@@ -72,7 +71,7 @@ type LineRowActions = {
 // Memoized with unchanging callbacks, so a quantity tap re-renders only its own line.
 const LineRow = memo(function LineRow({
   line,
-  after,
+  shortage,
   isFirst,
   isLeaving,
   onOpen,
@@ -82,8 +81,7 @@ const LineRow = memo(function LineRow({
   onGone,
 }: {
   line: Line;
-  /** Stock left once this bill is made; null when the line has no stock record. */
-  after: number | null;
+  shortage: string | null;
   isFirst: boolean;
   isLeaving: boolean;
 } & LineRowActions) {
@@ -154,7 +152,7 @@ const LineRow = memo(function LineRow({
                 </Text>
                 <Icon as={Pencil} size={15} className='text-blue' />
               </Text>
-              {after !== null && after < 0 && (
+              {shortage && (
                 <View className='gap-0.5'>
                   <View className='flex-row items-start gap-1.5'>
                     <Icon
@@ -163,7 +161,7 @@ const LineRow = memo(function LineRow({
                       className='text-amber mt-0.5'
                     />
                     <Text variant='hint' className='text-amber flex-1'>
-                      {stockCountText(after, line.units) + ' after this\u00a0bill.'}
+                      {shortage}
                     </Text>
                   </View>
                   <Text variant='hint' textBreakStrategy='balanced'>
@@ -244,7 +242,7 @@ export function BillView({
               <LineRow
                 key={line.key}
                 line={line}
-                after={line.kind === 'stock' ? stockAfter(line, mode) : null}
+                shortage={shortageText(line, mode)}
                 isFirst={index === 0}
                 isLeaving={leaving.has(line.key)}
                 onOpen={onOpen}

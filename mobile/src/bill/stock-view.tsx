@@ -15,10 +15,11 @@ import { CardRow } from '@/ui/card-row';
 import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SearchBox, useSearch } from '@/ui/search';
 import { AddChipRow } from './add-chip-row';
-import type { CustomLine, Line } from './draft';
+import type { BillMode, CustomLine, Line } from './draft';
 import { withUnit } from './line-edits';
 import {
   countText,
+  shortageText,
   stockCountText,
   Stepper,
   useStableCallback,
@@ -49,11 +50,16 @@ const StockRow = memo(function StockRow({
   item,
   control,
   line,
+  shortage,
   onAdd,
   onQuantity,
   onOpen,
   onRemove,
-}: { item: Item } & StockRowControl & StockRowActions) {
+}: {
+  item: Item;
+  shortage: string | null;
+} & StockRowControl &
+  StockRowActions) {
   return (
     <Pressable
       accessibilityRole='button'
@@ -101,12 +107,14 @@ const StockRow = memo(function StockRow({
         </View>
       </View>
       <Text variant='hint'>
-        {money(item.sellingPrice) + ' · '}
+        {money(line ? line.price / 100 : item.sellingPrice) + ' · '}
         <Text
           variant='hint'
-          className={item.quantity < 0 ? 'text-red' : undefined}
+          className={cn(
+            shortage ? 'text-amber' : item.quantity < 0 && 'text-red'
+          )}
         >
-          {stockLabel(item)}
+          {shortage ?? stockLabel(item)}
         </Text>
       </Text>
     </Pressable>
@@ -120,6 +128,7 @@ function quantityText(line: Line) {
 /** The stock picker of step 1. Items already on the bill keep their place and show their quantity. */
 export function StockView({
   lines,
+  mode,
   initialSearch,
   autoFocus,
   roomBelow,
@@ -128,6 +137,7 @@ export function StockView({
   ...actions
 }: {
   lines: Line[];
+  mode: BillMode;
   initialSearch: string;
   autoFocus: boolean;
   /** Height of the notice bar over the list's end, so the last row can scroll clear of it. */
@@ -158,22 +168,26 @@ export function StockView({
   const onOpen = useStableCallback(actions.onOpen);
   const onRemove = useStableCallback(actions.onRemove);
   const renderItem = useCallback(
-    ({ item, index }: { item: Item; index: number }) => (
-      <View className='px-5'>
-        <CardRow first={index === 0} last={index === items.length - 1}>
-          {index > 0 && <Separator />}
-          <StockRow
-            item={item}
-            {...stockRowControl(item._id, lines)}
-            onAdd={onAdd}
-            onQuantity={onQuantity}
-            onOpen={onOpen}
-            onRemove={onRemove}
-          />
-        </CardRow>
-      </View>
-    ),
-    [items.length, lines, onAdd, onQuantity, onOpen, onRemove]
+    ({ item, index }: { item: Item; index: number }) => {
+      const row = stockRowControl(item._id, lines);
+      return (
+        <View className='px-5'>
+          <CardRow first={index === 0} last={index === items.length - 1}>
+            {index > 0 && <Separator />}
+            <StockRow
+              item={item}
+              {...row}
+              shortage={row.line ? shortageText(row.line, mode) : null}
+              onAdd={onAdd}
+              onQuantity={onQuantity}
+              onOpen={onOpen}
+              onRemove={onRemove}
+            />
+          </CardRow>
+        </View>
+      );
+    },
+    [items.length, lines, mode, onAdd, onQuantity, onOpen, onRemove]
   );
 
   return (

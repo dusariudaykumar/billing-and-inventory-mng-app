@@ -692,6 +692,7 @@ export function BillFlow({
           >
             <StockView
               lines={draft.lines}
+              mode={mode}
               initialSearch={itemsView.initialSearch}
               autoFocus={itemsView.autoFocus}
               roomBelow={barHeight}
