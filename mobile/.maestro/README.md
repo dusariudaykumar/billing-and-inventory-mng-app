@@ -1,5 +1,7 @@
 # Acceptance flows for the SRD Android app
 
+These flows replay fixed steps. Run them as an extra check before a release. For everyday testing, [use the app like a user](../README.md#test-the-app-like-a-user).
+
 One Maestro flow per requirement row (or small group) in `../REQUIREMENTS.md`. Builders make them pass; reviewers and end-to-end testers rerun them. `copy.md` holds every sentence the flows check; `testids.md` the few test IDs.
 
 ## What runs where
