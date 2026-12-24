@@ -34,11 +34,19 @@ beforeEach(() => {
 });
 
 test('a read without a reply is sent again after 1 s and then 3 s', async () => {
-  const { send, sentAt, passSeconds } = server(noReply, timedOut, noReply);
+  const { send, sentAt, passSeconds } = server(noReply);
   const result = sendWithRetries(send, { signal: new AbortController().signal });
   await passSeconds(20);
   assert.deepEqual(sentAt, [0, 1, 4]);
   assert.equal(await result, noReply);
+});
+
+test('a read that waited until its timeout is not sent again', async () => {
+  const { send, sentAt, passSeconds } = server(timedOut);
+  const result = sendWithRetries(send, { signal: new AbortController().signal });
+  await passSeconds(20);
+  assert.deepEqual(sentAt, [0]);
+  assert.equal(await result, timedOut);
 });
 
 test('a read stops at the first reply', async () => {

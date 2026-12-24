@@ -18,7 +18,7 @@ function pause(ms: number, signal: AbortSignal) {
   });
 }
 
-/** Sends a read again when no reply came. A write goes once: its first send may be saved, and most have no request key. */
+/** Sends a failed read again. A write goes once: its first send may be saved, and most have no request key. */
 export async function sendWithRetries<
   Result extends { error?: { status: unknown } },
 >(
@@ -28,7 +28,8 @@ export async function sendWithRetries<
   let result = await send();
   if (method !== 'GET') return result;
   for (const waitMs of retryWaitsMs) {
-    if (!result.error || !isNoReply(result.error) || signal.aborted) break;
+    // After a timeout the worker has waited long enough: the error shows, and the offline check asks again.
+    if (result.error?.status !== 'FETCH_ERROR' || signal.aborted) break;
     await pause(waitMs, signal);
     if (signal.aborted) break;
     result = await send();
