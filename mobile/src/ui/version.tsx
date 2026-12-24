@@ -17,7 +17,7 @@ import { ListRow, Tile } from './list';
 import { ErrorCard } from './feedback';
 
 export function Version() {
-  const { data, error, isLoading, refetch } = api.useVersionQuery(
+  const { data, error, isLoading, isFetching, refetch } = api.useVersionQuery(
     updateUrl || skipToken
   );
   useReloadOnReturn(() => {
@@ -77,7 +77,12 @@ export function Version() {
       />
       {error && (
         <View className='px-4 pb-4'>
-          <ErrorCard error={error} retry={refetch} isAutomatic />
+          <ErrorCard
+            error={error}
+            retry={refetch}
+            isRetrying={isFetching}
+            isAutomatic
+          />
         </View>
       )}
       {available && (

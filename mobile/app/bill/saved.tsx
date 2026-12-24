@@ -160,7 +160,11 @@ export default function BillSaved() {
           )}
         </View>
         {invoice.error && (
-          <ErrorCard error={invoice.error} retry={invoice.refetch} />
+          <ErrorCard
+            error={invoice.error}
+            retry={invoice.refetch}
+            isRetrying={invoice.isFetching}
+          />
         )}
         {!data && !invoice.error && <SkeletonRows count={2} />}
         {data && data.status !== 'Paid' && (
