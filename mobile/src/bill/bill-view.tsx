@@ -72,6 +72,7 @@ type LineRowActions = {
 const LineRow = memo(function LineRow({
   line,
   shortage,
+  isNew,
   isFirst,
   isLeaving,
   onOpen,
@@ -82,11 +83,12 @@ const LineRow = memo(function LineRow({
 }: {
   line: Line;
   shortage: string | null;
+  isNew: boolean;
   isFirst: boolean;
   isLeaving: boolean;
 } & LineRowActions) {
   const [card, cream] = useCSSVariable(['--color-card', '--color-cream']);
-  const flash = useSharedValue(1);
+  const flash = useSharedValue(isNew ? 1 : 0);
   useEffect(() => {
     flash.value = withTiming(0, { duration: motion.flash });
   }, [flash]);
@@ -206,6 +208,7 @@ const LineRow = memo(function LineRow({
 export function BillView({
   draft,
   mode,
+  seenLines,
   leaving,
   openNewItem,
   openCustom,
@@ -213,6 +216,8 @@ export function BillView({
 }: {
   draft: Draft;
   mode: BillMode;
+  /** Keys of the lines from the last time the bill was shown; other lines get the highlight. */
+  seenLines: ReadonlySet<string>;
   leaving: ReadonlySet<string>;
   openNewItem: () => void;
   openCustom: (kind: CustomLine['kind']) => void;
@@ -243,6 +248,7 @@ export function BillView({
                 key={line.key}
                 line={line}
                 shortage={shortageText(line, mode)}
+                isNew={!seenLines.has(line.key)}
                 isFirst={index === 0}
                 isLeaving={leaving.has(line.key)}
                 onOpen={onOpen}

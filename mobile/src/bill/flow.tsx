@@ -87,6 +87,11 @@ type ItemsView =
 // The bill's top padding (pt-5): a field scrolled into view keeps this gap under the step bar.
 const contentTop = 20;
 const undoMilliseconds = 5000;
+
+function lineKeys(lines: Line[]): ReadonlySet<string> {
+  return new Set(lines.map((line) => line.key));
+}
+
 // What the failure sheet offers: only a failure that sending again can cure offers Try again.
 type FailureAction = 'tryAgain' | 'changeNumber' | 'backToBill';
 type Failure = { title: string; message: string; action: FailureAction };
@@ -180,6 +185,8 @@ export function BillFlow({
       ? { kind: 'stock', initialSearch: '', autoFocus: false }
       : { kind: 'bill' }
   );
+  // The lines the bill had when the worker last left it; any other line is new to them.
+  const [seenLines, setSeenLines] = useState(() => lineKeys(draft.lines));
   const inStock = step === 0 && itemsView.kind === 'stock';
   const [line, setLine] = useState<{ line: Line; isNew?: boolean } | null>(
     null
@@ -200,7 +207,7 @@ export function BillFlow({
   const scroll = useRef<ScrollViewInstance>(null);
   const scrollBox = useRef<React.ComponentRef<typeof View>>(null);
   const scrollY = useRef(0);
-  // Set when a line is added from a sheet; the bill scrolls to it once it is laid out.
+  // Set when a line is added away from the bill; the bill scrolls to it once it is laid out.
   const scrollToNewLine = useRef(false);
   const stepScrollY = useRef<Partial<Record<Step, number>>>({});
   const [removed, setRemoved] = useState<RemovedLine | null>(null);
@@ -245,6 +252,7 @@ export function BillFlow({
   const showStep = useCallback(
     (next: Step) => {
       stepScrollY.current[step] = scrollY.current;
+      setSeenLines(lineKeys(draft.lines));
       setItemsView({ kind: 'bill' });
       const y = next > step ? 0 : stepScrollY.current[next] ?? 0;
       setDirection(next > step ? 1 : -1);
@@ -253,14 +261,16 @@ export function BillFlow({
         scroll.current?.scrollTo({ y, animated: false })
       );
     },
-    [step]
+    [step, draft.lines]
   );
 
   const showBill = useCallback(() => {
+    if (draft.lines.some((candidate) => !seenLines.has(candidate.key)))
+      scrollToNewLine.current = true;
     Keyboard.dismiss();
     setDirection(-1);
     setItemsView({ kind: 'bill' });
-  }, []);
+  }, [draft.lines, seenLines]);
 
   function openStock(initialSearch: string, autoFocus: boolean) {
     // The rows still sliding away unmount with the bill view and would never report their line gone.
@@ -269,6 +279,7 @@ export function BillFlow({
       .forEach(finishRemove);
     scrollY.current = 0;
     setProblem(undefined);
+    setSeenLines(lineKeys(draft.lines));
     setDirection(1);
     setItemsView({ kind: 'stock', initialSearch, autoFocus });
   }
@@ -627,7 +638,10 @@ export function BillFlow({
       <View
         className={cn(
           'border-border gap-3.5 border-b px-5',
-          keyboardHeight > 0 ? 'h-0 overflow-hidden' : 'pb-3 pt-2'
+          // On the bill it stays: coming back late, it would push the new line out of view.
+          keyboardHeight > 0 && (inStock || step > 0)
+            ? 'h-0 overflow-hidden'
+            : 'pb-3 pt-2'
         )}
       >
         {/* The title sits beside Back, so a changing invoice number never moves it. */}
@@ -735,6 +749,7 @@ export function BillFlow({
                 <BillView
                   draft={draft}
                   mode={mode}
+                  seenLines={seenLines}
                   leaving={leaving}
                   openNewItem={openNewItem}
                   openCustom={openCustom}
