@@ -97,7 +97,7 @@ const config: ExpoConfig = {
       },
     ],
     './plugins/with-prepared-text-layout.js',
-    './plugins/with-dead-connection-check.js',
+    './plugins/with-dead-connection-recovery.js',
     './plugins/with-display-config-changes.js',
     './plugins/with-night-mode-navigation-bar.js',
   ],
