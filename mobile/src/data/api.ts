@@ -4,7 +4,7 @@ import {
   type FetchArgs,
   type BaseQueryFn,
 } from '@reduxjs/toolkit/query/react';
-import { describeError, type ApiError } from './api-error';
+import { cutReplyAsNoReply, describeError, type ApiError } from './api-error';
 import { readReply } from './reply';
 import { isNoReply, sendWithRetries } from './retry-read';
 import { checkVersion, type UpdateInfo } from './update';
@@ -62,7 +62,12 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
     headers: session ? { Authorization: 'Bearer ' + session.token } : {},
   };
   const result = await sendWithRetries(
-    () => request(scopedArgs, api, options),
+    async () => {
+      const reply = await request(scopedArgs, api, options);
+      return reply.error
+        ? { ...reply, error: cutReplyAsNoReply(reply.error) }
+        : reply;
+    },
     { method: args.method, signal: api.signal }
   );
   if (result.error) {
@@ -153,6 +158,8 @@ export const api = createApi({
     connection: build.query<null, void>({
       query: () => ({ url: 'stores' }),
       transformResponse: () => null,
+      // A kept answer expires after a minute, and RTK Query would stop a new check still on its way at that moment.
+      keepUnusedDataFor: 0,
     }),
     store: build.query<Store, string>({
       query: (id) => ({ url: 'stores', params: { id } }),
