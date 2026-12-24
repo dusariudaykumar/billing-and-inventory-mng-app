@@ -1,6 +1,6 @@
 # SRD Billing for Android
 
-Use Node 22.13 or later in the Node 22 series, JDK 17 and the Android SDK. Set `JAVA_HOME` and `ANDROID_HOME`. Accept the Android SDK licences. Gradle installs missing Android build tools and the NDK. The release key script uses Bash, OpenSSL, flock and keytool on Linux.
+Use Node 22.13 or later in the Node 22 series, JDK 17 and the Android SDK. Set `JAVA_HOME` and `ANDROID_HOME`. Accept the Android SDK licences. Gradle installs missing Android build tools and the NDK. The build script uses Bash, rsync and flock. The release key script also uses OpenSSL and keytool on Linux.
 
 Run `npm ci` here, then `npx tsc --noEmit` to check the app. The web project has its own dependencies and build.
 
@@ -83,6 +83,14 @@ EXPO_PUBLIC_API_URL=https://billing.example.com scripts/build-apk.sh release
 The result is `dist/srd-release.apk` with package name `in.srd.billing`. The first build creates the signing key and password file in `~/.config/srd-app/`. Back up both files together in a secure location. Keep the same key for updates. Never commit either file.
 
 Both builds use Gradle release mode and Hermes. The test APK contains only x86_64 for Redroid. The signed release contains arm64-v8a and x86_64. The script regenerates the Android project when Expo detects a native configuration or dependency change. Keep native changes in the Expo config or build scripts.
+
+## Build folder
+
+`scripts/build-apk.sh` copies this directory to `~/.cache/srd-app-build/test` or `~/.cache/srd-app-build/release` and builds there. All worktrees share these two folders, so a build in a new worktree reuses the compiled native code of the last build. The APK still lands in `dist/` of the worktree you started from.
+
+- You do not need `npm ci` in the worktree to build an APK. The script installs packages in the build folder when `package-lock.json` changes.
+- Two builds of the same variant wait for each other.
+- To build from nothing, delete the folder of that variant. To use another location, set `SRD_BUILD_ROOT`.
 
 ## Shared code
 
