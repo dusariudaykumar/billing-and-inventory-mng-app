@@ -242,9 +242,13 @@ export function Stepper({
     return true;
   }
   return (
-    <View className='border-input bg-card flex-row items-center overflow-hidden rounded-[14px] border'>
+    <View
+      // A tap that misses both buttons stops here; the row under it would open the line sheet.
+      onStartShouldSetResponder={() => true}
+      className='border-input bg-card flex-row items-center overflow-hidden rounded-[14px] border'
+    >
       <HoldButton
-        label={'Fewer ' + label}
+        label={(value <= 1 && onRemove ? 'Remove ' : 'Fewer ') + label}
         icon={<Icon as={Minus} />}
         disabled={value <= 1 && !onRemove}
         onStep={stepDown}

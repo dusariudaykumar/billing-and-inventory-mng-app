@@ -29,7 +29,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "2 lines"
     timeout: 5000
-- tapOn: "Fewer Coupling sleeve R32"
+- tapOn: "Remove Coupling sleeve R32"
 - extendedWaitUntil:
     visible: "Line removed\\."
     timeout: 5000
