@@ -49,3 +49,12 @@ test('a failed call shows its error and never a guessed number', () => {
     error,
   });
 });
+
+test('while a failed call is sent again, its error stays on the screen', () => {
+  const error = { message: 'Could not reach the server.' };
+  assert.deepEqual(invoiceNumberStatus(null, { isFetching: true, error }), {
+    number: null,
+    loading: true,
+    error,
+  });
+});

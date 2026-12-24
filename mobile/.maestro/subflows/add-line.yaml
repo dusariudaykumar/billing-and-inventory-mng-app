@@ -1,4 +1,4 @@
-# On step 1 of a bill: searches stock for QUERY and adds ITEM once. The search box clears after an add.
+# On step 1 of a bill, from the bill or the stock list: searches stock for QUERY, adds ITEM once and ends on the bill.
 # The row is picked by its Add button: the search box holds the typed text and can match ITEM too.
 appId: ${APP_ID}
 ---
@@ -8,5 +8,12 @@ appId: ${APP_ID}
     visible: "Add ${ITEM}"
     timeout: 10000
 - tapOn: "Add ${ITEM}"
-# The search box stays pinned above the bill, so the next item needs no scroll.
+# The item keeps its place in the list and its Add button becomes the quantity.
+- extendedWaitUntil:
+    notVisible: "Add ${ITEM}"
+    timeout: 5000
+- tapOn: "View bill"
+- extendedWaitUntil:
+    visible: "On this bill"
+    timeout: 5000
 - assertVisible: "Find or add an item"

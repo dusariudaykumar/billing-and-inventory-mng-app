@@ -24,13 +24,13 @@ import {
   type BillMode,
   type Draft,
 } from './draft';
-import type { ScrollIntoView } from './items-step';
 import {
   formatPhone,
   Initials,
   useDebounced,
   useLatest,
   WrapPair,
+  type Measurable,
 } from './parts';
 
 export function CustomerStep({
@@ -51,7 +51,7 @@ export function CustomerStep({
   onNewCustomer: () => void;
   onShowItems: () => void;
   scrollToTop: () => void;
-  scrollIntoView: ScrollIntoView;
+  scrollIntoView: (target: Measurable, keepInView: Measurable) => void;
 }) {
   // While typing, the bill summary steps aside so the matches sit right under the search box.
   const [searching, setSearching] = useState(false);
@@ -149,7 +149,13 @@ export function CustomerStep({
           {query ? 'Customers matching “' + query + '”' : 'Recent customers'}
         </Text>
       )}
-      {list.error && <ErrorCard error={list.error} retry={list.refetch} />}
+      {list.error && (
+        <ErrorCard
+          error={list.error}
+          retry={list.refetch}
+          isRetrying={list.isFetching}
+        />
+      )}
       {list.isFetching && !list.currentData && <SkeletonRows count={4} />}
       {list.currentData && rows.length === 0 && (
         <EmptyState
