@@ -4,17 +4,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createStoreClient,
   failNextCommand,
-  setUpTestApp,
+  setUpTestAppOnOwnServer,
   StoreClient,
 } from './helpers/test-app';
 
-let setup: Awaited<ReturnType<typeof setUpTestApp>>;
+let setup: Awaited<ReturnType<typeof setUpTestAppOnOwnServer>>;
 let store: StoreClient;
 let customer: any;
 let item: any;
 
 beforeAll(async () => {
-  setup = await setUpTestApp();
+  setup = await setUpTestAppOnOwnServer();
 });
 
 afterAll(async () => {
