@@ -1,4 +1,4 @@
-import { unitLabel } from '@/format';
+import { unitLabel } from '../format.ts';
 
 export const lowThreshold = 10;
 
