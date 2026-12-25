@@ -16,7 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 
 import { Button } from '@/components/ui/button';
 import { Inventory } from '@/interfaces/response.interface';
-import { Edit, MoreHorizontalIcon, Trash } from 'lucide-react';
+import { Edit, MoreHorizontal, Trash } from 'lucide-react';
 
 type InventoryColumn = Inventory;
 
@@ -150,7 +150,7 @@ export const getInventoryColumns = (
               <DropdownMenuTrigger asChild>
                 <Button variant='ghost' className='h-8 w-8 p-0'>
                   <span className='sr-only'>Open menu</span>
-                  <MoreHorizontalIcon />
+                  <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end'>

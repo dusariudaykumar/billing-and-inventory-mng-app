@@ -110,5 +110,5 @@ describe('when the MongoDB connection hangs without closing', () => {
     proxy.resume();
     const recovered = await store.call('GET', '/api/sales');
     expect(recovered.status).toBe(200);
-  }, 60_000);
+  });
 });
