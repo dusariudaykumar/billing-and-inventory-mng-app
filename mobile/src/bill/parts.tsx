@@ -399,21 +399,12 @@ function AmountLabel({
   );
 }
 
-export function BottomBar({
-  compact,
-  children,
-}: {
-  compact?: boolean;
-  children: ReactNode;
-}) {
+export function BottomBar({ children }: { children: ReactNode }) {
   const placeToastAbove = useToastAboveControl();
   return (
     <View
       onLayout={placeToastAbove}
-      className={cn(
-        'border-border bg-card gap-2 border-t',
-        compact ? 'px-4 py-2' : 'p-4 pb-3'
-      )}
+      className='border-border bg-card gap-2 border-t p-4 pb-3'
     >
       {children}
     </View>

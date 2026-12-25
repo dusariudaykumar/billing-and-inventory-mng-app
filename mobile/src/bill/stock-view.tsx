@@ -1,6 +1,6 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Pressable, View } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import Plus from 'lucide-react-native/icons/plus';
 import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
@@ -163,6 +163,11 @@ export function StockView({
     [currentData, query]
   );
   const isLoading = stock.isFetching && !currentData;
+  const list = useRef<FlashListRef<Item>>(null);
+  // A new search starts at its first match, not at the old scroll position.
+  useEffect(() => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [query]);
   const onAdd = useStableCallback(actions.onAdd);
   const onQuantity = useStableCallback(actions.onQuantity);
   const onOpen = useStableCallback(actions.onOpen);
@@ -192,18 +197,8 @@ export function StockView({
 
   return (
     <View className='flex-1'>
-      <View className='px-5 pb-3 pt-4'>
-        <SearchBox
-          label='Search stock'
-          placeholder='Find or add an item'
-          search={search}
-          busy={search.typing || isLoading}
-          autoFocus={autoFocus}
-        />
-      </View>
       <FlashList
-        // A new search starts at its first match, not at the old scroll position.
-        key={query}
+        ref={list}
         data={items}
         keyExtractor={(item) => item._id}
         renderItem={renderItem}
@@ -211,7 +206,16 @@ export function StockView({
         keyboardShouldPersistTaps='handled'
         contentContainerStyle={{ paddingBottom: 20 + roomBelow }}
         ListHeaderComponent={
-          <View className={cn('gap-3.5', (!query || stock.error) && 'pb-3')}>
+          <View className='gap-3.5 pb-3 pt-5'>
+            <View className='px-5'>
+              <SearchBox
+                label='Search stock'
+                placeholder='Find or add an item'
+                search={search}
+                busy={search.typing || isLoading}
+                autoFocus={autoFocus}
+              />
+            </View>
             {!query && (
               <AddChipRow openNewItem={openNewItem} openCustom={openCustom} />
             )}
