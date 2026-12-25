@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createStoreClient, setUpTestApp } from './helpers/test-app';
+import { createStoreClient, setUpTestAppOnOwnServer } from './helpers/test-app';
 
-let setup: Awaited<ReturnType<typeof setUpTestApp>>;
+let setup: Awaited<ReturnType<typeof setUpTestAppOnOwnServer>>;
 
 beforeAll(async () => {
-  setup = await setUpTestApp();
+  setup = await setUpTestAppOnOwnServer();
 });
 afterAll(async () => {
   await setup.tearDown();

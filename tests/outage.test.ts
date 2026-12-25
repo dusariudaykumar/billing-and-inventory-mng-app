@@ -2,15 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ApiResponse,
   createStoreClient,
-  setUpTestApp,
+  setUpTestAppOnOwnServer,
   StoreClient,
 } from './helpers/test-app';
 
-let setup: Awaited<ReturnType<typeof setUpTestApp>>;
+let setup: Awaited<ReturnType<typeof setUpTestAppOnOwnServer>>;
 let store: StoreClient;
 
 beforeAll(async () => {
-  setup = await setUpTestApp();
+  setup = await setUpTestAppOnOwnServer();
   store = createStoreClient(setup.app, setup.token);
 });
 
