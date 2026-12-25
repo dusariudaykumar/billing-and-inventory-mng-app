@@ -31,7 +31,9 @@ describe('when MongoDB stops while the server is warm', () => {
     const invoiceBody = store.invoiceBody(customer, [{ item, quantity: 1 }]);
     expect((await store.call('GET', '/api/sales')).status).toBe(200);
 
-    await setup.replSet.stop({ doCleanup: false, force: false });
+    // Restarting the whole set sends a reconfig, which MongoDB refuses while it updates its own at startup.
+    const [mongod] = setup.replSet.servers;
+    await mongod.stop({ doCleanup: false, force: false });
 
     const responses = await Promise.all([
       timed(
@@ -50,10 +52,13 @@ describe('when MongoDB stops while the server is warm', () => {
       expect(response.seconds).toBeLessThan(10);
     }
 
-    await setup.replSet.start();
-    const verify = await setup.app.request('GET', '/api/auth', {
-      bearerToken: setup.token,
-    });
-    expect(verify.status).toBe(200);
+    await mongod.start(true);
+    const verifyStatus = async () =>
+      (
+        await setup.app.request('GET', '/api/auth', {
+          bearerToken: setup.token,
+        })
+      ).status;
+    await expect.poll(verifyStatus, { timeout: 60_000 }).toBe(200);
   });
 });

@@ -12,6 +12,14 @@ let replSet: Awaited<ReturnType<typeof startReplicaSet>>;
 let client: InstanceType<typeof mongoose.mongo.MongoClient>;
 let app: TestApp;
 
+const holdIndexBuilds = (mode: 'alwaysOn' | 'off') =>
+  client
+    .db()
+    .admin()
+    .command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode });
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 beforeAll(async () => {
   replSet = await startReplicaSet();
   client = await mongoose.mongo.MongoClient.connect(replSet.getUri('test'));
@@ -26,19 +34,8 @@ beforeAll(async () => {
         items: [],
       }))
     );
-  // Each index build waits 1.5 s, so the unique index is not there when the first bills arrive.
-  await client
-    .db()
-    .admin()
-    .command({
-      configureFailPoint: 'failCommand',
-      mode: 'alwaysOn',
-      data: {
-        failCommands: ['createIndexes'],
-        blockConnection: true,
-        blockTimeMS: 1500,
-      },
-    });
+  // Only a collection with documents in it holds here, which is why old bills are stored above.
+  await holdIndexBuilds('alwaysOn');
   app = await startTestApp(replSet.getUri('test'));
 });
 
@@ -57,15 +54,18 @@ describe('when the first bills arrive while the unique index is still building',
       clientRequestId: 'first-bill',
     });
 
-    const results = await Promise.all([
+    const bills = Promise.all([
       store.call('POST', '/api/sales', body),
       store.call('POST', '/api/sales', body),
     ]);
-    await client.db().admin().command({
-      configureFailPoint: 'failCommand',
-      mode: 'off',
-    });
+    const firstToFinish = await Promise.race([
+      bills.then(() => 'bills'),
+      sleep(500).then(() => 'wait'),
+    ]);
+    await holdIndexBuilds('off');
+    const results = await bills;
 
+    expect(firstToFinish).toBe('wait');
     expect(results.map((result) => result.status).sort()).toEqual([200, 201]);
     const sales = client.db().collection('sales');
     expect(await sales.countDocuments({ clientRequestId: 'first-bill' })).toBe(
