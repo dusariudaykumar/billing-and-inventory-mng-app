@@ -83,4 +83,4 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
 
-Vercel skips the build when a commit changes only `mobile/` or Markdown files. `scripts/skip-vercel-build.sh` compares the commit with the last built commit of the branch, or with `main` for a new branch. If you add a folder that the website does not use, exclude it in that script too.
+Vercel skips the build when a commit changes only `mobile/` or this README. `scripts/skip-vercel-build.sh` compares the commit with the last built commit of the branch, or with `main` for a new branch. If you add a folder that the website does not use, exclude it in that script too.

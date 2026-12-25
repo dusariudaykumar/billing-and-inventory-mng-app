@@ -19,7 +19,7 @@ if [[ -z "$base" ]] || ! git fetch --quiet --depth=1 "$repo" "$base"; then
 fi
 
 # tests/ stays in: next build also type-checks it.
-if git diff --quiet FETCH_HEAD HEAD -- . ':(exclude)mobile' ':(exclude,glob)**/*.md'; then
+if git diff --quiet FETCH_HEAD HEAD -- . ':(exclude)mobile' ':(exclude,top)README.md'; then
   echo "The website files are the same as in $base. Skipping the build."
   exit 0
 fi
