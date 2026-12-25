@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ApiResponse,
@@ -53,12 +54,15 @@ describe('when MongoDB stops while the server is warm', () => {
     }
 
     await mongod.start(true);
-    const verifyStatus = async () =>
-      (
-        await setup.app.request('GET', '/api/auth', {
-          bearerToken: setup.token,
-        })
-      ).status;
-    await expect.poll(verifyStatus, { timeout: 60_000 }).toBe(200);
+    // Connecting waits for the restarted server to be writable, so the app gets one request and no retry.
+    const client = await mongoose.mongo.MongoClient.connect(
+      setup.replSet.getUri(),
+      { serverSelectionTimeoutMS: 60_000 }
+    );
+    await client.close();
+    const verify = await setup.app.request('GET', '/api/auth', {
+      bearerToken: setup.token,
+    });
+    expect(verify.status).toBe(200);
   });
 });
