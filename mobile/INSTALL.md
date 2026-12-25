@@ -71,7 +71,6 @@ If you lose either file, you cannot sign an update. Then every phone must uninst
 Follow "Release APK" in `README.md`. In short, in the `mobile` folder:
 
 ```sh
-npm ci
 EXPO_PUBLIC_API_URL=https://sri-ranga-rock-drills.vercel.app scripts/build-apk.sh release
 ```
 

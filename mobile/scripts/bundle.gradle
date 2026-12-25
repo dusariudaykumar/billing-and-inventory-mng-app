@@ -1,5 +1,5 @@
 
+// React Native tracks only JS and TS files, so a changed style, image, package or URL would ship the old bundle.
 tasks.matching { it.name == 'createBundleReleaseJsAndAssets' }.configureEach {
-    inputs.property('apiUrl', System.getenv('EXPO_PUBLIC_API_URL'))
-    inputs.property('updateUrl', System.getenv('EXPO_PUBLIC_UPDATE_URL') ?: '')
+    outputs.upToDateWhen { false }
 }
