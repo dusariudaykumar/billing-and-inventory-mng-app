@@ -23,8 +23,9 @@ const navigationBarFollowsNightMode = `
 
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
+    // newConfig holds the phone's scheme; only the resources hold the scheme chosen in the app.
     val isNightMode =
-        (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     applySystemBarsLook(window, isNightMode, includeStatusBar = false)
     // The app's StatusBar style reaches only the activity window, so an open sheet's window is set here.
     forEachModalWindow(window.decorView) { modalWindow ->

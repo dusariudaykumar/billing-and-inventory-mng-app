@@ -20,6 +20,14 @@ onFlowStart:
 - assertVisible: "Shop details on bills"
 - assertNotVisible: ".*Change them on the web app\\."
 - scrollUntilVisible:
+    element: "Dark"
+- assertVisible: "Theme"
+- assertVisible: "System"
+- assertVisible: "Light"
+- tapOn: "Dark"
+- takeScreenshot: M1-more-dark
+- tapOn: "System"
+- scrollUntilVisible:
     element: "How to make a bill"
 - scrollUntilVisible:
     element: "A 1-minute guide"

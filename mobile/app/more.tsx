@@ -19,6 +19,7 @@ import type { Store as StoreDetails } from '@/data/types';
 import { displayPhone } from '@/customers/contact';
 import { initials } from '@/format';
 import { AddUserSheet } from '@/more/add-user-sheet';
+import { ThemeSetting } from '@/more/theme-setting';
 import { ListRow, Tile } from '@/ui/list';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { Version } from '@/ui/version';
@@ -107,6 +108,8 @@ export default function More() {
         </Card>
         <Text variant='label'>App</Text>
         <Card>
+          <ThemeSetting />
+          <Separator />
           <Version />
           <Separator />
           <ListRow
