@@ -271,6 +271,7 @@ export function BillFlow({
   const showBill = useCallback(() => {
     const lastLine = draft.lines[draft.lines.length - 1];
     if (lastLine && !seenLines.has(lastLine.key)) showsNewLine.current = true;
+    if (showsNewLine.current) scroll.current?.scrollToEnd();
     Keyboard.dismiss();
     setDirection(-1);
     setItemsView({ kind: 'bill' });
