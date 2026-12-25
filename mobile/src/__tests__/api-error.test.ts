@@ -22,6 +22,13 @@ test('a stale save is known by its code and shows the app sentence', () => {
   assert.equal(isChangedElsewhere(error), true);
 });
 
+test('a stale-save sentence without the code is not taken as a stale save', () => {
+  const message = 'Changed on another device. Reload.';
+  const error = describeError({ status: 409, data: { success: false, message } });
+  assert.equal(error.message, message);
+  assert.equal(isChangedElsewhere(error), false);
+});
+
 test('no reply and the server deadline leave the result unknown; 503 does not', () => {
   const unknown = [
     { status: 'FETCH_ERROR', error: 'Network request failed' },

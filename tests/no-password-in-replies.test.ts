@@ -73,4 +73,13 @@ describe('replies that carry a user never carry the password', () => {
     expect(added.status).toBe(201);
     expectNoPasswordHash(added.body);
   });
+
+  it('a wrong password is still refused', async () => {
+    const signIn = await setup.app.request('POST', '/api/auth', {
+      body: { email: TEST_USER.email, password: 'wrong-pass' },
+    });
+
+    expect(signIn.status).toBe(401);
+    expectNoPasswordHash(signIn.body);
+  });
 });

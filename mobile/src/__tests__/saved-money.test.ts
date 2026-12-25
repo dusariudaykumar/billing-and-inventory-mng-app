@@ -32,6 +32,11 @@ test('an edit of the note or customer keeps the saved money', () => {
   assert.equal(keepsSavedMoney({ lines, discount: 0 }, mode), true);
 });
 
+test('lines in another order still keep the saved money', () => {
+  const lines = [savedLine('b'), savedLine('a')];
+  assert.equal(keepsSavedMoney({ lines, discount: 0 }, mode), true);
+});
+
 test('a changed or removed line takes the total from the lines', () => {
   const changed = { ...savedLine('b'), saved: undefined } as Line;
   assert.equal(keepsSavedLines([savedLine('a'), changed], mode), false);

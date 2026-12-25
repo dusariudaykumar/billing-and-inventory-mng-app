@@ -169,4 +169,32 @@ describe('VX-2 one bill retried with the same key while the first copy runs', ()
     }
     expect(wrongRounds).toBe(0);
   });
+
+  it('a retry with a changed number while the first copy runs is refused, never saved twice', async () => {
+    const store = createStoreClient(setup.app, setup.token);
+    const customer = await store.addCustomer();
+    const item = await store.addItem({ quantity: 1000 });
+    const Sales = (await import('@/models/sales/sales.modal')).default;
+    for (let round = 0; round < 10; round++) {
+      const clientRequestId = `changed-${round}`;
+      const first = store.invoiceBody(customer, [{ item, quantity: 1 }], {
+        clientRequestId,
+        invoiceNumber: `C${round}-1`,
+      });
+      const second = { ...first, invoiceNumber: `C${round}-2` };
+
+      const replies = await Promise.all([
+        store.call('POST', '/api/sales', first),
+        store.call('POST', '/api/sales', second),
+      ]);
+
+      expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
+      const saved = await Sales.countDocuments({
+        storeId: new mongoose.Types.ObjectId(store.storeId),
+        clientRequestId,
+      });
+      expect(saved).toBe(1);
+      expect(await store.getStock(item._id)).toBe(1000 - (round + 1));
+    }
+  });
 });

@@ -726,6 +726,22 @@ describe('bills sold in KG', () => {
     );
     expect(await store.getStock(kgItem._id)).toBe(1);
   });
+
+  it('refuses a bill line finer than 1 gram, and saves nothing', async () => {
+    const kgItem = await store.addItem({ quantity: 1, units: 'KG' });
+
+    const response = await store.call(
+      'POST',
+      '/api/sales',
+      store.invoiceBody(customer, [{ item: kgItem, quantity: 0.0005 }])
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(
+      `The quantity of ${kgItem.name} can have at most 3 decimal places (1 gram in KG).`
+    );
+    expect(await store.getStock(kgItem._id)).toBe(1);
+  });
 });
 
 describe('stock edits and saved invoices', () => {

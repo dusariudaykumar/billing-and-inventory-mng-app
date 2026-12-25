@@ -165,6 +165,19 @@ describe('bill numbers', () => {
     expect(response.status).toBe(201);
   });
 
+  it('refuses an edit to a number another bill uses', async () => {
+    await createBill('0114');
+    const second = (await createBill('0115')).body.data;
+
+    const response = await editBill(second, { invoiceNumber: '0114' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe(
+      'Invoice number 0114 is already used in this store.'
+    );
+    expect(response.body.code).toBe('INVOICE_NUMBER_USED');
+  });
+
   it('saves an edit that keeps the number, even when an old bill shares it', async () => {
     const first = (await createBill('0114')).body.data;
     await mongoose.connection.db.collection('sales').insertOne({
