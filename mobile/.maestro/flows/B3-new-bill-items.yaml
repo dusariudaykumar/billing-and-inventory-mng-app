@@ -51,7 +51,6 @@ onFlowStart:
     timeout: 5000
 - assertVisible: "₹11,000"
 - assertVisible: "1.*short after this.bill\\."
-- assertVisible: "You can still make this bill. Fix the stock count later in.Stock\\."
 - runFlow:
     file: ../subflows/add-line.yaml
     env:

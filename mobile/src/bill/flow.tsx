@@ -881,15 +881,6 @@ export function BillFlow({
               onAmountHidden={setHiddenAmount}
             />
           </Button>
-          <Text
-            variant='hint'
-            textBreakStrategy='balanced'
-            className='text-center text-[13px]'
-          >
-            {editing
-              ? 'Stock moves only if you changed\u00a0the\u00a0items.'
-              : 'Stock goes down now. You can take payment next,\u00a0or\u00a0later.'}
-          </Text>
         </BottomBar>
       )}
 

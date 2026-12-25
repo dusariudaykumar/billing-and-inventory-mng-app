@@ -155,19 +155,14 @@ const LineRow = memo(function LineRow({
               <Icon as={Pencil} size={15} className='text-blue' />
             </Text>
             {shortage && (
-              <View className='gap-0.5'>
-                <View className='flex-row items-start gap-1.5'>
-                  <Icon
-                    as={TriangleAlert}
-                    size={15}
-                    className='text-amber mt-0.5'
-                  />
-                  <Text variant='hint' className='text-amber flex-1'>
-                    {shortage}
-                  </Text>
-                </View>
-                <Text variant='hint' textBreakStrategy='balanced'>
-                  {'You can still make this bill. Fix the stock count later in\u00a0Stock.'}
+              <View className='flex-row items-start gap-1.5'>
+                <Icon
+                  as={TriangleAlert}
+                  size={15}
+                  className='text-amber mt-0.5'
+                />
+                <Text variant='hint' className='text-amber flex-1'>
+                  {shortage}
                 </Text>
               </View>
             )}
@@ -239,12 +234,7 @@ export function BillView({
     <OnlyVisibleDrawn className='gap-3.5'>
       <AddChipRow openNewItem={openNewItem} openCustom={openCustom} />
       <OnlyVisibleDrawn className='gap-3.5 px-5'>
-        <View className='flex-row items-center justify-between gap-2'>
-          <Text variant='label'>On this bill</Text>
-          {draft.lines.length > 0 && (
-            <Text variant='hint'>Tap a line to change price</Text>
-          )}
-        </View>
+        <Text variant='label'>On this bill</Text>
         {draft.lines.length === 0 ? (
           <Text variant='hint'>
             {'Nothing on this bill yet. Add items from stock, a custom item or a\u00a0service.'}

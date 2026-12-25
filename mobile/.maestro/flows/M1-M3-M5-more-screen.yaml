@@ -29,9 +29,7 @@ onFlowStart:
 - tapOn: "System"
 - scrollUntilVisible:
     element: "How to make a bill"
-- scrollUntilVisible:
-    element: "A 1-minute guide"
-- assertVisible: "A 1-minute guide"
+- assertVisible: "How to make a bill"
 - takeScreenshot: M1-more
 - tapOn: "How to make a bill"
 - extendedWaitUntil:
@@ -47,5 +45,5 @@ onFlowStart:
 - takeScreenshot: M5-guide
 - back
 - extendedWaitUntil:
-    visible: "A 1-minute guide"
+    visible: "Theme"
     timeout: 5000

@@ -60,7 +60,6 @@ export default function More() {
           <Separator />
           <ListRow
             title='Add a user'
-            subtitle='Make a sign-in for a worker'
             onPress={() => setAddingUser(true)}
             leading={
               <Tile>
@@ -86,7 +85,6 @@ export default function More() {
           <Separator />
           <ListRow
             title='Suppliers'
-            subtitle='Who you buy stock from'
             onPress={() => router.push('/suppliers')}
             leading={
               <Tile>
@@ -114,7 +112,6 @@ export default function More() {
           <Separator />
           <ListRow
             title='How to make a bill'
-            subtitle='A 1-minute guide'
             onPress={() => router.push('/guide')}
             leading={
               <Tile>
@@ -128,9 +125,6 @@ export default function More() {
           <Icon as={LogOut} size={22} />
           <Text>Sign out</Text>
         </Button>
-        <Text variant='hint' textBreakStrategy='balanced' className='text-center'>
-          You will need your email and password to sign{'\u00A0'}in{'\u00A0'}again.
-        </Text>
       </ScrollView>
       <AddUserSheet open={addingUser} onClose={() => setAddingUser(false)} />
     </SafeAreaView>

@@ -82,7 +82,6 @@ export default function TakePayment() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const [openedAt] = useState(Date.now);
   const fontScale = useFontScale();
-  const isLargeText = fontScale > 1.25;
   // Load fresh each time the sheet opens, so the due includes a payment whose reply was lost.
   const fresh = { refetchOnMountOrArgChange: true } as const;
   const invoice = api.useInvoiceQuery(id, fresh);
@@ -465,17 +464,6 @@ export default function TakePayment() {
               {attempt && !payment.isLoading ? 'Try again' : 'Save payment'}
             </Text>
           </Button>
-          {/* At large text the methods need the room; the hint also says nothing while a save failed. */}
-          {!problem && !isLargeText && (
-            <Text
-              variant='hint'
-              textBreakStrategy='balanced'
-              className='text-center text-[13px]'
-            >
-              The invoice updates. Send it again so they get the new{'\u00A0'}
-              copy.
-            </Text>
-          )}
         </BottomBar>
       )}
     </SafeAreaView>
