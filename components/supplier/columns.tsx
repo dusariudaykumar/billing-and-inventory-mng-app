@@ -12,7 +12,7 @@ import {
 import { Supplier } from '@/interfaces/response.interface';
 import { getDistinctCompanyName } from '@/helpers/customer-title';
 import { ColumnDef } from '@tanstack/react-table';
-import { Edit, MoreHorizontalIcon, Trash } from 'lucide-react';
+import { Edit, MoreHorizontal, Trash } from 'lucide-react';
 
 export const getSupplierCoulmns = (
   handleEdit: (supplier: Supplier) => void,
@@ -121,7 +121,7 @@ export const getSupplierCoulmns = (
               <DropdownMenuTrigger asChild>
                 <Button variant='ghost' className='h-8 w-8 p-0'>
                   <span className='sr-only'>Open menu</span>
-                  <MoreHorizontalIcon />
+                  <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end'>
