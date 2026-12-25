@@ -8,15 +8,27 @@ esac
 export NODE_ENV=production CI=1
 
 # One folder per variant for every worktree: Gradle reuses compiled code only when the paths stay the same.
-build_dir="${SRD_BUILD_ROOT:-$HOME/.cache/srd-app-build}/$APP_VARIANT"
+build_dir="${SRD_BUILD_ROOT:-$HOME/.cache}/srd-app-build/$APP_VARIANT"
 mkdir -p "$build_dir"
 exec {folder_lock}>"$build_dir.lock"
 flock -n "$folder_lock" || {
   echo "Waiting for another $APP_VARIANT APK build to finish" >&2
   flock "$folder_lock"
 }
+
+# The sync deletes every file the app does not have, so it may only run in a folder this script made.
+owner_marker="$build_dir/.srd-build-folder"
+if [[ ! -f "$owner_marker" ]]; then
+  existing_files=$(ls -A "$build_dir")
+  if [[ -n "$existing_files" ]]; then
+    echo "$build_dir already has files that this script did not put there. Move that folder away, or set SRD_BUILD_ROOT to another location." >&2
+    exit 1
+  fi
+  touch "$owner_marker"
+fi
 rsync --recursive --links --perms --checksum --delete \
   --exclude=/node_modules/ --exclude=/android/ --exclude=/dist/ --exclude=/.expo/ \
+  --exclude=/.srd-build-folder \
   "$source_dir/" "$build_dir/"
 cd "$build_dir"
 

@@ -90,7 +90,8 @@ Both builds use Gradle release mode and Hermes. The test APK contains only x86_6
 
 - You do not need `npm ci` in the worktree to build an APK. The script installs packages in the build folder when `package-lock.json` changes.
 - Two builds of the same variant wait for each other.
-- To build from nothing, delete the folder of that variant. To use another location, set `SRD_BUILD_ROOT`.
+- To build from nothing, delete the folder of that variant. To use another location, set `SRD_BUILD_ROOT`. The script builds in `srd-app-build/` inside it.
+- The script marks each folder it makes with `.srd-build-folder`. It stops before it copies anything if the folder has files but no marker.
 
 ## Shared code
 
