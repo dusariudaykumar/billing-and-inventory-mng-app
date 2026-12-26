@@ -40,6 +40,15 @@ export function isResultUnknown(error: object) {
   );
 }
 
+/** A 2xx reply cut off before its end tells nothing: a write may be saved, and a read is worth another try. */
+export function cutReplyAsNoReply(
+  error: FetchBaseQueryError
+): FetchBaseQueryError {
+  return error.status === 'PARSING_ERROR' && error.originalStatus < 300
+    ? { status: 'FETCH_ERROR', error: error.error }
+    : error;
+}
+
 // These say nothing about the bill: the request was stopped before the bill was looked at.
 const refusalsBeforeTheBill = [401, 403, 408, 429];
 

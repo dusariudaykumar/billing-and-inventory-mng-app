@@ -7,9 +7,9 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 
 /** The typed text, and the search sent to the server once typing pauses. */
-export function useSearch() {
-  const [text, setText] = useState('');
-  const [search, setSearch] = useState('');
+export function useSearch(initial = '') {
+  const [text, setText] = useState(initial);
+  const [search, setSearch] = useState(initial.trim());
   const input = text.trim();
   useEffect(() => {
     const timer = setTimeout(() => setSearch(input), input ? 250 : 0);
@@ -29,11 +29,13 @@ export function SearchBox({
   placeholder,
   search,
   busy,
+  autoFocus,
 }: {
   label: string;
   placeholder: string;
   search: ReturnType<typeof useSearch>;
   busy?: boolean;
+  autoFocus?: boolean;
 }) {
   return (
     <View className='border-input bg-card flex-row items-center gap-2 rounded-[14px] border pl-3.5'>
@@ -41,6 +43,7 @@ export function SearchBox({
       <Input
         accessibilityLabel={label}
         placeholder={placeholder}
+        autoFocus={autoFocus}
         value={search.text}
         onChangeText={search.setText}
         returnKeyType='search'

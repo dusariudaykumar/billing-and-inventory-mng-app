@@ -154,7 +154,9 @@ export default function Stock() {
             <Icon as={ChevronRight} size={16} className='text-amber' />
           </Pressable>
         )}
-        {error && <ErrorCard error={error} retry={refresh} />}
+        {error && (
+          <ErrorCard error={error} retry={refresh} isRetrying={refreshing} />
+        )}
       </View>
       <List
         key={JSON.stringify([lowOnly, term])}

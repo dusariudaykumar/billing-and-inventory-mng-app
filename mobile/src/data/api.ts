@@ -4,8 +4,9 @@ import {
   type FetchArgs,
   type BaseQueryFn,
 } from '@reduxjs/toolkit/query/react';
-import { describeError, type ApiError } from './api-error';
+import { cutReplyAsNoReply, describeError, type ApiError } from './api-error';
 import { readReply } from './reply';
+import { isNoReply, sendWithRetries } from './retry-read';
 import { checkVersion, type UpdateInfo } from './update';
 import { expireSession, type Session } from './session';
 import type {
@@ -53,16 +54,21 @@ const baseQuery: BaseQueryFn<FetchArgs, unknown, ApiError> = async (
   if (scoped && !session?.store) {
     return { error: { status: 400, message: 'Choose a store first.' } };
   }
-  const result = await request(
-    {
-      ...args,
-      params: scoped
-        ? { ...args.params, storeId: session?.store?._id }
-        : args.params,
-      headers: session ? { Authorization: 'Bearer ' + session.token } : {},
+  const scopedArgs = {
+    ...args,
+    params: scoped
+      ? { ...args.params, storeId: session?.store?._id }
+      : args.params,
+    headers: session ? { Authorization: 'Bearer ' + session.token } : {},
+  };
+  const result = await sendWithRetries(
+    async () => {
+      const reply = await request(scopedArgs, api, options);
+      return reply.error
+        ? { ...reply, error: cutReplyAsNoReply(reply.error) }
+        : reply;
     },
-    api,
-    options
+    { method: args.method, signal: api.signal }
   );
   if (result.error) {
     const error = describeError(result.error);
@@ -77,6 +83,7 @@ export const invoiceTags = [...saleTags, 'Inventory'] as const;
 const itemTags = ['Inventory', 'Dashboard'] as const;
 type DataTag =
   | (typeof invoiceTags)[number]
+  | 'Suppliers'
   | { type: (typeof invoiceTags)[number]; id: string };
 // Lists carry this id, so a new bill reloads them without reloading every open bill or customer.
 const billLists = { type: 'Sales', id: 'LIST' } as const;
@@ -106,7 +113,7 @@ function customerPages(filter: DueFilter) {
         limit: 25,
       },
     }),
-    providesTags: [customerLists],
+    providesTags: queryTags(customerLists),
   };
 }
 
@@ -120,12 +127,7 @@ export type InvoiceUpdate = Update<Omit<InvoiceInput, 'items' | 'totalAmount'>> 
 
 function queryTags(...tags: DataTag[]) {
   return (_data: unknown, error?: ApiError) => {
-    if (
-      error &&
-      (error.status === 503 ||
-        error.status === 'FETCH_ERROR' ||
-        error.status === 'TIMEOUT_ERROR')
-    ) {
+    if (error && (error.status === 503 || isNoReply(error))) {
       return [...tags, 'Offline' as const];
     }
     return tags;
@@ -151,6 +153,13 @@ export const api = createApi({
     stores: build.query<Store[], void>({
       query: () => ({ url: 'stores' }),
       providesTags: queryTags(),
+    }),
+    // No screen shows this one, so asking again during an outage changes nothing on screen.
+    connection: build.query<null, void>({
+      query: () => ({ url: 'stores' }),
+      transformResponse: () => null,
+      // A kept answer expires after a minute, and RTK Query would stop a new check still on its way at that moment.
+      keepUnusedDataFor: 0,
     }),
     store: build.query<Store, string>({
       query: (id) => ({ url: 'stores', params: { id } }),
@@ -203,7 +212,7 @@ export const api = createApi({
       query: () => ({ url: 'sales/next-invoice-number' }),
       transformResponse: (data: { invoiceNumber: string | null }) =>
         data.invoiceNumber,
-      providesTags: [billLists],
+      providesTags: queryTags(billLists),
     }),
     invoice: build.query<Invoice, string>({
       query: (id) => ({
@@ -366,7 +375,7 @@ export const api = createApi({
           limit: 25,
         },
       }),
-      providesTags: ['Suppliers'],
+      providesTags: queryTags('Suppliers'),
     }),
     createSupplier: build.mutation<Supplier, SupplierInput>({
       query: (body) => ({ url: 'suppliers', method: 'POST', body }),

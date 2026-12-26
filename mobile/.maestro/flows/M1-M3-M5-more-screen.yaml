@@ -20,10 +20,16 @@ onFlowStart:
 - assertVisible: "Shop details on bills"
 - assertNotVisible: ".*Change them on the web app\\."
 - scrollUntilVisible:
-    element: "How to make a bill"
+    element: "Dark"
+- assertVisible: "Theme"
+- assertVisible: "System"
+- assertVisible: "Light"
+- tapOn: "Dark"
+- takeScreenshot: M1-more-dark
+- tapOn: "System"
 - scrollUntilVisible:
-    element: "A 1-minute guide"
-- assertVisible: "A 1-minute guide"
+    element: "How to make a bill"
+- assertVisible: "How to make a bill"
 - takeScreenshot: M1-more
 - tapOn: "How to make a bill"
 - extendedWaitUntil:
@@ -39,5 +45,5 @@ onFlowStart:
 - takeScreenshot: M5-guide
 - back
 - extendedWaitUntil:
-    visible: "A 1-minute guide"
+    visible: "Theme"
     timeout: 5000

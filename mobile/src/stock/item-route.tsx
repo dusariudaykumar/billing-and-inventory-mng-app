@@ -25,7 +25,7 @@ export function ItemRoute({
   children: (state: ItemState) => ReactNode;
 }) {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { items, loading, error, refresh, fetchedAt } = useStock();
+  const { items, loading, refreshing, error, refresh, fetchedAt } = useStock();
   useReloadOnReturn(refresh);
   const home = api.endpoints.dashboard.useQueryState(undefined);
   const item =
@@ -33,7 +33,9 @@ export function ItemRoute({
     (loading
       ? home.data?.lowStockItems.find((row) => row._id === id)
       : undefined);
-  const loadError = error && <ErrorCard error={error} retry={refresh} />;
+  const loadError = error && (
+    <ErrorCard error={error} retry={refresh} isRetrying={refreshing} />
+  );
   if (item) {
     const fresh = items.some((row) => row._id === id);
     return children({

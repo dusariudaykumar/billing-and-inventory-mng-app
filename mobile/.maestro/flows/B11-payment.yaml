@@ -37,8 +37,6 @@ onFlowStart:
 - assertVisible: "Partly paid"
 - assertVisible: "₹3,900"
 - assertVisible: "Gopal Drilling will still owe ₹8,170 on 3 bills."
-# The last two words are joined by a no-break space, so the regex dot matches it.
-- assertVisible: "The invoice updates. Send it again so they get the new.copy."
 - takeScreenshot: B11-part-payment
 - tapOn:
     text: "Save payment"

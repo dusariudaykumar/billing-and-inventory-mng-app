@@ -160,17 +160,16 @@ export default function BillSaved() {
           )}
         </View>
         {invoice.error && (
-          <ErrorCard error={invoice.error} retry={invoice.refetch} />
+          <ErrorCard
+            error={invoice.error}
+            retry={invoice.refetch}
+            isRetrying={invoice.isFetching}
+          />
         )}
         {!data && !invoice.error && <SkeletonRows count={2} />}
         {data && data.status !== 'Paid' && (
           <Card className='border-foreground gap-2.5 border-2 p-3.5'>
-            <View className='gap-0.5'>
-              <Text variant='label'>Getting paid now?</Text>
-              <Text variant='hint' textBreakStrategy='balanced'>
-                {'Take it before you send, so the invoice shows\u00a0it.'}
-              </Text>
-            </View>
+            <Text variant='label'>Getting paid now?</Text>
             <Button onPress={() => router.push(`/bills/${id}/pay`)}>
               <Icon as={Banknote} size={22} />
               <Text>Take payment</Text>

@@ -167,7 +167,11 @@ export default function Customers() {
               </View>
             )}
             {listError && !query.isFetchNextPageError && (
-              <ErrorCard error={listError} retry={query.refetch} />
+              <ErrorCard
+                error={listError}
+                retry={query.refetch}
+                isRetrying={isFetching}
+              />
             )}
           </View>
         }

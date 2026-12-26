@@ -129,6 +129,7 @@ export default function Bills() {
                 : error
             }
             retry={refetch}
+            isRetrying={isFetching}
           />
         )}
       </View>

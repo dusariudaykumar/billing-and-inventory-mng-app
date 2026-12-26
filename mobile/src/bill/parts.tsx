@@ -28,7 +28,12 @@ import { PaymentStatus } from '@/ui/payment-status';
 import { motion } from '@/ui/motion';
 import { Tile } from '@/ui/list';
 import { useToastAboveControl } from '@/ui/toaster';
-import { exactQuantity, type Line } from './draft';
+import {
+  exactQuantity,
+  stockAfter,
+  type BillMode,
+  type Line,
+} from './draft';
 import { withUnit } from './line-edits';
 
 export const steps = ['Items', 'Customer', 'Invoice'];
@@ -169,17 +174,28 @@ export function useLatest<T>(value: T) {
   return latest;
 }
 
+/** The returned function never changes but runs the newest callback, so a memoized row it is passed to skips re-rendering. */
+export function useStableCallback<Args extends unknown[]>(
+  callback: (...args: Args) => void
+) {
+  const latest = useLatest(callback);
+  return useCallback((...args: Args) => latest.current(...args), [latest]);
+}
+
 /** `onStep` returns whether the value changed, so a tap at the limit makes no tick. */
 function HoldButton({
   label,
   icon,
   disabled,
   onStep,
+  onTap = onStep,
 }: {
   label: string;
   icon: ReactNode;
   disabled?: boolean;
   onStep: () => boolean;
+  /** Set when a tap does more than one repeat of a hold. */
+  onTap?: () => boolean;
 }) {
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
   const latest = useLatest(onStep);
@@ -195,7 +211,7 @@ function HoldButton({
       // Not `disabled`: a disabled button passes the tap on to the row, which opens the line sheet.
       hitSlop={6}
       onPress={() => {
-        if (onStep()) void Haptics.selectionAsync();
+        if (onTap()) void Haptics.selectionAsync();
       }}
       onLongPress={() => {
         if (disabled) return;
@@ -215,25 +231,36 @@ function HoldButton({
 export function Stepper({
   value,
   onChange,
-  min = 1,
+  onRemove,
   label,
 }: {
   value: number;
   onChange: (value: number) => void;
-  min?: number;
+  /** Lets a tap on minus at 1 remove the line; a hold still stops at 1. */
+  onRemove?: () => void;
   label: string;
 }) {
   const latest = useLatest(value);
+  function stepDown() {
+    if (latest.current <= 1) return false;
+    onChange(latest.current - 1);
+    return true;
+  }
   return (
-    <View className='border-input bg-card flex-row items-center overflow-hidden rounded-[14px] border'>
+    <View
+      // A tap that misses both buttons stops here; the row under it would open the line sheet.
+      onStartShouldSetResponder={() => true}
+      className='border-input bg-card flex-row items-center overflow-hidden rounded-[14px] border'
+    >
       <HoldButton
-        label={'Fewer ' + label}
+        label={(value <= 1 && onRemove ? 'Remove ' : 'Fewer ') + label}
         icon={<Icon as={Minus} />}
-        disabled={value <= min}
-        onStep={() => {
-          if (latest.current <= min) return false;
-          onChange(latest.current - 1);
-          return true;
+        disabled={value <= 1 && !onRemove}
+        onStep={stepDown}
+        onTap={() => {
+          if (stepDown()) return true;
+          onRemove?.();
+          return !!onRemove;
         }}
       />
       <View className='min-w-[34px] items-center'>
@@ -399,6 +426,14 @@ export function stockCountText(quantity: number, units: string) {
   const count = countText(Math.abs(quantity));
   const counted = unit ? `${count}\u00a0${unit}` : count;
   return quantity < 0 ? `${counted} short` : `${counted} in stock`;
+}
+
+/** "1 pcs short after this bill." when the line takes more than the stock has, else null. */
+export function shortageText(line: Line, mode: BillMode) {
+  const after = line.kind === 'stock' ? stockAfter(line, mode) : null;
+  return after !== null && after < 0
+    ? stockCountText(after, line.units) + ' after this\u00a0bill.'
+    : null;
 }
 
 export function countText(count: number) {

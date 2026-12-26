@@ -19,6 +19,18 @@ export function restoreLine(lines: Line[], removed: RemovedLine): Line[] {
   return next;
 }
 
+/** Adding a stock item whose removal can still be undone is that Undo; null when Add must do its normal work. */
+export function undoRemovalByAdding(
+  lines: Line[],
+  itemId: string,
+  removed: RemovedLine | null
+): Line[] | null {
+  if (removed?.line.kind !== 'stock' || removed.line.itemId !== itemId)
+    return null;
+  const restored = restoreLine(lines, removed);
+  return restored === lines ? null : restored;
+}
+
 /** A measured count keeps its unit, joined by a no-break space; pieces show the bare count. */
 export function withUnit(count: string, unit: string) {
   return unit && unit !== 'pcs' ? count + '\u00a0' + unit : count;

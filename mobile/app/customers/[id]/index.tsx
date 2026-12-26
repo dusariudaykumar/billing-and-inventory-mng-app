@@ -292,7 +292,13 @@ export default function CustomerDetail() {
             </Button>
           )}
         </View>
-        {error && <ErrorCard error={error} retry={refresh} />}
+        {error && (
+          <ErrorCard
+            error={error}
+            retry={refresh}
+            isRetrying={details.isFetching || dues.isFetching}
+          />
+        )}
         {details.isLoading && <SkeletonRows count={4} />}
         {customer && (
           <Animated.View

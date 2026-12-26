@@ -128,7 +128,11 @@ export default function Suppliers() {
           busy={pending}
         />
         {error && !query.isFetchNextPageError && (
-          <ErrorCard error={error} retry={query.refetch} />
+          <ErrorCard
+            error={error}
+            retry={query.refetch}
+            isRetrying={isFetching}
+          />
         )}
         {removed.error && failedDelete && (
           <ErrorCard

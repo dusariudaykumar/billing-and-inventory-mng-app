@@ -113,13 +113,6 @@ function Details({ item, loadError }: ItemState) {
               {unit}
             </Text>
           </View>
-          <Text
-            variant='hint'
-            textBreakStrategy='balanced'
-            className='text-muted-foreground text-center'
-          >
-            {'Items below ' + lowThreshold + ' show on Home under Running\u00A0low.'}
-          </Text>
           <AdjustButtons path={path} />
         </Card>
         <Card className='gap-4 p-4'>

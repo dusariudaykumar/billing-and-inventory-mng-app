@@ -45,7 +45,6 @@ onFlowStart:
 - assertVisible: "TG 08 M 4521"
 - assertVisible: "Vehicle number"
 - assertVisible: "Edit bill"
-- assertVisible: "Change items, prices or customer"
 - assertVisible: "Items go back to stock"
 - assertVisible: "Send"
 - assertVisible: "Take payment"

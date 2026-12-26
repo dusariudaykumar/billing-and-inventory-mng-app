@@ -21,8 +21,10 @@ export function invoiceNumberStatus(
   next: NextNumberQuery
 ): { number: string | null; loading: boolean; error?: { message: string } } {
   if (typed !== null) return { number: typed, loading: false };
+  if (next.error) {
+    return { number: null, loading: next.isFetching, error: next.error };
+  }
   // A number from before a refetch may already be used, so none is shown until the reply.
   if (next.isFetching) return { number: null, loading: true };
-  if (next.error) return { number: null, loading: false, error: next.error };
   return { number: next.currentData ?? null, loading: false };
 }
