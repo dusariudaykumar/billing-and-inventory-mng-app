@@ -5,7 +5,10 @@ createProjectHashAsync(process.cwd(), {
   preset: 'strict',
   nativeModuleSourceType: 'package',
   ignorePaths: ['android', 'android/**'],
-  extraSources: ['scripts/signing.gradle', 'scripts/bundle.gradle'].map(
-    (filePath) => ({ type: 'file', filePath, reasons: ['APK build'] })
-  ),
+  // Expo's fingerprint leaves out the monochrome icon.
+  extraSources: [
+    'assets/adaptive-monochrome.png',
+    'scripts/signing.gradle',
+    'scripts/bundle.gradle',
+  ].map((filePath) => ({ type: 'file', filePath, reasons: ['APK build'] })),
 }).then((hash) => process.stdout.write(hash));
