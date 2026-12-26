@@ -43,6 +43,7 @@ import { cn } from '@/lib/utils';
 import { ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { HeroAmount } from '@/ui/hero-amount';
 import { StackedList, StackedRow } from '@/ui/list';
+import { UpdateNotice } from '@/home/update-notice';
 import { LowBadge } from '@/stock/low-badge';
 import { StatusBadge } from '@/bills/status';
 import { fabClearance, newBill, TabScreen } from '@/ui/tab-screen';
@@ -151,6 +152,7 @@ export default function Home() {
         }
       >
         <Header />
+        <UpdateNotice />
         <Text variant='hint'>
           {date.toLocaleDateString('en-IN', {
             weekday: 'long',

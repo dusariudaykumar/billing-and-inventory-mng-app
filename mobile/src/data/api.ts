@@ -7,7 +7,8 @@ import {
 import { cutReplyAsNoReply, describeError, type ApiError } from './api-error';
 import { readReply } from './reply';
 import { isNoReply, sendWithRetries } from './retry-read';
-import { checkVersion, type UpdateInfo } from './update';
+import { checkVersion } from './update';
+import type { UpdateInfo } from './release';
 import { expireSession, type Session } from './session';
 import type {
   Credentials,
