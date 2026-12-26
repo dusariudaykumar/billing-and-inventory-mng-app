@@ -5,14 +5,19 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import { PortalHost } from '@rn-primitives/portal';
-import { useResolveClassNames } from 'uniwind';
+import { Uniwind, useResolveClassNames } from 'uniwind';
+import { device } from '@/data/device';
 import { DataProvider } from '@/data/provider';
 import { useSession } from '@/data/session';
 import { FontScaleProvider } from '@/ui/font-scale';
+import { readThemeChoice } from '@/ui/theme-choice';
 import { Toaster } from '@/ui/toaster';
 
 // @gorhom/bottom-sheet passes web-only hook dependencies; the debug banner then covers the tab bar and sheet footers.
 LogBox.ignoreLogs(['Dependencies should only be used on the web']);
+
+// Before the first render, so no screen is drawn in the phone's theme first.
+Uniwind.setTheme(readThemeChoice(device));
 
 export default function RootLayout() {
   const session = useSession();

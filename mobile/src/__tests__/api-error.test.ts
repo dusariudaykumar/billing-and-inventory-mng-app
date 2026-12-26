@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  cutReplyAsNoReply,
   conflict,
   describeError,
   isChangedElsewhere,
@@ -99,4 +100,26 @@ test('the server deadline keeps its sentence and leaves the result unknown', () 
   const error = describeError({ status: 504, data: { success: false, message } });
   assert.equal(error.message, message);
   assert.equal(isResultUnknown(error), true);
+});
+
+test('a success reply that breaks off leaves a save unconfirmed', () => {
+  const cutReply = {
+    status: 'PARSING_ERROR',
+    originalStatus: 200,
+    data: '{"success":tr',
+    error: 'SyntaxError: Unexpected end of JSON input',
+  } as const;
+  const error = describeError(cutReplyAsNoReply(cutReply));
+  assert.equal(isResultUnknown(error), true);
+  assert.match(error.message, /^Could not reach the server\./);
+});
+
+test('a refusal without a readable body is still a refusal', () => {
+  const refusal = {
+    status: 'PARSING_ERROR',
+    originalStatus: 500,
+    data: '<html>',
+    error: 'SyntaxError',
+  } as const;
+  assert.equal(cutReplyAsNoReply(refusal), refusal);
 });

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { restoreLine, withUnit } from '../bill/line-edits.ts';
+import {
+  restoreLine,
+  undoRemovalByAdding,
+  withUnit,
+} from '../bill/line-edits.ts';
 import type { Line } from '../bill/draft.ts';
 
 function stock(key: string, itemId: string): Line {
@@ -38,6 +42,38 @@ test('undo after more lines were removed puts the line at the end', () => {
 test('undo does not add a stock item that is on the bill again', () => {
   const lines = [stock('a', '1'), stock('new', '2')];
   assert.equal(restoreLine(lines, { line: stock('b', '2'), index: 0 }), lines);
+});
+
+test('adding a just-removed item brings its line back with the agreed price, place and saved data', () => {
+  const agreed = {
+    ...stock('b', '2'),
+    price: 95000,
+    saved: { itemId: '2', amount: 950 },
+  } as Line;
+  const lines = [stock('a', '1'), stock('c', '3')];
+  assert.deepEqual(undoRemovalByAdding(lines, '2', { line: agreed, index: 1 }), [
+    lines[0],
+    agreed,
+    lines[1],
+  ]);
+});
+
+test('adding is a normal add when it cannot undo a removal', () => {
+  const lines = [stock('a', '1')];
+  const removed = { line: stock('b', '2'), index: 0 };
+  assert.equal(undoRemovalByAdding(lines, '2', null), null, 'Undo has run out');
+  assert.equal(undoRemovalByAdding(lines, '9', removed), null, 'another item');
+  assert.equal(
+    undoRemovalByAdding([stock('new', '2')], '2', removed),
+    null,
+    'the item is on the bill again'
+  );
+  const custom = { ...stock('b', '2'), kind: 'custom' } as Line;
+  assert.equal(
+    undoRemovalByAdding(lines, '2', { line: custom, index: 0 }),
+    null,
+    'a custom line is not the stock item'
+  );
 });
 
 test('a measured count keeps its unit on the same line', () => {

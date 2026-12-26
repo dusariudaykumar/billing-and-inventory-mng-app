@@ -43,7 +43,11 @@ export default function EditBill() {
           <Icon as={ArrowLeft} size={22} />
         </Button>
         {invoice.error ? (
-          <ErrorCard error={invoice.error} retry={invoice.refetch} />
+          <ErrorCard
+            error={invoice.error}
+            retry={invoice.refetch}
+            isRetrying={invoice.isFetching}
+          />
         ) : (
           <SkeletonRows count={4} />
         )}

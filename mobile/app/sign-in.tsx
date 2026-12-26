@@ -14,9 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import LockKeyhole from 'lucide-react-native/icons/lock-keyhole';
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { api } from '@/data/api';
@@ -205,12 +203,6 @@ export default function SignIn() {
             </Text>
           </View>
         </RevealFocusedInput.Provider>
-        <View className='flex-row items-center justify-center gap-1.5 px-5'>
-          <Icon as={LockKeyhole} size={16} className='text-muted-foreground' />
-          <Text variant='hint' textBreakStrategy='balanced' className='shrink text-[13px]'>
-            You stay signed in on this phone for 7 days.
-          </Text>
-        </View>
       </ScrollView>
     </View>
   );

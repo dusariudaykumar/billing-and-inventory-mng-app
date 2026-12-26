@@ -11,7 +11,6 @@ onFlowStart:
     timeout: 30000
 - assertVisible: "Bills, stock and dues for every SRD.store\\."  # no-break space before "store"
 - assertVisible: "Forgot password\\? Ask the owner to reset it\\."
-- assertVisible: "You stay signed in on this phone for 7 days."
 - tapOn:
     id: "input-email"
 - inputText: "nobody@example.test"
