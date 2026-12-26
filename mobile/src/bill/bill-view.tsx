@@ -6,10 +6,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useCSSVariable } from 'uniwind';
 import Pencil from 'lucide-react-native/icons/pencil';
-import Trash2 from 'lucide-react-native/icons/trash-2';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { api } from '@/data/api';
 import { useReloadOnReturn } from '@/data/reload-on-return';
@@ -18,6 +16,7 @@ import { EmptyState, ErrorCard, SkeletonRows } from '@/ui/feedback';
 import { SearchBox, type useSearch } from '@/ui/search';
 import { billItems, stockLimit } from './stock-row';
 import { StockView } from './stock-view';
+import { SwipeToRemove } from './swipe-to-remove';
 import { money, unitLabel } from '@/format';
 import { isPieces } from '@/stock/quantity';
 import { Button } from '@/components/ui/button';
@@ -77,8 +76,8 @@ const LineRow = memo(function LineRow({
   const flash = useSharedValue(isNew ? 1 : 0);
   useEffect(() => {
     if (!isNew) return;
-    flash.value = 1;
-    flash.value = withTiming(0, { duration: motion.flash });
+    flash.set(1);
+    flash.set(withTiming(0, { duration: motion.flash }));
   }, [flash, isNew]);
   // Opaque colours: a see-through highlight let the red remove action behind the row show.
   const highlight = useAnimatedStyle(() => ({
@@ -91,27 +90,17 @@ const LineRow = memo(function LineRow({
   return (
     <CollapsingRow leaving={isLeaving} onGone={() => onGone(line)}>
       {!isFirst && <Separator />}
-      <ReanimatedSwipeable
-        friction={1.5}
-        rightThreshold={80}
-        overshootRight={false}
-        onSwipeableOpen={() => onRemove(line)}
-        renderRightActions={() => (
-          <View
-            accessibilityLabel='Swipe to remove'
-            className='bg-destructive flex-1 items-end justify-center px-6'
-          >
-            <Icon as={Trash2} size={22} className='text-destructive-foreground' />
-          </View>
-        )}
-      >
+      <SwipeToRemove onRemove={() => onRemove(line)}>
         {/* bg-card: a re-render can drop the animated colour for a frame, and the red remove action behind must not show. */}
         <Animated.View className='bg-card' style={highlight}>
           <Pressable
             accessibilityRole='button'
             accessibilityHint='Change price or quantity'
-            onPress={() => onOpen(line)}
-            android_ripple={{ color: '#80808033' }}
+            onPress={() => {
+              flash.set(1);
+              flash.set(withTiming(0, { duration: motion.fade }));
+              onOpen(line);
+            }}
             className='gap-1 p-4'
           >
             {/* The stepper overlaps the row padding, so a one-line name keeps its price line right under it. */}
@@ -180,7 +169,7 @@ const LineRow = memo(function LineRow({
             )}
           </Pressable>
         </Animated.View>
-      </ReanimatedSwipeable>
+      </SwipeToRemove>
     </CollapsingRow>
   );
 });
