@@ -37,14 +37,14 @@ const config: ExpoConfig = {
   name: test ? 'SRD Test' : 'SRD Billing',
   slug: 'srd',
   scheme: test ? 'srd-test' : 'srd',
-  version: '1.2.0',
+  version: '1.3.0',
   platforms: ['android'],
   orientation: 'portrait',
   // No userInterfaceStyle: it needs expo-system-ui, which sets the phone's theme again on each new activity.
   icon: './assets/icon.png',
   android: {
     package: test ? 'in.srd.billing.test' : 'in.srd.billing',
-    versionCode: 3,
+    versionCode: 4,
     permissions: updateUrl
       ? ['android.permission.REQUEST_INSTALL_PACKAGES']
       : [],
