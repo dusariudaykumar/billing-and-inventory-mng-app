@@ -86,6 +86,7 @@ export function Sheet({
   hasChanges,
   hasSwipeableRows,
   children,
+  aboveFooter,
   footer,
 }: {
   title: string;
@@ -96,10 +97,12 @@ export function Sheet({
   hasChanges?: boolean;
   hasSwipeableRows?: boolean;
   children: ReactNode;
+  aboveFooter?: ReactNode;
   footer?: ReactNode;
 }) {
   const sheet = useRef<BottomSheet>(null);
   const scroll = useRef<BottomSheetScrollViewMethods>(null);
+  const [footerHeight, setFooterHeight] = useState(0);
   const footerBox = useRef<React.ComponentRef<typeof View>>(null);
   const headerBox = useRef<React.ComponentRef<typeof View>>(null);
   const scrollY = useRef(0);
@@ -202,6 +205,11 @@ export function Sheet({
                   <BottomSheetFooter {...props}>
                     <View
                       ref={footerBox}
+                      onLayout={
+                        aboveFooter
+                          ? (event) => setFooterHeight(event.nativeEvent.layout.height)
+                          : undefined
+                      }
                       className='border-border bg-card border-t px-5 pt-3'
                       // The open keyboard already covers the navigation bar.
                       style={{
@@ -265,6 +273,15 @@ export function Sheet({
             </RevealFocusedInput.Provider>
           </BottomSheetScrollView>
         </BottomSheet>
+        {aboveFooter && footerHeight > 0 && (
+          <View
+            pointerEvents='box-none'
+            className='absolute inset-x-0 top-0'
+            style={{ bottom: footerHeight }}
+          >
+            {aboveFooter}
+          </View>
+        )}
         <ConfirmDialog
           open={askingDiscard}
           title='Discard changes?'

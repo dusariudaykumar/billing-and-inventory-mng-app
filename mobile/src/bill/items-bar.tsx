@@ -22,7 +22,7 @@ export function ItemsBar({
     <BottomBar>
       <View className='flex-row flex-wrap items-center justify-between gap-x-3'>
         {isEmpty ? (
-          <Text variant='hint'>0 lines</Text>
+          <Text variant='hint'>0 items</Text>
         ) : (
           <Pressable
             accessibilityRole='button'

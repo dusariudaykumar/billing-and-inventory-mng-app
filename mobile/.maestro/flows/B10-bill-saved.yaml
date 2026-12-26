@@ -37,8 +37,8 @@ onFlowStart:
 - inputText: "2"
 - tapOn: "Make ₹3,300 the usual.price"
 - scrollUntilVisible:
-    element: "Update line"
-- tapOn: "Update line"
+    element: "Update item"
+- tapOn: "Update item"
 - runFlow:
     file: ../subflows/choose-customer.yaml
     env:

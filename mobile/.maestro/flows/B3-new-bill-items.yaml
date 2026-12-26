@@ -10,7 +10,7 @@ onFlowStart:
       STORE: "Pedda Amberpet"
 - runFlow: ../subflows/new-bill.yaml
 - assertVisible: "New item to stock"
-- assertVisible: "0 lines"
+- assertVisible: "0 items"
 - tapOn: "Find or add an item"
 - inputText: "R32"
 - extendedWaitUntil:
@@ -47,7 +47,7 @@ onFlowStart:
     element: "Remove from bill"
 - tapOn: "Remove from bill"
 - extendedWaitUntil:
-    visible: "Line removed\\."
+    visible: "Item removed\\."
     timeout: 5000
 - assertVisible: "Undo"
 - assertVisible: "Add Coupling sleeve R32"
@@ -77,6 +77,6 @@ onFlowStart:
 - takeScreenshot: B3-items
 - tapOn: "Next"
 - extendedWaitUntil:
-    visible: "2 lines on this bill"
+    visible: "2 items on this bill"
     timeout: 10000
 - assertVisible: "₹14,200"

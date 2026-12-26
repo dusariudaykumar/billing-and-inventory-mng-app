@@ -179,7 +179,9 @@ function LineEditor({
   }
 
   // The sheet title stays one short line; a long item name reads in full in the body.
-  const title = custom ? custom.title : 'Change this line';
+  const kind = service ? 'service' : 'item';
+  const title = isNew && custom ? custom.title : 'Edit ' + kind;
+  const saveLabel = isNew ? 'Add to bill' : 'Update ' + kind;
   return (
     <Sheet
       open
@@ -188,7 +190,7 @@ function LineEditor({
       hasChanges={hasChanges}
       footer={
         <Button onPress={save}>
-          <Text>{isNew ? 'Add to bill' : 'Update line'}</Text>
+          <Text>{saveLabel}</Text>
         </Button>
       }
     >
@@ -305,7 +307,7 @@ function LineEditor({
         )}
       {!service && (
         <View className='flex-row flex-wrap items-center justify-between gap-x-2'>
-          <Text>Line total</Text>
+          <Text>Item total</Text>
           <Text variant='amount' className='text-[21px] leading-[31px]'>
             {preview === null ? '—' : money(preview / 100)}
           </Text>

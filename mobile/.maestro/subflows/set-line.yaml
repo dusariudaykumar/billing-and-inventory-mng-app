@@ -13,5 +13,5 @@ appId: ${APP_ID}
 - eraseText: 10
 - inputText: ${QUANTITY}
 - scrollUntilVisible:
-    element: "Update line"
-- tapOn: "Update line"
+    element: "Update item"
+- tapOn: "Update item"

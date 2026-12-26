@@ -625,7 +625,13 @@ export function BillFlow({
     onReplace: replaceLine,
     onGone: finishRemove,
   };
+  const removalToast = removed && {
+    message: removed.line.kind === 'service' ? 'Service removed.' : 'Item removed.',
+    action: 'Undo',
+    onAction: undoRemove,
+  };
   const count = draft.lines.length;
+  const showReview = reviewOpen && count > 0;
   const amount = money(
     attempt ? attempt.payload.totalAmount : billTotal(draft, mode) / 100
   );
@@ -778,27 +784,24 @@ export function BillFlow({
           )}
           {step !== 0 && warning}
         </ScrollView>
-        <BarToast
-          onHeightChange={setBarHeight}
-          toast={
-            removed
-              ? {
-                  message: 'Line removed.',
-                  action: 'Undo',
-                  onAction: undoRemove,
-                }
-              : restoredNotice
-              ? {
-                  message: 'Unsaved bill restored.',
-                  action: 'Start over',
-                  onAction: () => {
-                    setRestoredNotice(false);
-                    onStartOver?.();
-                  },
-                }
-              : null
-          }
-        />
+        {!showReview && (
+          <BarToast
+            onHeightChange={setBarHeight}
+            toast={
+              removalToast ??
+              (restoredNotice
+                ? {
+                    message: 'Unsaved bill restored.',
+                    action: 'Start over',
+                    onAction: () => {
+                      setRestoredNotice(false);
+                      onStartOver?.();
+                    },
+                  }
+                : null)
+            }
+          />
+        )}
       </View>
       {step === 0 && keyboardHeight === 0 && (
         <ItemsBar
@@ -831,30 +834,29 @@ export function BillFlow({
         </BottomBar>
       )}
 
-      {reviewOpen && count > 0 && (
+      {showReview && (
         <Sheet
           open
           hasSwipeableRows
           title={`On this bill (${count})`}
           onClose={() => setReviewOpen(false)}
+          aboveFooter={
+            <BarToast toast={removalToast} onHeightChange={setBarHeight} />
+          }
           footer={
             <View className='flex-row flex-wrap items-center justify-between gap-x-3'>
-              {removed ? (
-                <Button variant='ghost' onPress={undoRemove}>
-                  <Text className='text-blue'>Undo removal</Text>
-                </Button>
-              ) : (
-                <Text variant='label'>Total</Text>
-              )}
+              <Text variant='label'>Total</Text>
               <Text variant='amount'>{amount}</Text>
             </View>
           }
         >
-          <BillLines
-            lines={[...draft.lines].reverse()}
-            mode={mode}
-            {...lineActions}
-          />
+          <View style={{ paddingBottom: barHeight }}>
+            <BillLines
+              lines={[...draft.lines].reverse()}
+              mode={mode}
+              {...lineActions}
+            />
+          </View>
         </Sheet>
       )}
       <LineSheet

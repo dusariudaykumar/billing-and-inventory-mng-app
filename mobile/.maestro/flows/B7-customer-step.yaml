@@ -16,7 +16,7 @@ onFlowStart:
       ITEM: "Drill rod 6 ft"
 - tapOn: "Next"
 - extendedWaitUntil:
-    visible: "1 line on this bill"
+    visible: "1 item on this bill"
     timeout: 10000
 - assertVisible: "New customer"
 - assertVisible: "Recent customers"

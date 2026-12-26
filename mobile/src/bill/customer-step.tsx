@@ -67,7 +67,14 @@ export function CustomerStep({
   const list = api.useBillCustomersQuery(query);
   useReloadOnReturn(list.refetch);
   const rows = list.currentData?.customers ?? [];
-  const count = draft.lines.length;
+  const services = draft.lines.filter((line) => line.kind === 'service').length;
+  const items = draft.lines.length - services;
+  const summary = [
+    (items || !services) && (items === 1 ? '1 item' : items + ' items'),
+    services && (services === 1 ? '1 service' : services + ' services'),
+  ]
+    .filter(Boolean)
+    .join(' and ');
   const searchBox = useRef<React.ComponentRef<typeof View>>(null);
   const firstMatch = useRef<React.ComponentRef<typeof View>>(null);
   const firstMatchId = query ? rows[0]?._id : undefined;
@@ -113,9 +120,7 @@ export function CustomerStep({
           className='border-border bg-muted flex-row items-center gap-2 rounded-[18px] border p-4'
         >
           <View className='flex-1 flex-row flex-wrap items-center justify-between gap-x-2'>
-            <Text>
-              {count} {count === 1 ? 'line' : 'lines'} on this bill
-            </Text>
+            <Text>{summary} on this bill</Text>
             <Text variant='amount'>{money(billTotal(draft, mode) / 100)}</Text>
           </View>
           <Icon as={ChevronRight} size={18} className='text-body' />
