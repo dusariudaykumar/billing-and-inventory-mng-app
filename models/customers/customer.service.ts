@@ -261,42 +261,44 @@ export const getCustomersWithDues = async (
 ) => {
   const customerFilter = { isActive: true, storeId, ...query };
   const billsByCustomer = await getBillsByCustomer(storeId);
-  const listedIds = Array.from(billsByCustomer)
-    .filter(([, bills]) => filter === 'recent' || bills.dueAmount > 0)
-    .map(([id]) => new mongoose.Types.ObjectId(id));
   const withBills = <T extends { _id: mongoose.Types.ObjectId }>(
     customer: T
   ) => ({
     ...customer,
     ...(billsByCustomer.get(customer._id.toString()) ?? NO_BILLS),
   });
+  const skip = (page - 1) * limit;
 
-  const [listed, matchingCount, storeCount, storeDues] = await Promise.all([
-    Customer.find({ ...customerFilter, _id: { $in: listedIds } })
-      .lean()
-      .then((customers) =>
-        customers
-          .map(withBills)
-          .sort(filter === 'recent' ? byLastBillSaved : byDue)
-      ),
+  const findPageByName = async () => {
+    const customers = await Customer.find(customerFilter)
+      .collation({ locale: 'en', strength: 2 })
+      .sort({ companyName: 1, _id: 1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+    return customers.map(withBills);
+  };
+  const findAllByBills = async () => {
+    const listedIds = Array.from(billsByCustomer)
+      .filter(([, bills]) => filter === 'recent' || bills.dueAmount > 0)
+      .map(([id]) => new mongoose.Types.ObjectId(id));
+    const customers = await Customer.find({
+      ...customerFilter,
+      _id: { $in: listedIds },
+    }).lean();
+    return customers
+      .map(withBills)
+      .sort(filter === 'recent' ? byLastBillSaved : byDue);
+  };
+
+  const [found, matchingCount, storeCount, storeDues] = await Promise.all([
+    filter === 'all' ? findPageByName() : findAllByBills(),
     Customer.countDocuments(customerFilter),
     Customer.countDocuments({ isActive: true, storeId }),
     getStoreDues(storeId),
   ]);
-
-  const skip = (page - 1) * limit;
-  const customers =
-    filter !== 'all'
-      ? listed.slice(skip, skip + limit)
-      : (
-          await Customer.find(customerFilter)
-            .collation({ locale: 'en', strength: 2 })
-            .sort({ companyName: 1, _id: 1 })
-            .skip(skip)
-            .limit(limit)
-            .lean()
-        ).map(withBills);
-  const count = filter === 'all' ? matchingCount : listed.length;
+  const customers = filter === 'all' ? found : found.slice(skip, skip + limit);
+  const count = filter === 'all' ? matchingCount : found.length;
 
   return {
     customers,
