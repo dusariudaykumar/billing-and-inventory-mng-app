@@ -188,14 +188,11 @@ function HoldButton({
   icon,
   disabled,
   onStep,
-  onTap = onStep,
 }: {
   label: string;
   icon: ReactNode;
   disabled?: boolean;
   onStep: () => boolean;
-  /** Set when a tap does more than one repeat of a hold. */
-  onTap?: () => boolean;
 }) {
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
   const latest = useLatest(onStep);
@@ -211,7 +208,7 @@ function HoldButton({
       // Not `disabled`: a disabled button passes the tap on to the row, which opens the line sheet.
       hitSlop={6}
       onPress={() => {
-        if (onTap()) void Haptics.selectionAsync();
+        if (onStep()) void Haptics.selectionAsync();
       }}
       onLongPress={() => {
         if (disabled) return;
@@ -231,13 +228,10 @@ function HoldButton({
 export function Stepper({
   value,
   onChange,
-  onRemove,
   label,
 }: {
   value: number;
   onChange: (value: number) => void;
-  /** Lets a tap on minus at 1 remove the line; a hold still stops at 1. */
-  onRemove?: () => void;
   label: string;
 }) {
   const latest = useLatest(value);
@@ -253,15 +247,10 @@ export function Stepper({
       className='border-input bg-card flex-row items-center overflow-hidden rounded-[14px] border'
     >
       <HoldButton
-        label={(value <= 1 && onRemove ? 'Remove ' : 'Fewer ') + label}
+        label={'Fewer ' + label}
         icon={<Icon as={Minus} />}
-        disabled={value <= 1 && !onRemove}
+        disabled={value <= 1}
         onStep={stepDown}
-        onTap={() => {
-          if (stepDown()) return true;
-          onRemove?.();
-          return !!onRemove;
-        }}
       />
       <View className='min-w-[34px] items-center'>
         <RollingText

@@ -106,17 +106,16 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 ## New bill, step 1: items
 
 - Header `New bill`, `#0031` (last invoice number + 1).
-- Two views: the bill, and the stock list. A bill with no lines opens on the stock list; a bill with lines, and every return from another step, opens on the bill.
-- Bill view: a button `Find or add an item` that looks like the search box and opens the stock list with the keyboard up; it scrolls with the bill; then the buttons below; then `On this bill`.
-- Stock list: search label `Search stock`, placeholder `Find or add an item`, `Clear search`; the box scrolls with the list. The search stays after an add and clears when the list closes. Android Back returns to the bill when it has lines.
-- Buttons `New item to stock`, `Custom item`, `Service` (outline, icon and label; one row that scrolls sideways, the next button partly visible). They hide in the stock list while a search is typed. Saving any of the three, or `Done` after adding from stock, shows the bill with the newest line in view; only new lines are highlighted.
-- Stock rows, under `Add from stock` when nothing is searched: name with `Add` beside it; below, full width: `₹2,750 · 3 pcs left`, `₹780 · 0 pcs in stock` at zero, or `₹780 · 6 pcs short` (red) below zero (no unit when the item has none). Tapping a row adds one. An item on the bill keeps its place: `Add` becomes the stepper (minus at 1 removes the line), or for a measured item a button with its quantity (`1.5 KG`) that opens the line sheet; tapping the row also opens the sheet. That row shows the price on the bill, and `1 pcs short after this bill.` (amber) in place of the stock count when the bill takes more than the stock has.
+- One screen. The field `Find or add an item` has the label `Search stock`. Its `Clear search` button and Android Back clear the search. With the keyboard open, Back dismisses it first.
+- With the field empty, the buttons `New item to stock`, `Custom item`, `Service` scroll sideways. Bill lines appear above `Add from stock`. An empty bill starts with stock.
+- While searching, the remaining results appear above `On this bill`. The results and the bill scroll together. Adding keeps the search, dismisses the keyboard and moves the part onto the bill. Matching bill lines come first, newest first within each group.
+- Tap a stock row or `Add` beside its name. The price and stock appear below the name, for example `₹2,750 · 3 pcs left` or `₹780 · 0 pcs in stock`. A negative count is red.
 - `No stock item matches “<search>”.` with `New item to stock` only when the server finds nothing; an empty store shows `No items in stock yet.`
-- Empty bill: `Nothing on this bill yet. Add items from stock, a custom item or a service.`
 - `On this bill`. Line: name, `₹2,750 × 4 =`, `₹11,000`; a measured item keeps its unit: `₹9,200.50 × 3.125 m`.
 - Removing a line (swipe left, or `Remove from bill`) shows `Line removed.` with `Undo` above the footer for five seconds. Undo puts the line back in its place; a tap just after the bar leaves does nothing. While the bar shows, adding the same stock item again is the same as Undo. Opening New bill with an unsaved bill shows `Unsaved bill restored.` with `Start over` in the same bar.
 - Quiet note under a line above stock: `1 pcs short after this bill.` (amber). It never blocks. Piece lines have a stepper; measured lines show their count with the unit (`1.5 KG`).
-- Footer: a total row `2 lines` `₹14,200` above a full-width `Next` **(decided in UI3: also when a customer is already chosen; editing a bill shows `Done`)**. In the stock list the button is `Done` and shows the bill; while the keyboard is open there the footer is hidden.
+- The footer shows `View bill (2)` and `₹14,200` above a full-width `Next`. An empty bill shows `0 lines` and disables Next. Editing a bill shows `Done`. The keyboard hides the footer during search.
+- `View bill (2)` opens `On this bill (2)` with the newest items first. Edit quantities, tap a price or remove an item here. Use `Undo removal` to restore it. Closing the sheet returns to the same search.
 
 ## Line price sheet
 

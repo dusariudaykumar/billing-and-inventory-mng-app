@@ -1,5 +1,3 @@
-# On step 1 of a bill, from the bill or the stock list: searches stock for QUERY, adds ITEM once and ends on the bill.
-# The row is picked by its Add button: the search box holds the typed text and can match ITEM too.
 appId: ${APP_ID}
 ---
 - tapOn: "Find or add an item"
@@ -8,14 +6,10 @@ appId: ${APP_ID}
     visible: "Add ${ITEM}"
     timeout: 10000
 - tapOn: "Add ${ITEM}"
-# The item keeps its place in the list and its Add button becomes the quantity.
 - extendedWaitUntil:
-    notVisible: "Add ${ITEM}"
+    visible: 'View bill \([0-9]+\)'
     timeout: 5000
-# The footer with Done shows once the keyboard is closed.
-- hideKeyboard
-- tapOn: "Done"
-- extendedWaitUntil:
-    visible: "On this bill"
-    timeout: 5000
-- assertVisible: "Find or add an item"
+- assertNotVisible: "Add ${ITEM}"
+# Other flows edit the added line, which can sit below a long list of matches.
+- tapOn: "Clear search"
+- assertVisible: "On this bill"

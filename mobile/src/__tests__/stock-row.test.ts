@@ -1,67 +1,65 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Item } from '../data/types.ts';
 import type { Line } from '../bill/draft.ts';
-import { stockRowControl } from '../bill/stock-row.ts';
+import { billItems, stockLimit } from '../bill/stock-row.ts';
 
-function line(
-  kind: Line['kind'],
-  itemId: string,
-  units: string,
-  quantity: number
-) {
-  return {
-    kind,
-    key: `${kind}-${itemId}-${quantity}`,
-    itemId,
-    name: 'Button bit',
-    units,
-    price: 185000,
-    quantity,
-  } as Line;
+const sleeve = { _id: 'sleeve', name: 'Coupling sleeve R32' } as Item;
+const shank = { _id: 'shank', name: 'Shank adaptor R32' } as Item;
+const oil = { _id: 'oil', name: 'Hammer oil' } as Item;
+const items = [sleeve, shank, oil];
+
+function stock(item: Item, quantity = 1) {
+  return { kind: 'stock', itemId: item._id, name: item.name, quantity } as Line;
 }
 
-test('an item that is not on the bill offers Add', () => {
-  assert.deepEqual(stockRowControl('45mm', []), { control: 'add' });
-  assert.deepEqual(
-    stockRowControl('45mm', [line('stock', '51mm', 'Piece', 2)]),
-    { control: 'add' }
-  );
+test('a search keeps the next part available beside the editable bill', () => {
+  const first = stock(shank);
+  const second = stock(sleeve);
+  const lines = [stock(oil), first];
+  const matches = [sleeve, shank];
+  assert.deepEqual(billItems(lines, matches, 'R32'), {
+    available: [sleeve],
+    visibleLines: [first, lines[0]],
+  });
+  const both = [...lines, second];
+  assert.deepEqual(billItems(both, matches, 'R32'), {
+    available: [],
+    visibleLines: [second, first, lines[0]],
+  });
+  assert.deepEqual(both, [lines[0], first, second]);
+  assert.deepEqual(billItems(lines, matches, 'R32').available, [sleeve]);
 });
 
-test('an item sold by the piece shows the stepper for its line', () => {
-  const pieces = line('stock', '45mm', 'Piece', 3);
-  assert.deepEqual(
-    stockRowControl('45mm', [line('stock', '51mm', 'Piece', 2), pieces]),
-    { control: 'stepper', line: pieces }
-  );
+test('a matching older part appears first without changing invoice order or merging lines', () => {
+  const lines = [stock(sleeve), stock(sleeve, 2), stock(oil)];
+  assert.deepEqual(billItems(lines, [sleeve], 'sleeve').visibleLines, [
+    lines[1],
+    lines[0],
+    lines[2],
+  ]);
+  assert.deepEqual(billItems(lines, items, ''), {
+    available: [shank],
+    visibleLines: [lines[2], lines[1], lines[0]],
+  });
 });
 
-test('an item sold by KG or another measure shows its quantity', () => {
-  for (const units of ['KG', 'kg', 'm']) {
-    const measured = line('stock', 'grease', units, 1.5);
-    assert.deepEqual(stockRowControl('grease', [measured]), {
-      control: 'quantity',
-      line: measured,
-    });
-  }
+test('custom lines do not hide stock and the closest multi-word matches come first', () => {
+  const custom = { kind: 'custom', name: shank.name } as Line;
+  assert.deepEqual(billItems([custom], items, 'shank R32').available, [
+    shank,
+    sleeve,
+    oil,
+  ]);
+  assert.deepEqual(billItems([custom], [], 'missing').visibleLines, [custom]);
 });
 
-test('a custom item or service never counts as the stock item', () => {
-  const lines = [
-    line('custom', '45mm', 'Piece', 1),
-    line('service', '45mm', '', 0),
-  ];
-  assert.deepEqual(stockRowControl('45mm', lines), { control: 'add' });
-});
-
-test('the row stays on the line it shows when an old bill has the item twice', () => {
-  const first = line('stock', '45mm', 'Piece', 1);
-  const second = line('stock', '45mm', 'Piece', 4);
-  assert.equal(stockRowControl('45mm', [first, second]).line, first);
-});
-
-test('a removed line brings Add back', () => {
-  const lines = [line('stock', '45mm', 'Piece', 1)];
-  assert.equal(stockRowControl('45mm', lines).control, 'stepper');
-  assert.equal(stockRowControl('45mm', lines.slice(1)).control, 'add');
+test('a full page of selected parts does not hide the next available part', () => {
+  const selected = Array.from({ length: 30 }, (_, index) => ({
+    ...sleeve,
+    _id: String(index),
+  }));
+  const page = [...selected, shank].slice(0, stockLimit(selected.length));
+  const lines = selected.map((item) => stock(item));
+  assert.deepEqual(billItems(lines, page, 'R32').available, [shank]);
 });
