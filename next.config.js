@@ -16,7 +16,17 @@ const {
 const nextConfig = {
   // reactStrictMode: true,
   swcMinify: true,
+  // The website does not use tests/, so its build does not type-check them; `npm run typecheck` does.
+  typescript: { tsconfigPath: 'tsconfig.build.json' },
   productionBrowserSourceMaps: true,
+  // Otherwise webpack reads all 1,750 icons to use 49. An alias such as StoreIcon has no file, so import Store.
+  experimental: {
+    modularizeImports: {
+      'lucide-react': {
+        transform: 'lucide-react/icons/{{kebabCase member}}',
+      },
+    },
+  },
   webpack: (config) => {
     config.devtool = 'source-map';
     config.resolve.fallback = {
