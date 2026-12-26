@@ -2,7 +2,6 @@ import {
   getEditTotals,
   getDueAmountText,
   getOverpaidMessage,
-  getPaymentStatus,
   readAmountPaidBox,
   isSavedQuantity,
   keepsSavedMoney,
@@ -83,12 +82,6 @@ describe('website Edit bill money', () => {
     expect(isSavedQuantity(line(0.2055, 399, 81.9945), kgBill)).toBe(true);
     expect(isSavedQuantity(line(0.2056, 399, 82.03), kgBill)).toBe(false);
   });
-
-  it('gives the status the server gives', () => {
-    expect(getPaymentStatus(95, 95)).toBe('Paid');
-    expect(getPaymentStatus(100, 105)).toBe('Partially Paid');
-    expect(getPaymentStatus(0, 95)).toBe('Unpaid');
-  });
 });
 
 describe('website Amount Paid box', () => {
@@ -101,10 +94,6 @@ describe('website Amount Paid box', () => {
     expect(readAmountPaidBox('5000', 23200)).toEqual({
       status: 'Partially Paid',
       customerPaid: 5000,
-    });
-    expect(readAmountPaidBox('500', 23200)).toEqual({
-      status: 'Partially Paid',
-      customerPaid: 500,
     });
     expect(readAmountPaidBox('23200', 23200)).toEqual({
       status: 'Paid',

@@ -1,16 +1,17 @@
+import mongoose from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ApiResponse,
   createStoreClient,
-  setUpTestApp,
+  setUpTestAppOnOwnServer,
   StoreClient,
 } from './helpers/test-app';
 
-let setup: Awaited<ReturnType<typeof setUpTestApp>>;
+let setup: Awaited<ReturnType<typeof setUpTestAppOnOwnServer>>;
 let store: StoreClient;
 
 beforeAll(async () => {
-  setup = await setUpTestApp();
+  setup = await setUpTestAppOnOwnServer();
   store = createStoreClient(setup.app, setup.token);
 });
 
@@ -31,7 +32,9 @@ describe('when MongoDB stops while the server is warm', () => {
     const invoiceBody = store.invoiceBody(customer, [{ item, quantity: 1 }]);
     expect((await store.call('GET', '/api/sales')).status).toBe(200);
 
-    await setup.replSet.stop({ doCleanup: false, force: false });
+    // Restarting the whole set sends a reconfig, which MongoDB refuses while it updates its own at startup.
+    const [mongod] = setup.replSet.servers;
+    await mongod.stop({ doCleanup: false, force: false });
 
     const responses = await Promise.all([
       timed(
@@ -50,10 +53,16 @@ describe('when MongoDB stops while the server is warm', () => {
       expect(response.seconds).toBeLessThan(10);
     }
 
-    await setup.replSet.start();
+    await mongod.start(true);
+    // Connecting waits for the restarted server to be writable, so the app gets one request and no retry.
+    const client = await mongoose.mongo.MongoClient.connect(
+      setup.replSet.getUri(),
+      { serverSelectionTimeoutMS: 60_000 }
+    );
+    await client.close();
     const verify = await setup.app.request('GET', '/api/auth', {
       bearerToken: setup.token,
     });
     expect(verify.status).toBe(200);
-  }, 60_000);
+  });
 });

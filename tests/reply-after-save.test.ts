@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createStoreClient, setUpTestApp } from './helpers/test-app';
+import { createStoreClient, setUpTestAppOnOwnServer } from './helpers/test-app';
 
-let setup: Awaited<ReturnType<typeof setUpTestApp>>;
+let setup: Awaited<ReturnType<typeof setUpTestAppOnOwnServer>>;
 
 beforeAll(async () => {
-  setup = await setUpTestApp();
+  setup = await setUpTestAppOnOwnServer();
 });
 afterAll(async () => {
   await setup.tearDown();
@@ -41,20 +41,6 @@ describe('VX-11 the reply of a saved bill', () => {
     const savedAfterFirst = await countSaved();
     const stockAfterFirst = await store.getStock(item._id);
     const sameAgain = await store.call('POST', '/api/sales', body);
-    const withNextNumber = await store.call('POST', '/api/sales', {
-      ...body,
-      invoiceNumber: '0301',
-    });
-    console.log(
-      `[VX-11] first save: ${first.status} ${first.body?.message}\n` +
-        `[VX-11] bills saved after it: ${savedAfterFirst}; stock ${item.quantity} -> ${stockAfterFirst}\n` +
-        `[VX-11] the user saves the same bill again: ${sameAgain.status} ${sameAgain.body?.message}\n` +
-        `[VX-11] the user changes the number as told and saves: ${
-          withNextNumber.status
-        }; bills saved = ${await countSaved()}; stock = ${await store.getStock(
-          item._id
-        )}`
-    );
     expect(first.status).toBeGreaterThanOrEqual(500);
     expect(savedAfterFirst).toBe(0);
     expect(stockAfterFirst).toBe(100);

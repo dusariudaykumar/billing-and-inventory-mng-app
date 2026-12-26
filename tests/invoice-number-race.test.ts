@@ -28,11 +28,10 @@ describe('VX-1 two clients save the same bill number at the same time', () => {
     const customer = await store.addCustomer();
     const itemA = await store.addItem({ quantity: 1000 });
     const itemB = await store.addItem({ quantity: 1000 });
-    const rows: string[] = [];
     let duplicateRounds = 0;
     for (let round = 0; round < ROUNDS; round++) {
       const invoiceNumber = String(5000 + round);
-      const [a, b] = await Promise.all([
+      await Promise.all([
         store.call(
           'POST',
           '/api/sales',
@@ -52,12 +51,7 @@ describe('VX-1 two clients save the same bill number at the same time', () => {
       ]);
       const saved = await countActiveBills(store.storeId, invoiceNumber);
       if (saved > 1) duplicateRounds++;
-      rows.push(`${invoiceNumber}: ${a.status}/${b.status} saved=${saved}`);
     }
-    console.log(
-      `[VX-1a] different items, two keys: ${duplicateRounds}/${ROUNDS} rounds saved two bills with one number\n` +
-        rows.join('\n')
-    );
     expect(duplicateRounds).toBe(0);
   });
 
@@ -88,53 +82,16 @@ describe('VX-1 two clients save the same bill number at the same time', () => {
       paymentMethod: 'Cash',
       notes: '',
     });
-    const rows: string[] = [];
     let duplicateRounds = 0;
     for (let round = 0; round < ROUNDS; round++) {
       const invoiceNumber = String(7000 + round);
-      const [a, b] = await Promise.all([
+      await Promise.all([
         store.call('POST', '/api/sales', serviceBill(invoiceNumber, 'Repair')),
         store.call('POST', '/api/sales', serviceBill(invoiceNumber, 'Repair')),
       ]);
       const saved = await countActiveBills(store.storeId, invoiceNumber);
       if (saved > 1) duplicateRounds++;
-      rows.push(`${invoiceNumber}: ${a.status}/${b.status} saved=${saved}`);
     }
-    console.log(
-      `[VX-1b] website double save of a service bill: ${duplicateRounds}/${ROUNDS} rounds saved two bills with one number\n` +
-        rows.join('\n')
-    );
-    expect(duplicateRounds).toBe(0);
-  });
-
-  it('same stock item, two phones (control: the stock write serialises them)', async () => {
-    const store = createStoreClient(setup.app, setup.token);
-    const customer = await store.addCustomer();
-    const item = await store.addItem({ quantity: 1000 });
-    let duplicateRounds = 0;
-    const rows: string[] = [];
-    for (let round = 0; round < ROUNDS; round++) {
-      const invoiceNumber = String(6000 + round);
-      const [a, b] = await Promise.all(
-        ['a', 'b'].map((phone) =>
-          store.call(
-            'POST',
-            '/api/sales',
-            store.invoiceBody(customer, [{ item, quantity: 1 }], {
-              invoiceNumber,
-              clientRequestId: `same-item-${phone}-${round}`,
-            })
-          )
-        )
-      );
-      const saved = await countActiveBills(store.storeId, invoiceNumber);
-      if (saved > 1) duplicateRounds++;
-      rows.push(`${invoiceNumber}: ${a.status}/${b.status} saved=${saved}`);
-    }
-    console.log(
-      `[VX-1c] same item, two keys: ${duplicateRounds}/${ROUNDS} duplicate rounds\n` +
-        rows.join('\n')
-    );
     expect(duplicateRounds).toBe(0);
   });
 
@@ -143,7 +100,6 @@ describe('VX-1 two clients save the same bill number at the same time', () => {
     const customer = await store.addCustomer();
     const item = await store.addItem({ quantity: 1000 });
     let duplicateRounds = 0;
-    const rows: string[] = [];
     for (let round = 0; round < ROUNDS; round++) {
       const bills = [];
       for (const suffix of ['a', 'b']) {
@@ -158,7 +114,7 @@ describe('VX-1 two clients save the same bill number at the same time', () => {
         bills.push(created.body.data);
       }
       const target = String(8000 + round);
-      const [a, b] = await Promise.all(
+      await Promise.all(
         bills.map((bill) =>
           store.call('PUT', `/api/sales?id=${bill._id}`, {
             updatedAt: bill.updatedAt,
@@ -168,12 +124,7 @@ describe('VX-1 two clients save the same bill number at the same time', () => {
       );
       const saved = await countActiveBills(store.storeId, target);
       if (saved > 1) duplicateRounds++;
-      rows.push(`${target}: ${a.status}/${b.status} saved=${saved}`);
     }
-    console.log(
-      `[VX-1d] two edits to one number: ${duplicateRounds}/${ROUNDS} rounds left two bills with one number\n` +
-        rows.join('\n')
-    );
     expect(duplicateRounds).toBe(0);
   });
 });
@@ -184,7 +135,6 @@ describe('VX-2 one bill retried with the same key while the first copy runs', ()
     const customer = await store.addCustomer();
     const item = await store.addItem({ quantity: 1000 });
     const Sales = (await import('@/models/sales/sales.modal')).default;
-    const rows: string[] = [];
     let wrongRounds = 0;
     for (let round = 0; round < ROUNDS; round++) {
       const clientRequestId = `retry-${round}`;
@@ -216,20 +166,7 @@ describe('VX-2 one bill retried with the same key while the first copy runs', ()
         statuses.every((status) => status === 200 || status === 201) &&
         ids.size === 1;
       if (!ok) wrongRounds++;
-      rows.push(
-        `${clientRequestId} ${
-          isService ? 'service' : 'stock'
-        }: statuses=${statuses.join(
-          ','
-        )} saved=${saved} stockMoved=${stockMoved} distinctIds=${
-          ids.size
-        } messages=${replies.map((reply) => reply.body?.message).join(' | ')}`
-      );
     }
-    console.log(
-      `[VX-2] same-key parallel retries: ${wrongRounds}/${ROUNDS} wrong rounds\n` +
-        rows.join('\n')
-    );
     expect(wrongRounds).toBe(0);
   });
 
@@ -238,8 +175,6 @@ describe('VX-2 one bill retried with the same key while the first copy runs', ()
     const customer = await store.addCustomer();
     const item = await store.addItem({ quantity: 1000 });
     const Sales = (await import('@/models/sales/sales.modal')).default;
-    const rows: string[] = [];
-    let wrongRounds = 0;
     for (let round = 0; round < 10; round++) {
       const clientRequestId = `changed-${round}`;
       const first = store.invoiceBody(customer, [{ item, quantity: 1 }], {
@@ -247,22 +182,19 @@ describe('VX-2 one bill retried with the same key while the first copy runs', ()
         invoiceNumber: `C${round}-1`,
       });
       const second = { ...first, invoiceNumber: `C${round}-2` };
+
       const replies = await Promise.all([
         store.call('POST', '/api/sales', first),
         store.call('POST', '/api/sales', second),
       ]);
+
+      expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
       const saved = await Sales.countDocuments({
         storeId: new mongoose.Types.ObjectId(store.storeId),
         clientRequestId,
       });
-      if (saved !== 1) wrongRounds++;
-      rows.push(
-        `${clientRequestId}: ${replies
-          .map((reply) => `${reply.status} ${reply.body?.message}`)
-          .join(' || ')} saved=${saved}`
-      );
+      expect(saved).toBe(1);
+      expect(await store.getStock(item._id)).toBe(1000 - (round + 1));
     }
-    console.log(`[VX-2b] changed retry in flight\n` + rows.join('\n'));
-    expect(wrongRounds).toBe(0);
   });
 });

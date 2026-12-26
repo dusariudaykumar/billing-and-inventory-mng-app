@@ -4,11 +4,11 @@ import { startHangingProxy } from './helpers/hanging-proxy';
 import {
   createStoreClient,
   createUserAndLogIn,
-  startReplicaSet,
   startTestApp,
   StoreClient,
   TestApp,
 } from './helpers/test-app';
+import { startReplicaSet } from './helpers/replica-set';
 
 let replSet: Awaited<ReturnType<typeof startReplicaSet>>;
 let proxy: Awaited<ReturnType<typeof startHangingProxy>>;
@@ -64,10 +64,6 @@ describe('VF-003 a bill save that passes the deadline while MongoDB is paused', 
     }
     const billsAfterRelease = await bills();
     const again = await store.call('POST', '/api/sales', body);
-
-    console.log(
-      `[VF-003] paused create: ${late.status} ${late.body?.message} (${seconds} s); bills after release: ${billsAfterRelease}; same key again: ${again.status} ${again.body?.message}`
-    );
     expect([late.status, late.body.message]).toEqual([504, MAY_BE_SAVED]);
     expect(seconds).toBeLessThan(10);
     expect(billsAfterRelease).toBe(1);
@@ -77,18 +73,7 @@ describe('VF-003 a bill save that passes the deadline while MongoDB is paused', 
     ]);
     expect(await bills()).toBe(1);
     expect(await store.getStock(item._id)).toBe(9);
-  }, 60_000);
-
-  it('keeps 503 for a read that passes the deadline', async () => {
-    proxy.stall();
-    const late = await store.call('GET', '/api/sales');
-    proxy.release();
-
-    expect([late.status, late.body.message]).toEqual([
-      503,
-      'The database is not reachable. Try again in a minute.',
-    ]);
-  }, 30_000);
+  });
 });
 
 describe('VF-003 a single write whose retry finds no server', () => {

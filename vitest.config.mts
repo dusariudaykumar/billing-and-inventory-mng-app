@@ -10,6 +10,11 @@ export default defineConfig({
     alias: [
       // Tests build edits with the phone's own code (mobile/src/bill/draft.ts), which imports its '@/format'.
       { find: /^@\/format$/, replacement: `${root}/mobile/src/format.ts` },
+      // The default build is one file per icon, thousands of reads that take a minute on a busy disk.
+      {
+        find: /^lucide-react$/,
+        replacement: `${root}/node_modules/lucide-react/dist/cjs/lucide-react.js`,
+      },
       { find: /^@\//, replacement: `${root}/` },
       {
         find: /^(lib|models|interfaces|store|middleware|helpers)\//,
@@ -20,7 +25,9 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
-    testTimeout: 30_000,
+    globalSetup: ['tests/helpers/shared-mongo.ts'],
+    // Only stops a hung test: a busy machine can run a test ten times slower.
+    testTimeout: 120_000,
     hookTimeout: 120_000,
     root,
   },

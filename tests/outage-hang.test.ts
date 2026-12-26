@@ -5,12 +5,12 @@ import {
   ApiResponse,
   createStoreClient,
   createUserAndLogIn,
-  startReplicaSet,
   startTestApp,
   StoreClient,
   TEST_USER,
   TestApp,
 } from './helpers/test-app';
+import { startReplicaSet } from './helpers/replica-set';
 
 let replSet: Awaited<ReturnType<typeof startReplicaSet>>;
 let proxy: Awaited<ReturnType<typeof startHangingProxy>>;
@@ -110,5 +110,5 @@ describe('when the MongoDB connection hangs without closing', () => {
     proxy.resume();
     const recovered = await store.call('GET', '/api/sales');
     expect(recovered.status).toBe(200);
-  }, 60_000);
+  });
 });

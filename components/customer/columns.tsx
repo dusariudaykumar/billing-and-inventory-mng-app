@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { currencyFormat } from '@/helpers/currency-format';
 import { Customer, ListedCustomer } from '@/interfaces/response.interface';
-import { Edit, MoreHorizontalIcon, Trash } from 'lucide-react';
+import { Edit, MoreHorizontal, Trash } from 'lucide-react';
 import Link from 'next/link';
 
 export const getCustomerColumns = (
@@ -167,7 +167,7 @@ export const getCustomerColumns = (
               <DropdownMenuTrigger asChild>
                 <Button variant='ghost' className='h-8 w-8 p-0'>
                   <span className='sr-only'>Open menu</span>
-                  <MoreHorizontalIcon />
+                  <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end'>
