@@ -39,12 +39,13 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { motion } from '@/ui/motion';
+import { useSearch } from '@/ui/search';
 import { Sheet, useKeyboardHeight } from '@/ui/sheet';
 import { SafeAreaView } from '@/ui/tab-screen';
 import { Tile } from '@/ui/list';
 import { billTotalError, readPaise, rupeesText } from '@/numbers';
 import { ErrorCard } from '@/ui/feedback';
-import { BillView } from './bill-view';
+import { BillLines, BillView } from './bill-view';
 import { priceChanges, type PriceChangeInput } from './after-save';
 import { CheckStep, type DetailSheet } from './check-step';
 import { CustomerStep } from './customer-step';
@@ -80,13 +81,8 @@ import {
   type Measurable,
 } from './parts';
 import { blankCustomLine, DateSheet, LineSheet, TextSheet } from './sheets';
-import { StockView } from './stock-view';
 
 type Step = 0 | 1 | 2;
-// Step 0 shows either the bill's lines or the stock picker; the picker's search ends with it.
-type ItemsView =
-  | { kind: 'bill' }
-  | { kind: 'stock'; initialSearch: string; autoFocus: boolean };
 // The bill's top padding (pt-5): a field scrolled into view keeps this gap under the step bar.
 const contentTop = 20;
 const undoMilliseconds = 5000;
@@ -183,14 +179,11 @@ export function BillFlow({
   const editing = mode.kind === 'edit';
   const [step, setStep] = useState<Step>(initialStep);
   const [direction, setDirection] = useState<1 | -1>(1);
-  const [itemsView, setItemsView] = useState<ItemsView>(
-    draft.lines.length === 0
-      ? { kind: 'stock', initialSearch: '', autoFocus: false }
-      : { kind: 'bill' }
-  );
-  // The lines the bill had when the worker last left it; any other line is new to them.
+  const search = useSearch();
+  const { setText: setSearchText } = search;
+  const hasSearch = step === 0 && !!search.text;
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [seenLines, setSeenLines] = useState(() => lineKeys(draft.lines));
-  const inStock = step === 0 && itemsView.kind === 'stock';
   const [line, setLine] = useState<{ line: Line; isNew?: boolean } | null>(
     null
   );
@@ -210,8 +203,6 @@ export function BillFlow({
   const scroll = useRef<ScrollViewInstance>(null);
   const scrollBox = useRef<React.ComponentRef<typeof View>>(null);
   const scrollY = useRef(0);
-  // Set when the bill has a new line to show; it stays at its end through layout changes until the worker touches it.
-  const showsNewLine = useRef(false);
   const stepScrollY = useRef<Partial<Record<Step, number>>>({});
   const [removed, setRemoved] = useState<RemovedLine | null>(null);
   const keyboardHeight = useKeyboardHeight();
@@ -255,35 +246,27 @@ export function BillFlow({
   const showStep = useCallback(
     (next: Step) => {
       stepScrollY.current[step] = scrollY.current;
-      showsNewLine.current = false;
       setSeenLines(lineKeys(draft.lines));
-      setItemsView({ kind: 'bill' });
-      const y = next > step ? 0 : stepScrollY.current[next] ?? 0;
+      setSearchText('');
+      const y = next === 0 || next > step ? 0 : stepScrollY.current[next] ?? 0;
       setDirection(next > step ? 1 : -1);
       setStep(next);
       requestAnimationFrame(() =>
         scroll.current?.scrollTo({ y, animated: false })
       );
     },
-    [step, draft.lines]
+    [step, draft.lines, setSearchText]
   );
 
-  const showBill = useCallback(() => {
-    const lastLine = draft.lines[draft.lines.length - 1];
-    if (lastLine && !seenLines.has(lastLine.key)) showsNewLine.current = true;
-    if (showsNewLine.current) scroll.current?.scrollToEnd();
-    Keyboard.dismiss();
-    setDirection(-1);
-    setItemsView({ kind: 'bill' });
-  }, [draft.lines, seenLines]);
+  const scrollToTop = useCallback(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, []);
 
-  function openStock(initialSearch: string, autoFocus: boolean) {
-    showsNewLine.current = false;
-    setProblem(undefined);
-    setSeenLines(lineKeys(draft.lines));
-    setDirection(1);
-    setItemsView({ kind: 'stock', initialSearch, autoFocus });
-  }
+  const clearSearch = useCallback(() => {
+    Keyboard.dismiss();
+    setSearchText('');
+    scrollToTop();
+  }, [scrollToTop, setSearchText]);
 
   function go(next: Step) {
     if (locked && next !== 2) {
@@ -294,12 +277,11 @@ export function BillFlow({
     setProblem(undefined);
   }
 
-  const hasLines = draft.lines.length > 0;
   const back = useCallback(() => {
     if (busy) return true;
     if (locked) return false;
-    if (inStock && hasLines) {
-      showBill();
+    if (hasSearch) {
+      clearSearch();
       return true;
     }
     if (editing && step !== 2) {
@@ -311,7 +293,7 @@ export function BillFlow({
       return true;
     }
     return false;
-  }, [busy, editing, locked, inStock, hasLines, step, showStep, showBill]);
+  }, [busy, editing, locked, hasSearch, step, showStep, clearSearch]);
 
   /** Scrolls the bill so `target` sits inside the visible area, never so far that `keepInView` leaves the top. */
   function scrollIntoView(target: Measurable, keepInView: Measurable) {
@@ -356,16 +338,16 @@ export function BillFlow({
     go(2);
   }
 
-  function scrollToNewLine() {
-    if (showsNewLine.current) scroll.current?.scrollToEnd();
-  }
-
   function showNewLine() {
-    showsNewLine.current = true;
-    showBill();
+    setProblem(undefined);
+    Keyboard.dismiss();
+    setSeenLines(lineKeys(draft.lines));
+    if (!hasSearch) scrollToTop();
+    void Haptics.selectionAsync();
   }
 
   function addItem(item: Item) {
+    showNewLine();
     if (undoRemovalByAdding(draft.lines, item._id, removed)) setRemoved(null);
     update((current) => ({
       ...current,
@@ -388,7 +370,6 @@ export function BillFlow({
 
   function saveLine(changed: Line) {
     if (!draft.lines.some((candidate) => candidate.key === changed.key)) {
-      void Haptics.selectionAsync();
       showNewLine();
     }
     update((current) => {
@@ -407,12 +388,16 @@ export function BillFlow({
   }
 
   function removeLine(target: Line) {
-    // Behind the stock view nobody sees the row slide away, and the picker must offer Add at once.
-    if (inStock) finishRemove(target);
-    else setLeaving((current) => new Set(current).add(target.key));
+    if (reviewOpen) {
+      if (draft.lines.length === 1) setReviewOpen(false);
+      finishRemove(target);
+      return;
+    }
+    setLeaving((current) => new Set(current).add(target.key));
   }
 
   function finishRemove(target: Line) {
+    if (target.kind === 'stock' && target.removedFromStock) setProblem(undefined);
     const index = draft.lines.findIndex(
       (candidate) => candidate.key === target.key
     );
@@ -429,7 +414,9 @@ export function BillFlow({
   }
 
   function replaceLine(target: Line) {
-    openStock(target.name, false);
+    setReviewOpen(false);
+    setSearchText(target.name);
+    scrollToTop();
     finishRemove(target);
   }
 
@@ -458,18 +445,18 @@ export function BillFlow({
     }));
   }
 
+  const needsItems =
+    draft.lines.length === 0 ||
+    draft.lines.some(
+      (candidate) => candidate.kind === 'stock' && candidate.removedFromStock
+    );
+
   function check(): string | undefined {
-    if (draft.lines.length === 0) {
+    if (needsItems) {
       go(0);
-      return 'Add at least one item or service.';
-    }
-    if (
-      draft.lines.some(
-        (candidate) => candidate.kind === 'stock' && candidate.removedFromStock
-      )
-    ) {
-      go(0);
-      return 'Remove or replace the items that were removed from stock.';
+      return draft.lines.length === 0
+        ? 'Add at least one item or service.'
+        : 'Remove or replace the items that were removed from stock.';
     }
     if (!draft.customer) {
       go(1);
@@ -578,7 +565,7 @@ export function BillFlow({
     setProblem(issue);
     if (issue) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      requestAnimationFrame(() => scroll.current?.scrollToEnd());
+      if (!needsItems) requestAnimationFrame(() => scroll.current?.scrollToEnd());
       return;
     }
     const changes = priceChanges(draft.lines);
@@ -628,14 +615,29 @@ export function BillFlow({
   // Mid-Generate the icon stays as it was: the screen changes as soon as the reply comes.
   const leftIcon =
     (locked && !busy && !finished) ||
-    (editing ? step === 2 : step === 0 && !(inStock && hasLines))
+    (editing ? step === 2 : step === 0 && !hasSearch)
       ? X
       : ArrowLeft;
+  const lineActions = {
+    onOpen: openLine,
+    onQuantity: setQuantity,
+    onRemove: removeLine,
+    onReplace: replaceLine,
+    onGone: finishRemove,
+  };
   const count = draft.lines.length;
   const amount = money(
     attempt ? attempt.payload.totalAmount : billTotal(draft, mode) / 100
   );
   const Entering = direction > 0 ? SlideInRight : SlideInLeft;
+  const warning = !!problem && problem !== deletedCustomerNotice && (
+    <View className='flex-row items-start gap-2 px-5'>
+      <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
+      <Text accessibilityLiveRegion='polite' className='text-red flex-1'>
+        {problem}
+      </Text>
+    </View>
+  );
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className='bg-background flex-1'>
@@ -643,10 +645,7 @@ export function BillFlow({
       <View
         className={cn(
           'border-border gap-3.5 border-b px-5',
-          // On the bill it stays: coming back late, it would push the new line out of view.
-          keyboardHeight > 0 && (inStock || step > 0)
-            ? 'h-0 overflow-hidden'
-            : 'pb-3 pt-2'
+          keyboardHeight > 0 ? 'h-0 overflow-hidden' : 'pb-3 pt-2'
         )}
       >
         {/* The title sits beside Back, so a changing invoice number never moves it. */}
@@ -699,129 +698,86 @@ export function BillFlow({
         <StepBar step={step} />
       </View>
       <View ref={scrollBox} collapsable={false} className='flex-1'>
-          <ScrollView
-            ref={scroll}
-            removeClippedSubviews
-            // The bill stays built behind the stock view: a long one takes long to build again on each return.
-            className={cn('flex-1', inStock && 'opacity-0')}
-            pointerEvents={inStock ? 'none' : 'auto'}
-            importantForAccessibility={inStock ? 'no-hide-descendants' : 'auto'}
-            onTouchStart={() => {
-              showsNewLine.current = false;
-            }}
-            onLayout={scrollToNewLine}
-            keyboardShouldPersistTaps='handled'
-            onScroll={(event) => {
-              scrollY.current = event.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={32}
-            onContentSizeChange={scrollToNewLine}
-            // No side padding: each step pads itself, so the chip row can run to the screen edges.
-            contentContainerClassName='gap-4 pt-5'
-            // Room under the last customer so any row can scroll above the open keyboard.
-            contentContainerStyle={{
-              paddingBottom: 32 + barHeight + (step === 1 ? keyboardHeight : 0),
-            }}
-          >
-            <Animated.View
-              key={step}
-              removeClippedSubviews={step === 0}
-              collapsable={false}
-              // The bill has no entrance: a slide makes Android leave out its rows, which start off screen.
-              entering={
-                step === 0 ? undefined : Entering.duration(motion.progress)
-              }
-            >
-              {step === 0 && (
-                <BillView
-                  draft={draft}
-                  mode={mode}
-                  isShown={!inStock}
-                  seenLines={seenLines}
-                  leaving={leaving}
-                  openStock={() => openStock('', true)}
-                  openNewItem={openNewItem}
-                  openCustom={openCustom}
-                  onOpen={openLine}
-                  onQuantity={setQuantity}
-                  onRemove={removeLine}
-                  onReplace={replaceLine}
-                  onGone={finishRemove}
-                />
-              )}
-              {step === 1 && (
-                <CustomerStep
-                  draft={draft}
-                  mode={mode}
-                  onPick={pickCustomer}
-                  onNewCustomer={() => setCustomerSheet(true)}
-                  onShowItems={() => go(0)}
-                  scrollToTop={() => scroll.current?.scrollTo({ y: 0 })}
-                  scrollIntoView={scrollIntoView}
-                  deletedCustomerNotice={deletedCustomerNotice}
-                />
-              )}
-              {step === 2 && (
-                <CheckStep
-                  draft={draft}
-                  mode={mode}
-                  onCustomer={() => go(1)}
-                  onItems={() => go(0)}
-                  onLine={unlessLocked((target: Line) =>
-                    setLine({ line: target })
-                  )}
-                  leaving={leaving}
-                  finishRemove={finishRemove}
-                  onDetail={unlessLocked(setDetail)}
-                  invoiceNumber={shownNumber}
-                />
-              )}
-            </Animated.View>
-            {step === 2 && invoiceNumber.error && invoiceNumber.refetch && (
-              <View className='px-5'>
-                <ErrorCard
-                  error={invoiceNumber.error}
-                  retry={invoiceNumber.refetch}
-                  isRetrying={invoiceNumber.loading}
-                />
-              </View>
-            )}
-            {/* The customer step shows the deleted-customer sentence at its top, in view; not again under the list. */}
-            {problem && problem !== deletedCustomerNotice && (
-              <View className='flex-row items-start gap-2 px-5'>
-                <Icon as={TriangleAlert} size={18} className='text-red mt-0.5' />
-                <Text
-                  accessibilityLiveRegion='polite'
-                  className='text-red flex-1'
-                >
-                  {problem}
-                </Text>
-              </View>
-            )}
-          </ScrollView>
-        {inStock && (
+        <ScrollView
+          ref={scroll}
+          removeClippedSubviews
+          className='flex-1'
+          keyboardDismissMode={step === 0 ? 'on-drag' : 'none'}
+          showsVerticalScrollIndicator={step !== 0}
+          keyboardShouldPersistTaps='handled'
+          onScroll={(event) => {
+            scrollY.current = event.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={32}
+          // No side padding: each step pads itself, so the chip row can run to the screen edges.
+          contentContainerClassName='gap-4 pt-5'
+          // Room under the last customer so any row can scroll above the open keyboard.
+          contentContainerStyle={{
+            paddingBottom: 32 + barHeight + (step === 1 ? keyboardHeight : 0),
+          }}
+        >
+          {step === 0 && warning}
           <Animated.View
-            className='bg-background absolute inset-0'
-            entering={Entering.duration(motion.progress)}
+            key={step}
+            removeClippedSubviews={step === 0}
+            collapsable={false}
+            // The bill has no entrance: a slide makes Android leave out its rows, which start off screen.
+            entering={
+              step === 0 ? undefined : Entering.duration(motion.progress)
+            }
           >
-            <StockView
-              lines={draft.lines}
-              mode={mode}
-              initialSearch={itemsView.initialSearch}
-              autoFocus={itemsView.autoFocus}
-              roomBelow={barHeight}
-              openNewItem={openNewItem}
-              openCustom={openCustom}
-              onAdd={(item) => {
-                addItem(item);
-                void Haptics.selectionAsync();
-              }}
-              onQuantity={setQuantity}
-              onOpen={openLine}
-              onRemove={removeLine}
-            />
+            {step === 0 && (
+              <BillView
+                draft={draft}
+                mode={mode}
+                search={{ ...search, clear: clearSearch }}
+                seenLines={seenLines}
+                leaving={leaving}
+                onAdd={addItem}
+                openNewItem={openNewItem}
+                openCustom={openCustom}
+                {...lineActions}
+              />
+            )}
+            {step === 1 && (
+              <CustomerStep
+                draft={draft}
+                mode={mode}
+                onPick={pickCustomer}
+                onNewCustomer={() => setCustomerSheet(true)}
+                onShowItems={() => go(0)}
+                scrollToTop={() => scroll.current?.scrollTo({ y: 0 })}
+                scrollIntoView={scrollIntoView}
+                deletedCustomerNotice={deletedCustomerNotice}
+              />
+            )}
+            {step === 2 && (
+              <CheckStep
+                draft={draft}
+                mode={mode}
+                onCustomer={() => go(1)}
+                onItems={() => go(0)}
+                onLine={unlessLocked((target: Line) =>
+                  setLine({ line: target })
+                )}
+                leaving={leaving}
+                finishRemove={finishRemove}
+                onDetail={unlessLocked(setDetail)}
+                invoiceNumber={shownNumber}
+              />
+            )}
           </Animated.View>
-        )}
+          {step === 2 && invoiceNumber.error && invoiceNumber.refetch && (
+            <View className='px-5'>
+              <ErrorCard
+                error={invoiceNumber.error}
+                retry={invoiceNumber.refetch}
+                isRetrying={invoiceNumber.loading}
+              />
+            </View>
+          )}
+          {step !== 0 && warning}
+        </ScrollView>
         <BarToast
           onHeightChange={setBarHeight}
           toast={
@@ -844,25 +800,18 @@ export function BillFlow({
           }
         />
       </View>
-      {step === 0 && !(inStock && keyboardHeight > 0) && (
+      {step === 0 && keyboardHeight === 0 && (
         <ItemsBar
           count={count}
           amount={amount}
-          label={inStock || editing ? 'Done' : 'Next'}
-          onPress={
-            inStock
-              ? showBill
-              : () =>
-                  go(
-                    editing || (draft.customer && !deletedCustomerNotice)
-                      ? 2
-                      : 1
-                  )
+          onView={() => setReviewOpen(true)}
+          label={editing ? 'Done' : 'Next'}
+          onPress={() =>
+            go(editing || (draft.customer && !deletedCustomerNotice) ? 2 : 1)
           }
         />
       )}
-      {/* The keyboard covers the screen instead of shrinking it, so the list ends above it. */}
-      {inStock && <View style={{ height: keyboardHeight }} />}
+      {step === 0 && <View style={{ height: keyboardHeight }} />}
       {step === 2 && (
         <BottomBar>
           {hiddenAmount === amount && (
@@ -882,6 +831,32 @@ export function BillFlow({
         </BottomBar>
       )}
 
+      {reviewOpen && count > 0 && (
+        <Sheet
+          open
+          hasSwipeableRows
+          title={`On this bill (${count})`}
+          onClose={() => setReviewOpen(false)}
+          footer={
+            <View className='flex-row flex-wrap items-center justify-between gap-x-3'>
+              {removed ? (
+                <Button variant='ghost' onPress={undoRemove}>
+                  <Text className='text-blue'>Undo removal</Text>
+                </Button>
+              ) : (
+                <Text variant='label'>Total</Text>
+              )}
+              <Text variant='amount'>{amount}</Text>
+            </View>
+          }
+        >
+          <BillLines
+            lines={[...draft.lines].reverse()}
+            mode={mode}
+            {...lineActions}
+          />
+        </Sheet>
+      )}
       <LineSheet
         line={line?.line ?? null}
         isNew={line?.isNew}
@@ -895,8 +870,8 @@ export function BillFlow({
         note='Goes into stock and onto this bill.'
         onClose={() => setItemSheet(false)}
         onSaved={(item) => {
+          setSearchText('');
           addItem(item);
-          showNewLine();
         }}
       />
       <CustomerSheet

@@ -84,6 +84,7 @@ export function Sheet({
   onClose,
   busy,
   hasChanges,
+  hasSwipeableRows,
   children,
   footer,
 }: {
@@ -93,6 +94,7 @@ export function Sheet({
   busy?: boolean;
   /** Typed changes not saved yet: swipe and tap outside do nothing, and Back or Close asks first. */
   hasChanges?: boolean;
+  hasSwipeableRows?: boolean;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -183,6 +185,8 @@ export function Sheet({
           enableDynamicSizing
           topInset={insets.top}
           enablePanDownToClose={!busy && !hasChanges}
+          // Wait for vertical movement so a slow left swipe reaches the row.
+          activeOffsetY={hasSwipeableRows ? [-10, 10] : undefined}
           keyboardBehavior='interactive'
           android_keyboardInputMode='adjustPan'
           keyboardBlurBehavior='restore'

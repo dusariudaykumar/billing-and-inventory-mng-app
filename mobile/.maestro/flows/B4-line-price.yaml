@@ -27,6 +27,7 @@ onFlowStart:
     id: "input-how-many"
 - eraseText: 30
 - inputText: "2"
+- hideKeyboard
 - assertVisible: "Line total"
 - assertVisible: "₹3,800"
 - tapOn: "Make ₹1,900 the usual.price"
@@ -62,16 +63,17 @@ onFlowStart:
     env:
       QUERY: "Grinding cup"
       ITEM: "Grinding cup"
-- scrollUntilVisible:
-    element: "Grinding cup"
+- tapOn: 'View bill \(3\)'
 - tapOn: "Grinding cup"
 - scrollUntilVisible:
     element: "Remove from bill"
 - tapOn: "Remove from bill"
 - extendedWaitUntil:
-    notVisible: "Grinding cup"
+    visible: 'On this bill \(2\)'
     timeout: 5000
-- assertVisible: "2 lines"
+- back
+- assertNotVisible: "More Grinding cup"
+- assertVisible: 'View bill \(2\)'
 - assertVisible: "₹7,000"
 - runFlow:
     file: ../subflows/choose-customer.yaml

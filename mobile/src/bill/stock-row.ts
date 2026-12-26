@@ -1,17 +1,33 @@
-// The unit tests run this file directly in Node, so its runtime imports are relative with the extension.
-import { isPieces } from '../stock/quantity.ts';
-import type { Line, StockLine } from './draft';
+import type { Item } from '../data/types';
+import type { Line } from './draft';
 
-export type StockRowControl =
-  | { control: 'add'; line?: undefined }
-  | { control: 'stepper' | 'quantity'; line: StockLine };
+const pageSize = 30;
 
-/** What a stock item's row offers: Add, or the quantity of the line it already has on the bill. */
-export function stockRowControl(itemId: string, lines: Line[]): StockRowControl {
-  const line = lines.find(
-    (candidate): candidate is StockLine =>
-      candidate.kind === 'stock' && candidate.itemId === itemId
+// Keep at least one result available even when every earlier match is already on the bill.
+export function stockLimit(lineCount: number) {
+  return (Math.floor(lineCount / pageSize) + 1) * pageSize;
+}
+
+export function billItems(lines: Line[], items: Item[], query: string) {
+  const onBill = new Set(
+    lines.flatMap((line) => (line.kind === 'stock' ? [line.itemId] : []))
   );
-  if (!line) return { control: 'add' };
-  return { control: isPieces(line.units) ? 'stepper' : 'quantity', line };
+  const available = items.filter((item) => !onBill.has(item._id));
+  // Keep the invoice and saved draft in entry order.
+  const visibleLines = [...lines].reverse();
+  if (query) {
+    const matches = new Set(items.map((item) => item._id));
+    const matchesSearch = (line: Line) =>
+      line.kind === 'stock' && matches.has(line.itemId);
+    visibleLines.sort(
+      (a, b) => Number(matchesSearch(b)) - Number(matchesSearch(a))
+    );
+
+    // The server accepts any word. Show names containing every word first.
+    const words = query.toLowerCase().split(/\s+/);
+    const matchesAll = (item: Item) =>
+      words.every((word) => item.name.toLowerCase().includes(word));
+    available.sort((a, b) => Number(matchesAll(b)) - Number(matchesAll(a)));
+  }
+  return { available: available.slice(0, pageSize), visibleLines };
 }
