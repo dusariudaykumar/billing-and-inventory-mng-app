@@ -8,6 +8,7 @@ const imports = [
   'import android.view.ViewGroup',
   'import android.view.Window',
   'import android.view.WindowInsetsController',
+  'import androidx.appcompat.app.AppCompatDelegate',
   'import androidx.core.view.WindowInsetsControllerCompat',
   'import com.facebook.react.views.modal.ReactModalHostView',
 ];
@@ -18,7 +19,31 @@ const navigationBarFollowsNightMode = `
   // React Native first read the stale app configuration; the resumed activity's scheme corrects it.
   override fun onResume() {
     super.onResume()
+    restoreChosenNightMode()
     reactHost?.onConfigurationChanged(this)
+  }
+
+  // The invoice PDF can also be drawn while the app stays in front; a touch comes before any sheet opens.
+  override fun onUserInteraction() {
+    super.onUserInteraction()
+    restoreChosenNightMode()
+  }
+
+  // The first WebView, which draws the invoice PDF, resets these resources to the phone's scheme.
+  // AppCompat compares with its own cached copy, so it does not repair them.
+  private fun restoreChosenNightMode() {
+    val chosenNightMode =
+        when (AppCompatDelegate.getDefaultNightMode()) {
+          AppCompatDelegate.MODE_NIGHT_YES -> Configuration.UI_MODE_NIGHT_YES
+          AppCompatDelegate.MODE_NIGHT_NO -> Configuration.UI_MODE_NIGHT_NO
+          else -> return
+        }
+    val currentUiMode = resources.configuration.uiMode
+    if ((currentUiMode and Configuration.UI_MODE_NIGHT_MASK) == chosenNightMode) return
+    val configuration = Configuration(resources.configuration)
+    configuration.uiMode = (currentUiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or chosenNightMode
+    @Suppress("DEPRECATION")
+    resources.updateConfiguration(configuration, resources.displayMetrics)
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {
