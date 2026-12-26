@@ -203,6 +203,7 @@ export function StockView({
         keyExtractor={(item) => item._id}
         renderItem={renderItem}
         maintainVisibleContentPosition={{ disabled: true }}
+        keyboardDismissMode='on-drag'
         keyboardShouldPersistTaps='handled'
         contentContainerStyle={{ paddingBottom: 20 + roomBelow }}
         ListHeaderComponent={
