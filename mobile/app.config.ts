@@ -40,7 +40,7 @@ const config: ExpoConfig = {
   version: '1.1.0',
   platforms: ['android'],
   orientation: 'portrait',
-  userInterfaceStyle: 'automatic',
+  // No userInterfaceStyle: it needs expo-system-ui, which sets the phone's theme again on each new activity.
   icon: './assets/icon.png',
   android: {
     package: test ? 'in.srd.billing.test' : 'in.srd.billing',

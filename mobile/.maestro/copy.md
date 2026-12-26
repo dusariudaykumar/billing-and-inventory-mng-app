@@ -37,7 +37,7 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 - `SRD Billing`, `Bills, stock and dues for every SRD store.` (`SRD store` never breaks, so flows match the space with `.`)
 - Fields `Email`, `Password` with `Show` / `Hide`; button `Sign in`.
 - An email with no `@` or no domain: `Enter a valid email address.` under `Email`, before sending.
-- `Forgot password? Ask the owner to reset it.`, `You stay signed in on this phone for 7 days.`
+- `Forgot password? Ask the owner to reset it.`
 - No sign-up on this screen **(decided: a signed-in user adds accounts from More, `Add a user`)**. Email has the keyboard's Next key, Password has Done.
 - Server sentences shown as is (the server answers one sentence for an unknown email and a wrong password: `Email or password is wrong.`).
 
@@ -65,13 +65,13 @@ Loading: skeleton rows with `accessibilityLabel="Loading"`.
 
 - `Account`: name `Review Owner`, email `review@example.test`.
 - `Store`: store name, `Tap to switch store`.
-- `Account` also has `Add a user`, `Make a sign-in for a worker`: a sheet `Add a user` with `Name`, `Email`, `Password` (`Show` / `Hide`), buttons `Cancel` and `Add user`. Empty name: `Enter a name.`; bad email: `Enter a valid email address.`; empty password: `Enter a password.`; server refusals shown as is: `This email already has a sign-in. Use another email.` and `This email is not approved yet. Ask the owner to approve it, then try again.` Success: toast `User added. They can sign in now.`
+- `Account` also has `Add a user`: a sheet `Add a user` with `Name`, `Email`, `Password` (`Show` / `Hide`), buttons `Cancel` and `Add user`. Empty name: `Enter a name.`; bad email: `Enter a valid email address.`; empty password: `Enter a password.`; server refusals shown as is: `This email already has a sign-in. Use another email.` and `This email is not approved yet. Ask the owner to approve it, then try again.` Success: toast `User added. They can sign in now.`
 - `Shop details on bills`, then the store's address, phone and email, each on its own line; with none saved: `No address or phone saved for this store.`
-- `App`: `Version 1.0.0` **(decided: the full version name; the spec's "1.0" was a mock)**, then one of: `Checking for updates…`, `Up to date`, `Update available`, `Could not check for updates. Try again later.` / `Could not check for updates. Check your connection and try again.` / `The update check took too long. Check your connection and try again.` / `The update file is damaged. Try again later.` Never `Update available` together with a check error. More checks the update file every time it opens **(decided)**.
+- `App`: `Theme` with three icons, phone, sun and moon, spoken as `System`, `Light`, `Dark` (one is always selected; `System` follows the phone; the choice stays after sign out). Then `Version 1.0.0` **(decided: the full version name; the spec's "1.0" was a mock)**, then one of: `Checking for updates…`, `Up to date`, `Update available`, `Could not check for updates. Try again later.` / `Could not check for updates. Check your connection and try again.` / `The update check took too long. Check your connection and try again.` / `The update file is damaged. Try again later.` Never `Update available` together with a check error. More checks the update file every time it opens **(decided)**.
 - Update offer: `Download version <name>. Allow installation if Android asks, then tap Install or Update.`, button `Download update`. A failed download: `Could not download the update. Try again later.`; a lost connection: `Could not download the update. Check the internet connection and try again.`; an installer that does not open: `Could not open the installer. Try again.`; a slow one: `The update download took too long. Check your connection and try again.`; an empty file: `The update file is empty. Try again later.` A missing version file shows `Could not check for updates. Try again later.` The spec's "Updates install by themselves" is not used (Android always asks).
-- `How to make a bill`, `A 1-minute guide`.
-- `Suppliers`, `Who you buy stock from` (U4b).
-- Button `Sign out`, line `You will need your email and password to sign in again.` (the last three words never break, so flows match them with `.`) No confirm sheet **(decided: the spec has none)**.
+- `How to make a bill`.
+- `Suppliers` (U4b).
+- Button `Sign out`. No confirm sheet **(decided: the spec has none)**.
 
 ## How to make a bill (guide)
 
@@ -93,7 +93,7 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - Lines: full name, never cut (the amount goes under it, on the right, when the name would wrap badly beside it), `₹3,200 × 2 pcs` (price × quantity, then the unit), amount; a service line: `Service · ₹150 × 4`. Flows accept the unit or not after the quantity.
 - `Subtotal`, `Discount` `− ₹400`, `Total`, `Paid` (no method: the bill keeps only the last one, which is wrong for mixed payments; hidden when nothing is paid), `Balance due`. When any of these has paise, all show paise. An amount that does not fit beside its label goes to the next line, on the right.
 - Vehicle: value `TG 08 M 4521` above `Vehicle number`. Note when present.
-- Rows `Edit bill` / `Change items, prices or customer`; `Delete bill` / `Items go back to stock` (no hint when the bill has only service or custom lines).
+- Rows `Edit bill`; `Delete bill` / `Items go back to stock` (no hint when the bill has only service or custom lines).
 - Buttons `Send`, `Take payment` (hidden when paid), always one row; no icons at text size 1.4 and up.
 
 ## Delete bill dialog (spec States "Delete a bill")
@@ -107,16 +107,16 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 
 - Header `New bill`, `#0031` (last invoice number + 1).
 - Two views: the bill, and the stock list. A bill with no lines opens on the stock list; a bill with lines, and every return from another step, opens on the bill.
-- Bill view: a button `Find or add an item` that looks like the search box and opens the stock list with the keyboard up; then the buttons below; then `On this bill`.
-- Stock list: search label `Search stock`, placeholder `Find or add an item`, `Clear search`. The search stays after an add and clears when the list closes. Android Back returns to the bill when it has lines.
-- Buttons `New item to stock`, `Custom item`, `Service` (outline, icon and label; one row that scrolls sideways, the next button partly visible). They hide in the stock list while a search is typed. Saving any of the three, or `View bill` after adding from stock, shows the bill with the newest line in view; only new lines are highlighted.
+- Bill view: a button `Find or add an item` that looks like the search box and opens the stock list with the keyboard up; it scrolls with the bill; then the buttons below; then `On this bill`.
+- Stock list: search label `Search stock`, placeholder `Find or add an item`, `Clear search`; the box scrolls with the list. The search stays after an add and clears when the list closes. Android Back returns to the bill when it has lines.
+- Buttons `New item to stock`, `Custom item`, `Service` (outline, icon and label; one row that scrolls sideways, the next button partly visible). They hide in the stock list while a search is typed. Saving any of the three, or `Done` after adding from stock, shows the bill with the newest line in view; only new lines are highlighted.
 - Stock rows, under `Add from stock` when nothing is searched: name with `Add` beside it; below, full width: `₹2,750 · 3 pcs left`, `₹780 · 0 pcs in stock` at zero, or `₹780 · 6 pcs short` (red) below zero (no unit when the item has none). Tapping a row adds one. An item on the bill keeps its place: `Add` becomes the stepper (minus at 1 removes the line), or for a measured item a button with its quantity (`1.5 KG`) that opens the line sheet; tapping the row also opens the sheet. That row shows the price on the bill, and `1 pcs short after this bill.` (amber) in place of the stock count when the bill takes more than the stock has.
 - `No stock item matches “<search>”.` with `New item to stock` only when the server finds nothing; an empty store shows `No items in stock yet.`
 - Empty bill: `Nothing on this bill yet. Add items from stock, a custom item or a service.`
-- `On this bill`, `Tap a line to change price`. Line: name, `₹2,750 × 4 =`, `₹11,000`; a measured item keeps its unit: `₹9,200.50 × 3.125 m`.
+- `On this bill`. Line: name, `₹2,750 × 4 =`, `₹11,000`; a measured item keeps its unit: `₹9,200.50 × 3.125 m`.
 - Removing a line (swipe left, or `Remove from bill`) shows `Line removed.` with `Undo` above the footer for five seconds. Undo puts the line back in its place; a tap just after the bar leaves does nothing. While the bar shows, adding the same stock item again is the same as Undo. Opening New bill with an unsaved bill shows `Unsaved bill restored.` with `Start over` in the same bar.
-- Quiet note under a line above stock: `1 pcs short after this bill.` (amber), then `You can still make this bill. Fix the stock count later in Stock.` It never blocks. Piece lines have a stepper; measured lines show their count with the unit (`1.5 KG`).
-- Footer: a total row `2 lines` `₹14,200` above a full-width `Next` **(decided in UI3: also when a customer is already chosen; editing a bill shows `Done`)**. In the stock list the button is `View bill`; with the keyboard open the footer is one row above it: lines and total on the left, `View bill` on the right.
+- Quiet note under a line above stock: `1 pcs short after this bill.` (amber). It never blocks. Piece lines have a stepper; measured lines show their count with the unit (`1.5 KG`).
+- Footer: a total row `2 lines` `₹14,200` above a full-width `Next` **(decided in UI3: also when a customer is already chosen; editing a bill shows `Done`)**. In the stock list the button is `Done` and shows the bill; while the keyboard is open there the footer is hidden.
 
 ## Line price sheet
 
@@ -143,7 +143,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 ## Step 2: customer
 
 - `2 lines on this bill`, `₹14,200`.
-- `New customer`, `Add them and use them on this bill`.
+- `New customer`.
 - Search placeholder `Name or phone number` **(decided: same as the Customers tab, because search covers phones)**.
 - `Recent customers` (customers of the latest bills); row: business name, `98765 99001 · ₹6,380 due` or `98765 20202 · no dues`; when phone and due do not fit on one line, the due moves to its own line. While the search has the keyboard, the bill summary hides and matches come before `New customer`.
 - New customer sheet: the shared customer form; button `Save and use on this bill`.
@@ -155,7 +155,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - `Items`, `Add more`; lines as on bill detail.
 - Rows that open a one-field sheet with a `Done` button: `Discount` (field `Discount on this bill`), `Vehicle number`, `Invoice date` (value `Today, 20 Dec`), `Note` (`Optional, kept with the bill`; field help `Kept with the bill. Not printed.`), `Invoice number` (value `#0031`, editable; sheet title `Change invoice number`). A discount above the subtotal shows `The discount cannot be more than the subtotal, ₹14,200.`
 - `Subtotal`, `Discount` `− ₹400`, `Total`. Edit bill: while no line and no discount has changed, `Total` is the bill's saved total and `Subtotal` is that total plus the discount; after a change both come from the lines.
-- Button `Generate invoice · ₹6,500`; when the amount does not fit in the button, a `Total` `₹10,00,04,800.25` row shows above it and the button reads `Generate invoice`. Line `Stock goes down now. You can take payment next, or later.` (Edit bill: `Save changes`, `Stock moves only if you changed the items.`)
+- Button `Generate invoice · ₹6,500`; when the amount does not fit in the button, a `Total` `₹10,00,04,800.25` row shows above it and the button reads `Generate invoice`. Edit bill: `Save changes`.
 
 ## Generate failed
 
@@ -168,7 +168,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 ## Bill saved
 
 - `Done` (fixed at the top); `Invoice #0031 is ready` (the number shows at once, before the invoice loads); the customer name; `₹14,000` with `Not paid yet` beside it (or the status word after a payment).
-- `Getting paid now?`, `Take it before you send, so the invoice shows it.`, `Take payment`.
+- `Getting paid now?`, `Take payment`.
 - `Print`; `Other apps` under the payment card. Fixed at the bottom, always in view: `Send on WhatsApp`, `Sends the invoice PDF to 98765 43210`, then `Start next bill`.
 - No stock or price box. Only when a new usual price fails to save: an error card `The usual price of Drill rod 6 ft did not change. <reason>` with `Retry`.
 - A send failure shows above `Send on WhatsApp` in the bottom bar.
@@ -182,7 +182,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 - `This invoice will be` `Paid`, or `Due after this payment` `Partly paid` with the amount on its own line; shown only while the amount is valid; otherwise the reason shows under the field and `Save payment` is disabled.
 - `<Business> will still owe ₹8,170 on 3 bills.` (all their dues after this payment; bills that still have a due) or `<Business> will owe nothing.` **(decided: one rule instead of the spec's two phrasings)**
 - More than due: `That is more than the ₹320 due.` and Save does nothing **(decided)**.
-- `Save payment`; `The invoice updates. Send it again so they get the new copy.` (hidden while a failure box shows, and above text size 1.25).
+- `Save payment`.
 - No reply from the server: a red box at the top with the payment (`₹2.25 by UPI for invoice #0253`) and `The payment may already be saved. Tap Try again to check it safely.`; the button reads `Try again`.
 - Toast, at the top: `Payment saved.`; when the bill becomes paid: `Payment saved. This bill is paid.`
 
@@ -209,7 +209,7 @@ Title `Edit bill #0028`; same rows as step 3; button `Save changes · ₹5,300`.
 
 ## Item detail
 
-- `Running low` (under 10; `Out` at zero or below); the whole name; `In stock`, `6`, `pcs` (below zero: `Short`, `6.375`, `pcs`, in red); `Items below 10 show on Home under Running low.`
+- `Running low` (under 10; `Out` at zero or below); the whole name; `In stock`, `6`, `pcs` (below zero: `Short`, `6.375`, `pcs`, in red).
 - `Add stock`, `Remove` side by side on one row (no icons above font 1.3); button `Edit item`.
 - `Selling price` `₹1,450`; `Buying price` `₹1,120`; `Profit per piece` (`Profit per KG`) `₹330` with `23%` under it (percent of the selling price, rounded); `Stock value at buying price` `₹6,720` (not shown when the stock is below zero).
 - `Delete item` (outlined red button, as on customer and supplier).

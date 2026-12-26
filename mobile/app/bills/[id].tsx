@@ -143,11 +143,6 @@ export default function BillDetail() {
               )}
               <ListRow
                 title='Edit bill'
-                subtitle={
-                  <Text variant='hint' textBreakStrategy='balanced'>
-                    Change items, prices or customer
-                  </Text>
-                }
                 leading={
                   <Tile>
                     <Icon as={Pencil} size={22} className='text-body' />

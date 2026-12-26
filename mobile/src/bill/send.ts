@@ -2,7 +2,7 @@ import { useState } from 'react';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Directory, File, Paths } from 'expo-file-system';
-import { SQLiteStorage } from 'expo-sqlite/kv-store';
+import { device } from '@/data/device';
 import type { Invoice } from '@/data/types';
 import { invoiceNumberText } from '@/format';
 import {
@@ -14,8 +14,6 @@ import { invoiceFileName, invoiceHtml } from './invoice-html';
 
 export type SendAction = 'whatsapp' | 'print' | 'share' | 'save';
 const a4 = { width: 595, height: 842 };
-// Kept per phone, not per session: switching store or signing in again keeps the folder.
-const device = new SQLiteStorage('srd-device.db');
 const pdfFolderKey = 'pdfFolder';
 
 // Android keeps access to a picked folder until the folder is gone or access is revoked; only then ask again.

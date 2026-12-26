@@ -44,7 +44,7 @@ import { SafeAreaView } from '@/ui/tab-screen';
 import { Tile } from '@/ui/list';
 import { billTotalError, readPaise, rupeesText } from '@/numbers';
 import { ErrorCard } from '@/ui/feedback';
-import { BillView, OpenStockButton } from './bill-view';
+import { BillView } from './bill-view';
 import { priceChanges, type PriceChangeInput } from './after-save';
 import { CheckStep, type DetailSheet } from './check-step';
 import { CustomerStep } from './customer-step';
@@ -271,6 +271,7 @@ export function BillFlow({
   const showBill = useCallback(() => {
     const lastLine = draft.lines[draft.lines.length - 1];
     if (lastLine && !seenLines.has(lastLine.key)) showsNewLine.current = true;
+    if (showsNewLine.current) scroll.current?.scrollToEnd();
     Keyboard.dismiss();
     setDirection(-1);
     setItemsView({ kind: 'bill' });
@@ -697,14 +698,11 @@ export function BillFlow({
         </View>
         <StepBar step={step} />
       </View>
-      {step === 0 && !inStock && (
-        <OpenStockButton onPress={() => openStock('', true)} />
-      )}
       <View ref={scrollBox} collapsable={false} className='flex-1'>
           <ScrollView
             ref={scroll}
             removeClippedSubviews
-            // The bill stays built behind the stock view: a long one takes long to build again on each View bill.
+            // The bill stays built behind the stock view: a long one takes long to build again on each return.
             className={cn('flex-1', inStock && 'opacity-0')}
             pointerEvents={inStock ? 'none' : 'auto'}
             importantForAccessibility={inStock ? 'no-hide-descendants' : 'auto'}
@@ -741,6 +739,7 @@ export function BillFlow({
                   isShown={!inStock}
                   seenLines={seenLines}
                   leaving={leaving}
+                  openStock={() => openStock('', true)}
                   openNewItem={openNewItem}
                   openCustom={openCustom}
                   onOpen={openLine}
@@ -845,12 +844,11 @@ export function BillFlow({
           }
         />
       </View>
-      {step === 0 && (
+      {step === 0 && !(inStock && keyboardHeight > 0) && (
         <ItemsBar
           count={count}
           amount={amount}
-          compact={inStock && keyboardHeight > 0}
-          label={inStock ? 'View bill' : editing ? 'Done' : 'Next'}
+          label={inStock || editing ? 'Done' : 'Next'}
           onPress={
             inStock
               ? showBill
@@ -863,7 +861,7 @@ export function BillFlow({
           }
         />
       )}
-      {/* The keyboard covers the screen instead of shrinking it, so the bar is lifted above it. */}
+      {/* The keyboard covers the screen instead of shrinking it, so the list ends above it. */}
       {inStock && <View style={{ height: keyboardHeight }} />}
       {step === 2 && (
         <BottomBar>
@@ -881,15 +879,6 @@ export function BillFlow({
               onAmountHidden={setHiddenAmount}
             />
           </Button>
-          <Text
-            variant='hint'
-            textBreakStrategy='balanced'
-            className='text-center text-[13px]'
-          >
-            {editing
-              ? 'Stock moves only if you changed\u00a0the\u00a0items.'
-              : 'Stock goes down now. You can take payment next,\u00a0or\u00a0later.'}
-          </Text>
         </BottomBar>
       )}
 

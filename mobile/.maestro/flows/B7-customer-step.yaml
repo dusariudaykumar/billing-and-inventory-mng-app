@@ -18,7 +18,7 @@ onFlowStart:
 - extendedWaitUntil:
     visible: "1 line on this bill"
     timeout: 10000
-- assertVisible: "Add them and use them on this.bill"
+- assertVisible: "New customer"
 - assertVisible: "Recent customers"
 - scrollUntilVisible:
     element: "Annapurna Rigs"
@@ -57,7 +57,7 @@ onFlowStart:
     timeout: 10000
 - tapOn: "Change"
 - extendedWaitUntil:
-    visible: "Add them and use them on this.bill"
+    visible: "New customer"
     timeout: 10000
 - tapOn: "New customer"
 - tapOn:

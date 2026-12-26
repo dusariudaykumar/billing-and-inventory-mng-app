@@ -20,6 +20,7 @@ onFlowStart:
 - assertVisible: "Coupling sleeve R32"
 - assertVisible: "₹780 · 0.*in stock"
 - tapOn: "Shank adaptor R32"
+- hideKeyboard
 - extendedWaitUntil:
     visible: "1 line"
     timeout: 5000
@@ -37,7 +38,7 @@ onFlowStart:
 - assertVisible: "Add Coupling sleeve R32"
 - assertVisible: "1 line"
 - takeScreenshot: B3-stock-list
-- tapOn: "View bill"
+- tapOn: "Done"
 - extendedWaitUntil:
     visible: "On this bill"
     timeout: 5000
@@ -51,7 +52,6 @@ onFlowStart:
     timeout: 5000
 - assertVisible: "₹11,000"
 - assertVisible: "1.*short after this.bill\\."
-- assertVisible: "You can still make this bill. Fix the stock count later in.Stock\\."
 - runFlow:
     file: ../subflows/add-line.yaml
     env:
