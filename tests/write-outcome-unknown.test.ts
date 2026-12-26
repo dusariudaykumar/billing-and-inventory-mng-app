@@ -4,11 +4,11 @@ import { startHangingProxy } from './helpers/hanging-proxy';
 import {
   createStoreClient,
   createUserAndLogIn,
-  startReplicaSet,
   startTestApp,
   StoreClient,
   TestApp,
 } from './helpers/test-app';
+import { startReplicaSet } from './helpers/replica-set';
 
 let replSet: Awaited<ReturnType<typeof startReplicaSet>>;
 let proxy: Awaited<ReturnType<typeof startHangingProxy>>;

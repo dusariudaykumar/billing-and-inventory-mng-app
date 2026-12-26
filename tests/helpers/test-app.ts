@@ -1,10 +1,11 @@
 import { getBillTotals, getLineAmount } from '@/helpers/invoice-amounts';
 import bcrypt from 'bcryptjs';
 import http from 'http';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import { AddressInfo } from 'net';
 import { apiResolver } from 'next/dist/server/api-utils/node';
+import { inject } from 'vitest';
+import { startReplicaSet } from './replica-set';
 
 const ROUTE_LOADERS = {
   '/api/auth': () => import('@/pages/api/auth'),
@@ -36,18 +37,6 @@ export interface RequestOptions {
   bearerToken?: string;
   cookieToken?: string;
 }
-
-export const startReplicaSet = () =>
-  MongoMemoryReplSet.create({
-    binary: { version: '8.0.4' },
-    // The default 10 s is too short when other work shares the CPU.
-    instanceOpts: [{ launchTimeout: 60_000 }],
-    replSet: {
-      count: 1,
-      storageEngine: 'wiredTiger',
-      args: ['--setParameter', 'enableTestCommands=1'],
-    },
-  });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -148,13 +137,28 @@ export const createUserAndLogIn = async (app: TestApp) => {
   return login.body.data.token as string;
 };
 
-export const setUpTestApp = async () => {
-  const replSet = await startReplicaSet();
-  const app = await startTestApp(replSet.getUri());
+const signInWithIndexesReady = async (app: TestApp) => {
   const token = await createUserAndLogIn(app);
   await Promise.all(
     mongoose.modelNames().map((name) => mongoose.model(name).init())
   );
+  return token;
+};
+
+/** Runs the app on the MongoDB server all test files share, in a database of its own. */
+export const setUpTestApp = async () => {
+  const uri = new URL(inject('sharedMongoUri'));
+  uri.pathname = `/test-${new mongoose.Types.ObjectId()}`;
+  const app = await startTestApp(uri.toString());
+  const token = await signInWithIndexesReady(app);
+  return { app, token, tearDown: app.stop };
+};
+
+/** For tests that stop MongoDB or make its commands fail, which would break every other file on the shared server. */
+export const setUpTestAppOnOwnServer = async () => {
+  const replSet = await startReplicaSet();
+  const app = await startTestApp(replSet.getUri());
+  const token = await signInWithIndexesReady(app);
   const tearDown = async () => {
     await app.stop();
     await replSet.stop();

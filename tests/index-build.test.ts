@@ -4,10 +4,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createStoreClient,
   createUserAndLogIn,
-  startReplicaSet,
   startTestApp,
   TestApp,
 } from './helpers/test-app';
+import { startReplicaSet } from './helpers/replica-set';
 
 // Keeps the real service and counts the bills that reached it.
 vi.mock('@/models/sales/sales.service', { spy: true });

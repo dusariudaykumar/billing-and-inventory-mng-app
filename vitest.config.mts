@@ -25,6 +25,7 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    globalSetup: ['tests/helpers/shared-mongo.ts'],
     // Only stops a hung test: a busy machine can run a test ten times slower.
     testTimeout: 120_000,
     hookTimeout: 120_000,
