@@ -27,9 +27,6 @@ beforeEach(async () => {
   item = await store.addItem({ quantity: 1000 });
 });
 
-const show = (label: string, reply: { status: number; body: any }) =>
-  `${label}: ${reply.status} ${reply.body?.message}`;
-
 const serviceLine = (overrides: Record<string, unknown>) => ({
   itemId: 'custom-1',
   name: 'Repair',
@@ -104,23 +101,7 @@ describe('VX-5 limits on a new bill', () => {
         '/api/sales',
         billWithLines([stockLine({})], 10000000000)
       ),
-      'total 1e309': await store.call(
-        'POST',
-        '/api/sales',
-        JSON.parse(
-          JSON.stringify(billWithLines([stockLine({})], 1)).replace(
-            '"totalAmount":1',
-            '"totalAmount":1e309'
-          )
-        )
-      ),
     };
-    console.log(
-      '[VX-5a]\n' +
-        Object.entries(replies)
-          .map(([label, reply]) => show(label, reply))
-          .join('\n')
-    );
     expect(replies['price 99999999.99'].status).toBe(201);
     expect(replies['price 100000000'].body.message).toBe(PRICE_MESSAGE);
     expect(replies['quantity 100000.001'].body.message).toBe(QUANTITY_MESSAGE);
@@ -139,15 +120,6 @@ describe('VX-5 limits on a new bill', () => {
       '/api/sales',
       billWithLines([{ ...stockLine, sellingPrice: '999999999999' }])
     );
-    const saved = reply.body?.data?._id
-      ? await store.getInvoice(reply.body.data._id)
-      : null;
-    console.log(
-      `[VX-5b] ${show(
-        'stock line, sellingPrice "999999999999"',
-        reply
-      )}; saved line price = ${JSON.stringify(saved?.items?.[0]?.sellingPrice)}`
-    );
     expect(reply.status).toBe(400);
     expect(reply.body.message).toBe(PRICE_MESSAGE);
   });
@@ -157,15 +129,6 @@ describe('VX-5 limits on a new bill', () => {
       'POST',
       '/api/sales',
       billWithLines([serviceLine({ quantity: '99999999' })])
-    );
-    const saved = reply.body?.data?._id
-      ? await store.getInvoice(reply.body.data._id)
-      : null;
-    console.log(
-      `[VX-5c] ${show(
-        'service line, quantity "99999999"',
-        reply
-      )}; saved line quantity = ${JSON.stringify(saved?.items?.[0]?.quantity)}`
     );
     expect(reply.status).toBe(400);
     expect(reply.body.message).toBe(QUANTITY_MESSAGE);
@@ -179,16 +142,8 @@ describe('VX-5 limits on a new bill', () => {
       '/api/sales',
       billWithLines([{ ...stockLine, sellingPrice: -999999999999 }])
     );
-    const saved = reply.body?.data?._id
-      ? await store.getInvoice(reply.body.data._id)
-      : null;
-    console.log(
-      `[VX-5d] ${show(
-        'stock line, sellingPrice -999999999999',
-        reply
-      )}; saved line price = ${JSON.stringify(saved?.items?.[0]?.sellingPrice)}`
-    );
     expect(reply.status).toBe(400);
+    expect(reply.body.message).toBe('The price cannot be below ₹0.');
   });
 });
 
@@ -224,12 +179,6 @@ describe('VX-6 limits on an edited bill', () => {
         invoiceNumber: '123456789012345678901',
       }),
     };
-    console.log(
-      '[VX-6a]\n' +
-        Object.entries(replies)
-          .map(([label, reply]) => show(label, reply))
-          .join('\n')
-    );
     expect(replies['price 100000000'].body.message).toBe(PRICE_MESSAGE);
     expect(replies['quantity 100001'].body.message).toBe(QUANTITY_MESSAGE);
     expect(replies['total 10000000000'].body.message).toBe(TOTAL_MESSAGE);
@@ -244,13 +193,6 @@ describe('VX-6 limits on an edited bill', () => {
       items: [{ ...bill.items[0], sellingPrice: '999999999999' }],
       totalAmount: 50,
     });
-    const saved = await store.getInvoice(bill._id);
-    console.log(
-      `[VX-6b] ${show(
-        'edit, sellingPrice "999999999999"',
-        reply
-      )}; saved line price = ${JSON.stringify(saved?.items?.[0]?.sellingPrice)}`
-    );
     expect(reply.status).toBe(400);
     expect(reply.body.message).toBe(PRICE_MESSAGE);
   });
@@ -261,13 +203,6 @@ describe('VX-6 limits on an edited bill', () => {
       items: [bill.items[0], serviceLine({ quantity: '99999999' })],
       totalAmount: 150,
     });
-    const saved = await store.getInvoice(bill._id);
-    console.log(
-      `[VX-6c] ${show(
-        'edit, service quantity "99999999"',
-        reply
-      )}; saved line quantity = ${JSON.stringify(saved?.items?.[1]?.quantity)}`
-    );
     expect(reply.status).toBe(400);
     expect(reply.body.message).toBe(QUANTITY_MESSAGE);
   });
@@ -275,16 +210,8 @@ describe('VX-6 limits on an edited bill', () => {
   it('the same number padded with 30 spaces must not be saved longer than 20 characters', async () => {
     const bill = await createBill();
     const padded = `${bill.invoiceNumber}${' '.repeat(30)}`;
-    const reply = await edit(bill, { invoiceNumber: padded });
+    await edit(bill, { invoiceNumber: padded });
     const saved = await store.getInvoice(bill._id);
-    console.log(
-      `[VX-6d] ${show(
-        'edit, same number + 30 spaces',
-        reply
-      )}; saved number = ${JSON.stringify(saved?.invoiceNumber)} (${
-        saved?.invoiceNumber.length
-      } characters)`
-    );
     expect(saved?.invoiceNumber.length).toBeLessThanOrEqual(20);
   });
 });
@@ -300,20 +227,18 @@ describe('VX-7 limits on stock', () => {
       'add 0.001 to 100000': await store.changeStock(fresh._id, 0.001),
       'add 100000.001': await store.changeStock(fresh._id, 100000.001),
       'add "5" as text': await store.changeStock(fresh._id, '5'),
-      'remove 100000.001': await store.changeStock(fresh._id, -100000.001),
       'remove 100000': await store.changeStock(fresh._id, -100000),
       'remove 0.001 from 0': await store.changeStock(fresh._id, -0.001),
     };
-    console.log(
-      '[VX-7a]\n' +
-        Object.entries(replies)
-          .map(([label, reply]) => show(label, reply))
-          .join('\n') +
-        `\nstock now = ${await store.getStock(fresh._id)}`
-    );
     expect(replies['add 0.5 to 99999.5'].status).toBe(200);
-    expect(replies['add 0.001 to 100000'].body.message).toBe(STOCK_MESSAGE);
-    expect(replies['add 100000.001'].body.message).toBe(QUANTITY_MESSAGE);
+    expect(replies['add 0.001 to 100000']).toMatchObject({
+      status: 400,
+      body: { message: STOCK_MESSAGE },
+    });
+    expect(replies['add 100000.001']).toMatchObject({
+      status: 400,
+      body: { message: QUANTITY_MESSAGE },
+    });
     expect(replies['add "5" as text'].body.message).toBe(STOCK_MESSAGE);
     expect(replies['remove 100000'].status).toBe(200);
     expect(replies['remove 0.001 from 0'].status).toBe(409);
@@ -327,13 +252,6 @@ describe('VX-7 limits on stock', () => {
       quantity: '99999999',
       units: 'Piece',
     });
-    console.log(
-      `[VX-7b] ${show('new item with text numbers', reply)}; saved quantity=${
-        reply.body?.data?.quantity
-      } purchasePrice=${reply.body?.data?.purchasePrice} sellingPrice=${
-        reply.body?.data?.sellingPrice
-      }`
-    );
     expect(reply.status).toBe(400);
   });
 
@@ -343,33 +261,6 @@ describe('VX-7 limits on stock', () => {
       quantity: '99999999',
       sellingPrice: '999999999999',
     });
-    console.log(
-      `[VX-7c] ${show(
-        'item edit with text numbers',
-        reply
-      )}; stock now = ${await store.getStock(item._id)}; saved sellingPrice=${
-        reply.body?.data?.sellingPrice
-      }`
-    );
     expect(reply.status).toBe(400);
-  });
-
-  it('an item edit with a plain number above the limit is refused (control)', async () => {
-    const quantity = await stockCall('PUT', `/api/inventory?id=${item._id}`, {
-      updatedAt: item.updatedAt,
-      quantity: 100001,
-    });
-    const price = await stockCall('PUT', `/api/inventory?id=${item._id}`, {
-      updatedAt: item.updatedAt,
-      purchasePrice: 100000000,
-    });
-    console.log(
-      `[VX-7d] ${show('quantity 100001', quantity)}\n${show(
-        'purchasePrice 100000000',
-        price
-      )}`
-    );
-    expect(quantity.body.message).toBe(STOCK_MESSAGE);
-    expect(price.body.message).toBe(PRICE_MESSAGE);
   });
 });

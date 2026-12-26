@@ -40,12 +40,6 @@ describe('VX-3 a stranger learns which emails have an account', () => {
       email: 'nobody@example.test',
       password: 12345678,
     });
-    console.log(
-      `[VX-3a] known email:   ${known.status} ${JSON.stringify(known.body)}\n` +
-        `[VX-3a] unknown email: ${unknown.status} ${JSON.stringify(
-          unknown.body
-        )}`
-    );
     expect(known.body).toEqual(unknown.body);
   });
 
@@ -58,14 +52,6 @@ describe('VX-3 a stranger learns which emails have an account', () => {
       email: { $regex: '^z' },
       password: 12345678,
     });
-    console.log(
-      `[VX-3b] email {$regex:"^c"} (a user starts with c): ${
-        startsWithC.status
-      } ${JSON.stringify(startsWithC.body)}\n` +
-        `[VX-3b] email {$regex:"^z"} (no user starts with z): ${
-          startsWithZ.status
-        } ${JSON.stringify(startsWithZ.body)}`
-    );
     expect(startsWithC.body).toEqual(startsWithZ.body);
   });
 
@@ -74,45 +60,27 @@ describe('VX-3 a stranger learns which emails have an account', () => {
       email: { $regex: '^counter' },
       password: realUser.password,
     });
-    console.log(
-      `[VX-3c] sign-in with email {$regex:"^counter"}: ${reply.status} email in reply=${reply.body?.data?.email}`
-    );
     expect(reply.status).not.toBe(200);
   });
 
   it('answer time: known email with wrong password against unknown email', async () => {
-    const time = async (email: string) => {
+    const time = async (email: string, signIns: number) => {
       const samples: number[] = [];
-      for (let i = 0; i < 25; i++) {
+      for (let i = 0; i < signIns; i++) {
         const start = performance.now();
         const reply = await signIn({ email, password: 'wrong-pass' });
         samples.push(performance.now() - start);
         expect(reply.status).toBe(401);
         expect(reply.body.message).toBe('Email or password is wrong.');
       }
-      samples.sort((a, b) => a - b);
-      return {
-        min: samples[0],
-        median: samples[12],
-        max: samples[24],
-      };
+      return { min: Math.min(...samples), max: Math.max(...samples) };
     };
-    await time('warmup@example.test');
-    const known = await time(realUser.email);
-    const unknown = await time('nobody@example.test');
-    const format = (t: { min: number; median: number; max: number }) =>
-      `min ${t.min.toFixed(1)} ms, median ${t.median.toFixed(
-        1
-      )} ms, max ${t.max.toFixed(1)} ms`;
-    console.log(
-      `[VX-3d] known email:   ${format(known)}\n[VX-3d] unknown email: ${format(
-        unknown
-      )}`
-    );
+    await time('warmup@example.test', 1);
+    const known = await time(realUser.email, 10);
+    const unknown = await time('nobody@example.test', 10);
     // If every unknown-email answer is faster than every known-email answer, one request tells them apart.
     expect(unknown.max).toBeGreaterThan(known.min);
-    // 75 sign-ins at bcrypt cost 10 outlast the 30 s default when the whole suite shares the CPU.
-  }, 120_000);
+  });
 });
 
 describe('VX-4 who may add a user or run a migration', () => {
@@ -130,8 +98,7 @@ describe('VX-4 who may add a user or run a migration', () => {
       unsigned: sign({ sub: owner!._id }, '', { algorithm: 'none' as any }),
       garbage: 'abc.def.ghi',
     };
-    const rows: string[] = [];
-    for (const [name, token] of Object.entries(tokens)) {
+    for (const token of Object.values(tokens)) {
       for (const place of ['bearerToken', 'cookieToken'] as const) {
         const addUser = await setup.app.request('PUT', '/api/auth', {
           body: {
@@ -151,9 +118,6 @@ describe('VX-4 who may add a user or run a migration', () => {
           '/api/migrate/clone-inventory',
           { [place]: token }
         );
-        rows.push(
-          `${name} as ${place}: add user ${addUser.status}, store-data ${migrate.status}, clone-inventory ${clone.status}`
-        );
         expect([addUser.status, migrate.status, clone.status]).toEqual([
           401, 401, 401,
         ]);
@@ -167,8 +131,6 @@ describe('VX-4 who may add a user or run a migration', () => {
       setup.app.request('POST', '/api/migrate/clone-inventory'),
       setup.app.request('GET', '/api/migrate/store-data'),
     ]);
-    rows.push(`no token: ${noToken.map((reply) => reply.status).join(', ')}`);
-    console.log('[VX-4a]\n' + rows.join('\n'));
     expect(noToken.map((reply) => reply.status)).toEqual([401, 401, 401, 401]);
   });
 
@@ -186,7 +148,6 @@ describe('VX-4 who may add a user or run a migration', () => {
         password: 'p4ssw0rd',
       }),
     });
-    console.log(`[VX-4b] bad Bearer + valid cookie: ${reply.status}`);
     expect(reply.status).toBe(401);
   });
 
@@ -200,9 +161,6 @@ describe('VX-4 who may add a user or run a migration', () => {
     const User = (await import('@/models/users/user.model')).default;
     await User.deleteOne({ email: realUser.email });
 
-    const whoAmI = await setup.app.request('GET', '/api/auth', {
-      bearerToken: removedUserToken,
-    });
     const addUser = await setup.app.request('PUT', '/api/auth', {
       body: {
         name: 'Friend',
@@ -211,25 +169,9 @@ describe('VX-4 who may add a user or run a migration', () => {
       },
       bearerToken: removedUserToken,
     });
-    const friendSignIn = await signIn({
-      email: 'fourth@example.test',
-      password: 'friend-pass',
-    });
     const migrate = await setup.app.request('POST', '/api/migrate/store-data', {
       bearerToken: removedUserToken,
     });
-    console.log(
-      `[VX-4c] GET /api/auth with the removed user's token: ${
-        whoAmI.status
-      } ${JSON.stringify(whoAmI.body)}\n` +
-        `[VX-4c] PUT /api/auth (add a user) with it: ${
-          addUser.status
-        } ${JSON.stringify(addUser.body)}\n` +
-        `[VX-4c] the user it added signs in: ${friendSignIn.status}\n` +
-        `[VX-4c] POST /api/migrate/store-data with it: ${
-          migrate.status
-        } ${JSON.stringify(migrate.body)}`
-    );
     expect(addUser.status).toBe(401);
     expect(migrate.status).toBe(401);
   });

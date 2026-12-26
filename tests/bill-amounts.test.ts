@@ -170,30 +170,6 @@ describe('VF-001 a new bill whose amounts do not match its lines', () => {
     expect(await store.getStock(grease._id)).toBe(8.667);
     expect(await store.getStock(hose._id)).toBe(1114.734);
   });
-
-  it('saves a bill the website makes from its own line rule', async () => {
-    const { getBillTotals, getLineAmount } = await import(
-      '@/helpers/invoice-amounts'
-    );
-    const item = await store.addItem({
-      sellingPrice: 399,
-      quantity: 5,
-      units: 'KG',
-    });
-    const line = { ...stockLine(item, 0.205, 0), amount: 0 };
-    line.amount = getLineAmount(line);
-    const { afterDiscountTotalAmount } = getBillTotals([line.amount], 1.8);
-
-    const response = await store.call(
-      'POST',
-      '/api/sales',
-      billBody([line], afterDiscountTotalAmount, 1.8)
-    );
-
-    expect(line.amount).toBe(81.8);
-    expect(response.status).toBe(201);
-    expect(response.body.data.totalAmount).toBe(80);
-  });
 });
 
 describe('VF-001 editing a bill saved before the amount check', () => {

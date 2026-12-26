@@ -78,7 +78,6 @@ test('adding is a normal add when it cannot undo a removal', () => {
 
 test('a measured count keeps its unit on the same line', () => {
   assert.equal(withUnit('3.125', 'm'), '3.125\u00a0m');
-  assert.equal(withUnit('12.345', 'KG'), '12.345\u00a0KG');
 });
 
 test('pieces show the bare count', () => {

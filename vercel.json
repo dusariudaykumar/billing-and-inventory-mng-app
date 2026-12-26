@@ -1,6 +1,7 @@
 {
   "regions": ["bom1"],
   "fluid": true,
+  "ignoreCommand": "bash scripts/skip-vercel-build.sh",
   "crons": [
     {
       "path": "/api/cron/cleanup-cloudinary",

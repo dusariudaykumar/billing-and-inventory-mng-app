@@ -35,7 +35,7 @@ First, the owner approves the new person's email:
 3. Find `APPROVED_EMAILS` and tap **Edit**.
 4. Add the new email at the end. Put a comma between two emails, for example `ravi@gmail.com, sita@gmail.com`. Spaces and capital letters do not matter.
 5. Tap **Save**.
-6. Open **Deployments**. On the newest deployment, open the **...** menu and tap **Redeploy**. The new list starts to work when the redeploy is ready.
+6. Open **Deployments**. On the deployment marked **Current**, open the **...** menu and tap **Redeploy**. The new list starts to work when the redeploy is ready.
 
 Then add the user:
 

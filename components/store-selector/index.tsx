@@ -15,7 +15,7 @@ import {
   setSelectedStore,
   setStores,
 } from '@/store/slice/storeSlice';
-import { StoreIcon } from 'lucide-react';
+import { Store as StoreIcon } from 'lucide-react';
 import { useEffect } from 'react';
 
 export function StoreSelector() {

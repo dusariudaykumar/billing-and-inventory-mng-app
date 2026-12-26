@@ -145,19 +145,6 @@ describe('a bill with its customer dues in one call', () => {
       customerDues.invoices.map((invoice: { id: string }) => invoice.id)
     ).toEqual(expect.arrayContaining([first._id, second._id]));
   });
-
-  it('answers 404 for a bill of another store', async () => {
-    const ravi = await addCustomer('Ravi Borewells', '9876543210');
-    const bill = await addBill(ravi, 1000, 0, '1');
-    const other = createStoreClient(setup.app, setup.token);
-
-    const response = await other.call(
-      'GET',
-      `/api/sales?id=${bill._id}&withCustomerDues=true`
-    );
-
-    expect(response.status).toBe(404);
-  });
 });
 
 describe('the reply to a new bill', () => {

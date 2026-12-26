@@ -52,8 +52,7 @@ it.each([undefined, 'Bearer wrong-secret', 'right-secret'])(
 );
 
 it('refuses everyone while no secret is set', async () => {
-  vi.stubEnv('CRON_SECRET', '');
-  expect((await callCleanup('Bearer ')).status).toBe(401);
+  vi.stubEnv('CRON_SECRET', undefined);
   expect((await callCleanup('Bearer undefined')).status).toBe(401);
   expect(deleteOldFiles).not.toHaveBeenCalled();
 });

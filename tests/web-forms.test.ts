@@ -1,5 +1,5 @@
 import { JSDOM } from 'jsdom';
-import { createElement } from 'react';
+import { ComponentType, createElement } from 'react';
 import {
   afterAll,
   afterEach,
@@ -147,6 +147,9 @@ let setup: Awaited<ReturnType<typeof setUpTestApp>>;
 let root: any;
 let act: (work: () => Promise<void> | void) => Promise<void>;
 let Simulate: any;
+let EditInvoice: ComponentType;
+let InventoryTable: ComponentType;
+let CreateInvoice: ComponentType;
 
 beforeAll(async () => {
   setup = await setUpTestApp();
@@ -160,6 +163,14 @@ beforeAll(async () => {
   Simulate = testUtils.Simulate;
   const { createRoot } = await import('react-dom/client');
   root = createRoot(document.querySelector('#root') as Element);
+});
+
+// Its own hook, because loading the whole screens can take a minute on a busy machine.
+beforeAll(async () => {
+  EditInvoice = (await import('@/components/sales/edit-invoice')).default;
+  InventoryTable = (await import('@/components/inventory/inventory-table'))
+    .default;
+  CreateInvoice = (await import('@/components/sales/create-invoice')).default;
 });
 
 afterAll(async () => {
@@ -181,11 +192,8 @@ const submitTheForm = () =>
     Simulate.submit(document.querySelector('form'));
   });
 
-// The first render imports and compiles each whole screen, which can take 20 s on a cold run.
-describe('the web edit screens', { timeout: 60_000 }, () => {
+describe('the web edit screens', () => {
   it('send the loaded updatedAt when an invoice is saved', async () => {
-    const EditInvoice = (await import('@/components/sales/edit-invoice'))
-      .default;
     await act(async () => root.render(createElement(EditInvoice)));
 
     await submitTheForm();
@@ -195,9 +203,6 @@ describe('the web edit screens', { timeout: 60_000 }, () => {
   });
 
   it('sends only the changed price and the loaded updatedAt when an item is saved', async () => {
-    const InventoryTable = (
-      await import('@/components/inventory/inventory-table')
-    ).default;
     await act(async () => root.render(createElement(InventoryTable)));
     await act(async () => sent.openItemEditor?.(loadedItem));
 
@@ -212,9 +217,6 @@ describe('the web edit screens', { timeout: 60_000 }, () => {
   });
 
   it('sends only the new name when an item with a stock of 0 is renamed', async () => {
-    const InventoryTable = (
-      await import('@/components/inventory/inventory-table')
-    ).default;
     await act(async () => root.render(createElement(InventoryTable)));
     await act(async () =>
       sent.openItemEditor?.({ ...loadedItem, quantity: 0 })
@@ -250,8 +252,6 @@ describe('the web edit screens', { timeout: 60_000 }, () => {
         dueAmount: 250,
       },
     };
-    const EditInvoice = (await import('@/components/sales/edit-invoice'))
-      .default;
     await act(async () => root.render(createElement(EditInvoice)));
 
     await typeInto('#notes', 'Will pick up on Monday');
@@ -264,7 +264,7 @@ describe('the web edit screens', { timeout: 60_000 }, () => {
   });
 });
 
-describe('the web create screen', { timeout: 60_000 }, () => {
+describe('the web create screen', () => {
   /** Opens the real create screen; its saves go to the real API, and the first one reaches the database but shows a 503. */
   const openCreateScreen = async () => {
     const store = createStoreClient(setup.app, setup.token);
@@ -291,8 +291,6 @@ describe('the web create screen', { timeout: 60_000 }, () => {
     };
     sent.errorToasts = [];
 
-    const CreateInvoice = (await import('@/components/sales/create-invoice'))
-      .default;
     await act(async () => root.render(createElement(CreateInvoice)));
     const customer = await store.addCustomer();
     const item = await store.addItem({ quantity: 10 });

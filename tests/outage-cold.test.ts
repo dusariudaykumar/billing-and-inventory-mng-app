@@ -26,5 +26,5 @@ describe('when MongoDB cannot be reached on a cold start', () => {
 
     expect([verify.status, sales.status]).toEqual([503, 503]);
     expect((Date.now() - startedAt) / 1000).toBeLessThan(10);
-  }, 30_000);
+  });
 });

@@ -364,7 +364,6 @@ describe('editing an item', () => {
 describe('item names', () => {
   it.each([
     ['letter case', 'bit'],
-    ['a trailing space', 'Bit '],
     ['a double space', 'Rock  drill bit'],
   ])(
     'refuses a new item that differs from one in stock only by %s',

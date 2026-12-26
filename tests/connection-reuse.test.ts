@@ -39,5 +39,5 @@ describe('after the phone has been idle', () => {
     }
 
     expect(connectionsCreated).toBe(0);
-  }, 30_000);
+  });
 });

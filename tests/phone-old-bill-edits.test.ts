@@ -76,8 +76,6 @@ describe('VX2 findings on f7aa55e', () => {
     const body = { ...store.invoiceBody(customer, [{ item, quantity: 10 }]), items: Array.from({ length: 10 }, () => line), totalAmount: 10.1, dueAmount: 10.1 };
 
     const response = await store.call('POST', '/api/sales', body);
-
-    console.log(`[F3] ten lines of 1 × ₹1 sent with amount 1.005 and total 10.10: ${response.status} ${response.body.message}; saved total ${response.body.data?.totalAmount}`);
     expect(response.status).toBe(400);
   });
 
@@ -88,7 +86,7 @@ describe('VX2 findings on f7aa55e', () => {
     const response = await phoneNoteEdit(bill);
     const after = await store.getInvoice(bill._id);
 
-    console.log(`[F1] before: total ${bill.totalAmount} paid ${bill.customerPaid} due ${bill.dueAmount} ${bill.status}; note-only edit: ${response.status} ${response.body.message}; after: total ${after!.totalAmount} paid ${after!.customerPaid} due ${after!.dueAmount} ${after!.status}`);
+    expect(response.status).toBe(200);
     expect([after!.status, after!.dueAmount]).toEqual(['Paid', 0]);
   });
 
@@ -121,7 +119,7 @@ describe('VX2 findings on f7aa55e', () => {
     const response = await phoneNoteEdit(bill);
     const after = await store.getInvoice(bill._id);
 
-    console.log(`[F1b] before: total ${bill.totalAmount} paid ${bill.customerPaid} due ${bill.dueAmount} ${bill.status}; note-only edit: ${response.status} ${response.body.message}; after: total ${after!.totalAmount} paid ${after!.customerPaid} due ${after!.dueAmount} ${after!.status}`);
+    expect(response.status).toBe(200);
     expect([after!.totalAmount, after!.status, after!.dueAmount]).toEqual([1000, 'Paid', 0]);
   });
 
@@ -132,8 +130,6 @@ describe('VX2 findings on f7aa55e', () => {
     await mongoose.connection.db.collection('customers').updateOne({ _id: new mongoose.Types.ObjectId(gone._id) }, { $set: { isActive: false } });
 
     const response = await phoneNoteEdit(bill);
-
-    console.log(`[F2] stored total ${bill.totalAmount}; note-only edit: ${response.status} ${response.body.message}`);
     expect(response.status).toBe(200);
   });
 

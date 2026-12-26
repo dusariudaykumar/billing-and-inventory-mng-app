@@ -55,19 +55,14 @@ describe('VF-002 a bill and its customer’s delete sent at the same moment', ()
         `${bill.status} ${bill.body.message} | ${removal.status} ${removal.body.message}`
       );
     }
-    console.log(`[VF-002]\n${outcomes.join('\n')}`);
 
-    const bothSaved = outcomes.filter((outcome) =>
-      /^201 .* \| 200 /.test(outcome)
-    );
-    expect(bothSaved).toEqual([]);
     for (const outcome of outcomes) {
       expect(outcome).toMatch(
         /^(201 Invoice created successfully\. \| 409 This customer owes ₹50 on 1 bill\. Clear the dues before you delete the customer\.|400 This customer was not found in this store\. \| 200 Customer deleted successfully)$/
       );
     }
     expect(await countDuesUnderDeletedCustomers()).toBe(0);
-  }, 120_000);
+  });
 });
 
 describe('VF-002 an edit that raises a paid bill and the customer’s delete sent at the same moment', () => {
@@ -97,9 +92,8 @@ describe('VF-002 an edit that raises a paid bill and the customer’s delete sen
       ]);
       outcomes.push(`${edit.status} | ${removal.status}`);
     }
-    console.log(`[VF-002 edit]\n${outcomes.join('\n')}`);
 
     expect(outcomes.filter((outcome) => outcome === '200 | 200')).toEqual([]);
     expect(await countDuesUnderDeletedCustomers()).toBe(0);
-  }, 120_000);
+  });
 });

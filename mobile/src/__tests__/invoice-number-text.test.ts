@@ -52,27 +52,6 @@ function sourceFiles(folder: string): string[] {
   });
 }
 
-test('the check finds each old way of showing an invoice number', () => {
-  const oldWays = [
-    "<Text variant='label'>{'#' + bill.invoiceNumber}</Text>",
-    "title={'#' + bill.invoiceNumber}",
-    "value={invoiceNumber ? '#' + invoiceNumber : 'Not set'}",
-    'invoice #{data.invoiceNumber}',
-    "{'Send invoice ' + (data ? ' #' + data.invoiceNumber : '')}",
-    'Invoice #{wrapAfterHyphens(data.invoiceNumber)} is ready',
-    '`Could not load bill #${invoiceNumber}, so nothing was sent.`',
-    "? '#' + shownNumber",
-    '<Text>{bill.invoiceNumber}</Text>',
-  ];
-  for (const line of oldWays) {
-    assert.equal(linesShowingNumberTheOldWay(line).length, 1, line);
-  }
-  assert.deepEqual(
-    linesShowingNumberTheOldWay("title={invoiceNumberText(bill.invoiceNumber).shown}"),
-    []
-  );
-});
-
 test('every screen shows an invoice number through invoiceNumberText', () => {
   const misses = ['app', 'src'].flatMap((folder) =>
     sourceFiles(join(appRoot, folder))

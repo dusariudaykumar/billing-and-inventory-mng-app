@@ -47,7 +47,7 @@ import { cn } from '@/lib/utils';
 import { useGetAllCustomersQuery } from '@/store/services/customer';
 import { useGetAllItemsFromInventoryQuery } from '@/store/services/inventory';
 import { useCreateInvoiceMutation } from '@/store/services/sales';
-import _ from 'lodash';
+import omit from 'lodash/omit';
 import { Loader2, Minus, Plus, Settings, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -503,7 +503,7 @@ const CreateInvoice = () => {
               onSelectedValueChange={(option) => {
                 if (!option) return;
 
-                const rest = _.omit(option, [
+                const rest = omit(option, [
                   'createdAt',
                   'updatedAt',
                   'purchasePrice',

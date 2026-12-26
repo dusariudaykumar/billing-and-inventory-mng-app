@@ -2,11 +2,11 @@ import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createStoreClient,
-  setUpTestApp,
+  setUpTestAppOnOwnServer,
   StoreClient,
 } from './helpers/test-app';
 
-let setup: Awaited<ReturnType<typeof setUpTestApp>>;
+let setup: Awaited<ReturnType<typeof setUpTestAppOnOwnServer>>;
 // Failing commits clear the app's connection pool, so failpoints are switched through a client of their own.
 let controlClient: InstanceType<typeof mongoose.mongo.MongoClient>;
 let store: StoreClient;
@@ -14,7 +14,7 @@ let customer: any;
 let item: any;
 
 beforeAll(async () => {
-  setup = await setUpTestApp();
+  setup = await setUpTestAppOnOwnServer();
   controlClient = await mongoose.mongo.MongoClient.connect(
     setup.replSet.getUri()
   );

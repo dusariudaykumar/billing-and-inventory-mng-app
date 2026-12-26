@@ -205,18 +205,16 @@ describe('retrying a payment', () => {
 
   it('replays a key saved before payments kept their details', async () => {
     const invoice = await createInvoiceFor(100);
-    await mongoose.connection.db
-      .collection('sales')
-      .updateOne(
-        { _id: new mongoose.Types.ObjectId(invoice._id) },
-        {
-          $set: {
-            customerPaid: 30,
-            dueAmount: 70,
-            paymentRequestIds: ['pay-old'],
-          },
-        }
-      );
+    await mongoose.connection.db.collection('sales').updateOne(
+      { _id: new mongoose.Types.ObjectId(invoice._id) },
+      {
+        $set: {
+          customerPaid: 30,
+          dueAmount: 70,
+          paymentRequestIds: ['pay-old'],
+        },
+      }
+    );
 
     const repeat = await pay(invoice._id, 50, 'pay-old');
 

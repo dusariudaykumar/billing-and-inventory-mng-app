@@ -3,10 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createStoreClient,
   createUserAndLogIn,
-  startReplicaSet,
   startTestApp,
   TestApp,
 } from './helpers/test-app';
+import { startReplicaSet } from './helpers/replica-set';
 
 let replSet: Awaited<ReturnType<typeof startReplicaSet>>;
 let app: TestApp;

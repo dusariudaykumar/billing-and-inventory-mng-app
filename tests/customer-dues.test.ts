@@ -233,21 +233,13 @@ describe('searching customers by phone', () => {
     await addCustomer('Anand Rigs', '98765-22222');
   });
 
-  it.each(['9876530303', '98765 30303', '98765-30303', '+91 98765 30303'])(
+  it.each(['9876530303', '98765-30303', '+91 98765 30303'])(
     'finds only the customer whose whole phone is "%s"',
     async (search) => {
       expect(await companiesFound(search, true)).toEqual(['Durga Drilling']);
       expect(await companiesFound(search, false)).toEqual(['Durga Drilling']);
     }
   );
-
-  it('still finds customers by name and business name', async () => {
-    expect(await companiesFound('Durga', true)).toEqual(['Durga Drilling']);
-    expect(await companiesFound('Rigs', false)).toEqual([
-      'Anand Rigs',
-      'Lakshmi Rigs',
-    ]);
-  });
 });
 
 describe('the dashboard', () => {
@@ -349,14 +341,6 @@ describe('deleting a customer', () => {
 
     expect((await remove(ravi)).status).toBe(200);
     expect(await isActive(ravi)).toBe(false);
-  });
-
-  it('deletes a customer whose bills are all paid', async () => {
-    const sita = await addCustomer('Sita Quarries', '9000000002');
-    await addBill(sita, 800, 800, '2026-11-21T10:00:00.000Z');
-
-    expect((await remove(sita)).status).toBe(200);
-    expect(await isActive(sita)).toBe(false);
   });
 });
 

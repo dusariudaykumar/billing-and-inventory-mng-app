@@ -1,16 +1,26 @@
 import mongoose from 'mongoose';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createInvoice } from '@/models/sales/sales.service';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createStoreClient,
   createUserAndLogIn,
-  startReplicaSet,
   startTestApp,
   TestApp,
 } from './helpers/test-app';
+import { startReplicaSet } from './helpers/replica-set';
+
+// Keeps the real service and counts the bills that reached it.
+vi.mock('@/models/sales/sales.service', { spy: true });
 
 let replSet: Awaited<ReturnType<typeof startReplicaSet>>;
 let client: InstanceType<typeof mongoose.mongo.MongoClient>;
 let app: TestApp;
+
+const holdIndexBuilds = (mode: 'alwaysOn' | 'off') =>
+  client
+    .db()
+    .admin()
+    .command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode });
 
 beforeAll(async () => {
   replSet = await startReplicaSet();
@@ -26,19 +36,8 @@ beforeAll(async () => {
         items: [],
       }))
     );
-  // Each index build waits 1.5 s, so the unique index is not there when the first bills arrive.
-  await client
-    .db()
-    .admin()
-    .command({
-      configureFailPoint: 'failCommand',
-      mode: 'alwaysOn',
-      data: {
-        failCommands: ['createIndexes'],
-        blockConnection: true,
-        blockTimeMS: 1500,
-      },
-    });
+  // Only a collection with documents in it holds here, which is why old bills are stored above.
+  await holdIndexBuilds('alwaysOn');
   app = await startTestApp(replSet.getUri('test'));
 });
 
@@ -57,21 +56,33 @@ describe('when the first bills arrive while the unique index is still building',
       clientRequestId: 'first-bill',
     });
 
-    const results = await Promise.all([
+    const sales = client.db().collection('sales');
+    const countFirstBill = () =>
+      sales.countDocuments({ clientRequestId: 'first-bill' });
+    const bills = Promise.all([
       store.call('POST', '/api/sales', body),
       store.call('POST', '/api/sales', body),
     ]);
-    await client.db().admin().command({
-      configureFailPoint: 'failCommand',
-      mode: 'off',
-    });
+    try {
+      await vi.waitFor(() => expect(createInvoice).toHaveBeenCalledTimes(2), {
+        timeout: 60_000,
+      });
+      // A bill with no key does not wait for the index, so once it is saved the two others had time to save too.
+      const unkeyed = await store.call(
+        'POST',
+        '/api/sales',
+        store.invoiceBody(customer, [{ item, quantity: 1 }])
+      );
+      expect(unkeyed.status).toBe(201);
+      expect(await countFirstBill()).toBe(0);
+    } finally {
+      await holdIndexBuilds('off');
+    }
+    const results = await bills;
 
     expect(results.map((result) => result.status).sort()).toEqual([200, 201]);
-    const sales = client.db().collection('sales');
-    expect(await sales.countDocuments({ clientRequestId: 'first-bill' })).toBe(
-      1
-    );
-    expect(await store.getStock(item._id)).toBe(8);
+    expect(await countFirstBill()).toBe(1);
+    expect(await store.getStock(item._id)).toBe(7);
     const Sales = (await import('@/models/sales/sales.modal')).default;
     await Sales.init();
     expect(
