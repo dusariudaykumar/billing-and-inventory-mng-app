@@ -1,0 +1,8 @@
+{
+  "versionName": "1.4.0",
+  "versionCode": 5,
+  "changes": [
+    "See when an update is available on Home.",
+    "Check for updates in Account and install them from the app."
+  ]
+}

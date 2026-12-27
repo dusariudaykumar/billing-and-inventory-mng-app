@@ -52,7 +52,7 @@ $M/run.sh <run-label> --include-tags=u3b $M/flows       # one builder's rows (ta
 
 Settings (env, defaults are T1's): `SRD_TOOLS` (required), `EVIDENCE_DIR`, `SERIAL=127.0.0.1:5621`, `APP_ID=in.srd.billing.test`, `BACKEND_PORT=3221`, `MONGO_CONTAINER=mongo-3221`, `PROXY_PORT=3421`, `CONTROL_PORT=3521`, `APP_API_PORTS="3212 3205"` (the ports the APK under test calls; each is reversed to the proxy). netctl reads `reset.sh` with the same env, so start netctl with the same env as `run.sh`.
 
-The APK must call one of `APP_API_PORTS` on 127.0.0.1. The PR #3 test APK calls 3212 and reads its update file from 8612 (reversed to netctl, which serves `/version.json`); the PR #4 test APK calls 3205 and has no update URL, so `M4-update-check` is skipped for it (`--exclude-tags=update-url`).
+The APK must call one of `APP_API_PORTS` on 127.0.0.1. For M4 build the test APK with `EXPO_PUBLIC_UPDATE_URL=http://127.0.0.1:8612/version.json`. The reset script connects that port to netctl. For test builds without an update URL use `--exclude-tags=update-url`.
 
 ## On the dev loop (`$SRD_TOOLS/dev-loop.sh`)
 

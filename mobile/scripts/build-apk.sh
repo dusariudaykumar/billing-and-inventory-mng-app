@@ -67,4 +67,9 @@ fi
 )
 mkdir -p "$source_dir/dist"
 cp android/app/build/outputs/apk/release/app-release.apk "$source_dir/dist/srd-$APP_VARIANT.apk"
-echo "Built $source_dir/dist/srd-$APP_VARIANT.apk"
+manifest="$source_dir/dist/version.json"
+if [[ "$APP_VARIANT" == test ]]; then
+  manifest="$source_dir/dist/test-version.json"
+fi
+node --experimental-strip-types scripts/write-version.mjs "$source_dir/dist/srd-$APP_VARIANT.apk" "$manifest"
+echo "Built $source_dir/dist/srd-$APP_VARIANT.apk and $manifest"

@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: "M4 More shows the version and checks for updates; a newer version offers the download; failures say why"
+name: "M4 Check the installed version, postpone an update and recover from failures"
 tags: [u2, more, update-url]
 onFlowStart:
   - runScript: ../scripts/reset.js
@@ -10,35 +10,39 @@ onFlowStart:
       STORE: "Pedda Amberpet"
 - tapOn: "More"
 - scrollUntilVisible:
-    element: "Version 1\\.0\\.0"
+    element: "Check for updates"
+- tapOn: "Check for updates"
 - extendedWaitUntil:
-    visible: "Up to date"
-    timeout: 10000
-- assertNotVisible: "Update available"
+    visible: "You’re up to date."
+    timeout: 12000
+- assertVisible: "Current version .*"
+- tapOn: "Close"
 - runScript:
     file: ../scripts/act.js
     env:
       ACTION: update-newer
-- back
-- tapOn: "More"
-- scrollUntilVisible:
-    element: "Update available"
-- scrollUntilVisible:
-    element: "Download version 1.0.1. Allow installation if Android asks, then tap Install or Update."
-- assertVisible: "Download version 1.0.1. Allow installation if Android asks, then tap Install or Update."
+- tapOn: "Check for updates"
+- extendedWaitUntil:
+    visible: "Update available"
+    timeout: 12000
+- assertVisible: "Version 99.0.0 · 64.0 MB"
+- assertVisible: "Faster stock search."
 - takeScreenshot: M4-update-available
-- tapOn: "Download update"
-- scrollUntilVisible:
-    element: "Could not download the update. Try again later."
+- tapOn: "Later"
+- tapOn: "Check for updates"
+- tapOn: "Update now"
+- extendedWaitUntil:
+    visible: "Could not download the update.*"
     timeout: 20000
 - takeScreenshot: M4-download-failed
+- tapOn: "Close"
 - runScript:
     file: ../scripts/act.js
     env:
       ACTION: update-missing
-- back
-- tapOn: "More"
-- scrollUntilVisible:
-    element: ".*Could not check for updates.*"
+- tapOn: "Check for updates"
+- extendedWaitUntil:
+    visible: ".*Could not check for updates.*"
+    timeout: 12000
 - assertNotVisible: "Update available"
-- assertNotVisible: "Up to date"
+- assertNotVisible: "You’re up to date."
