@@ -1,0 +1,41 @@
+appId: ${APP_ID}
+name: "B3 Scroll over added items with a slight sideways drift"
+tags: [u3a, bill-flow]
+onFlowStart:
+  - runScript: ../scripts/reset.js
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      STORE: "Pedda Amberpet"
+- runFlow: ../subflows/new-bill.yaml
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Air filter"
+      ITEM: "Air filter element"
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Rod holder"
+      ITEM: "Rod holder jaw"
+- runFlow:
+    file: ../subflows/add-line.yaml
+    env:
+      QUERY: "Chuck guide"
+      ITEM: "Chuck guide bush"
+- tapOn: "Find or add an item"
+- inputText: "grinding"
+- tapOn: "Add Grinding cup"
+- assertVisible: 'View bill \(4\)'
+- assertVisible: "₹5,700"
+- assertVisible: "More Grinding cup"
+- takeScreenshot: B3-before-scroll
+- swipe:
+    start: 47%, 60%
+    end: 34%, 10%
+    duration: 580
+- assertVisible: "₹1,650.×.1.=.₹1,650.*"
+- assertVisible: 'View bill \(4\)'
+- assertVisible: "₹5,700"
+- takeScreenshot: B3-after-scroll

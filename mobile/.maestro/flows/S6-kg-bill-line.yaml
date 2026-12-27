@@ -29,8 +29,8 @@ onFlowStart:
 - eraseText: 10
 - inputText: "0.2"
 - scrollUntilVisible:
-    element: "Update line"
-- tapOn: "Update line"
+    element: "Update item"
+- tapOn: "Update item"
 - extendedWaitUntil:
     visible: "₹350.×.0\\.2.KG.=.₹70.*"
     timeout: 5000

@@ -207,6 +207,7 @@ function HoldButton({
       accessibilityState={{ disabled: !!disabled }}
       // Not `disabled`: a disabled button passes the tap on to the row, which opens the line sheet.
       hitSlop={6}
+      unstable_pressDelay={100}
       onPress={() => {
         if (onStep()) void Haptics.selectionAsync();
       }}

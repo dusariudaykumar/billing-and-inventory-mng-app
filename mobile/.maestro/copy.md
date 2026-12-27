@@ -12,7 +12,7 @@ Builders use these words exactly. Where the spec (`spec/html/*.html`) has the co
 - Phone numbers: two groups of five digits: `98765 43210`.
 - Dates: `13 Nov` in rows; day headers `Today`, `Yesterday`, else a label that contains `<D Mon>` (spec `Monday, 14 Dec`; PR #4's `Mon, 14 Dec, 2026` also passes); Home date `<Weekday>, <D Month>` (`Sunday, 20 December`). All dates in Asia/Kolkata.
 - Status words, everywhere (chips, rows, totals, payment result): `Paid`, `Partly paid`, `Not paid`. Never `Partially Paid` or `Unpaid`.
-- Counts: `1 bill`, `2 bills`; `1 line`, `2 lines`; `1 item`, `3 items`.
+- Counts: `1 bill`, `2 bills`; `1 service`, `2 services`; `1 item`, `3 items`.
 - Customer names on Home, Bills and bill detail: the business name (`Balaji Borewells`), not the contact person (`Balaji Naidu`).
 
 ## Dialogs (every screen)
@@ -112,18 +112,18 @@ Title `How to make a bill`; steps `Add items`, `Choose a customer`, `Check the b
 - Tap a stock row or `Add` beside its name. The price and stock appear below the name, for example `₹2,750 · 3 pcs left` or `₹780 · 0 pcs in stock`. A negative count is red.
 - `No stock item matches “<search>”.` with `New item to stock` only when the server finds nothing; an empty store shows `No items in stock yet.`
 - `On this bill`. Line: name, `₹2,750 × 4 =`, `₹11,000`; a measured item keeps its unit: `₹9,200.50 × 3.125 m`.
-- Removing a line (swipe left, or `Remove from bill`) shows `Line removed.` with `Undo` above the footer for five seconds. Undo puts the line back in its place; a tap just after the bar leaves does nothing. While the bar shows, adding the same stock item again is the same as Undo. Opening New bill with an unsaved bill shows `Unsaved bill restored.` with `Start over` in the same bar.
+- Swiping left or tapping `Remove from bill` shows `Item removed.` or `Service removed.` with `Undo` above the footer for five seconds. Undo puts the line back in its place; a tap just after the bar leaves does nothing. While the bar shows, adding the same stock item again is the same as Undo. Opening New bill with an unsaved bill shows `Unsaved bill restored.` with `Start over` in the same bar.
 - Quiet note under a line above stock: `1 pcs short after this bill.` (amber). It never blocks. Piece lines have a stepper; measured lines show their count with the unit (`1.5 KG`).
-- The footer shows `View bill (2)` and `₹14,200` above a full-width `Next`. An empty bill shows `0 lines` and disables Next. Editing a bill shows `Done`. The keyboard hides the footer during search.
-- `View bill (2)` opens `On this bill (2)` with the newest items first. Edit quantities, tap a price or remove an item here. Use `Undo removal` to restore it. Closing the sheet returns to the same search.
+- The footer shows `View bill (2)` and `₹14,200` above a full-width `Next`. An empty bill shows `0 items` and disables Next. Editing a bill shows `Done`. The keyboard hides the footer during search.
+- `View bill (2)` opens `On this bill (2)` with the newest items first. Edit quantities, tap a price or remove an item here. The same toast shows `Undo` above `Total`. Closing the sheet returns to the same search.
 
 ## Line price sheet
 
-- Title `Change this line`; name; `34 pcs in stock · usual price ₹1,850`.
+- The title is `Edit item` or `Edit service`. Stock items show the name and `34 pcs in stock · usual price ₹1,850`.
 - `Price on this bill`; `Back to usual ₹1,850` (shown when the price differs).
 - `How many` (`How many KG` for KG items).
 - Switch `Make ₹1,900 the usual price`; text `Stock price changes from ₹1,850 to ₹1,900 when the invoice is made. Leave this off for a one-time price.`
-- `Line total` `₹3,800` (not on a service); button `Update line`; text action `Remove from bill` (red, under the total, existing lines only).
+- Items show `Item total` and `₹3,800`. The button says `Update item` or `Update service`. The action is `Remove from bill` (red, under the total, existing lines only).
 - Typed rupees are grouped as typed (`1,550.75`). With typed changes, swipe down and tap outside do nothing; Back and Close ask `Discard changes?`.
 - On step 3, a line with a new usual price shows `new usual price`.
 
@@ -141,7 +141,7 @@ Title `New item`; `Goes into stock and onto this bill.`; the shared item form fi
 
 ## Step 2: customer
 
-- `2 lines on this bill`, `₹14,200`.
+- `2 items on this bill` or `1 item and 1 service on this bill`, with the amount `₹14,200`.
 - `New customer`.
 - Search placeholder `Name or phone number` **(decided: same as the Customers tab, because search covers phones)**.
 - `Recent customers` (customers of the latest bills); row: business name, `98765 99001 · ₹6,380 due` or `98765 20202 · no dues`; when phone and due do not fit on one line, the due moves to its own line. While the search has the keyboard, the bill summary hides and matches come before `New customer`.
