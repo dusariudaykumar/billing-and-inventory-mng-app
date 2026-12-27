@@ -1,17 +1,12 @@
-import { fetch as download } from 'expo/fetch';
-import { nativeBuildVersion } from 'expo-application';
+import { applicationId, nativeBuildVersion } from 'expo-application';
 import { File, Paths } from 'expo-file-system';
 import { startActivityAsync } from 'expo-intent-launcher';
 import { fetchBaseQuery, type BaseQueryApi } from '@reduxjs/toolkit/query';
+import { apkUrl, latestRelease, readUpdate, type UpdateInfo } from './release';
 
-export const updateUrl = process.env.EXPO_PUBLIC_UPDATE_URL;
-export type UpdateInfo = {
-  versionCode: number;
-  versionName: string;
-  apkUrl: string;
-};
+export const updateUrl =
+  applicationId === 'in.srd.billing' ? latestRelease : process.env.EXPO_PUBLIC_UPDATE_URL;
 
-// A failure the download itself reported; its message is already a full sentence for the user.
 export class UpdateDownloadError extends Error {}
 
 const check = fetchBaseQuery({
@@ -22,76 +17,57 @@ const check = fetchBaseQuery({
 
 export async function checkVersion(url: string, api: BaseQueryApi) {
   const result = await check(url, api, {});
-  if (result.error) {
-    const status =
-      result.error.status === 'PARSING_ERROR'
-        ? result.error.originalStatus
-        : result.error.status;
-    return {
-      error: {
-        status,
-        message:
-          typeof status === 'number'
-            ? status === 200
-              ? 'The update file is damaged. Try again later.'
-              : 'Could not check for updates. Try again later.'
-            : status === 'TIMEOUT_ERROR'
-            ? 'The update check took too long. Check your connection and try again.'
-            : 'Could not check for updates. Check your connection and try again.',
-      },
-    };
-  }
-  const file = result.data as UpdateInfo;
-  if (
-    !Number.isSafeInteger(file?.versionCode) ||
-    file.versionCode < 1 ||
-    typeof file.versionName !== 'string' ||
-    !file.versionName.trim() ||
-    typeof file.apkUrl !== 'string' ||
-    !(
-      file.apkUrl.startsWith('https://') ||
-      (url.startsWith('http://127.0.0.1:') &&
-        /^http:\/\/127\.0\.0\.1:\d+\//.test(file.apkUrl))
-    )
-  ) {
-    return {
-      error: {
-        status: 'CUSTOM_ERROR' as const,
-        message: 'The update file is damaged. Try again later.',
-      },
-    };
-  }
-  return { data: file.versionCode > Number(nativeBuildVersion) ? file : null };
+  if (!result.error) return readUpdate(result.data, nativeBuildVersion);
+  const status =
+    result.error.status === 'PARSING_ERROR'
+      ? result.error.originalStatus
+      : result.error.status;
+  return {
+    error: {
+      status,
+      message:
+        typeof status === 'number'
+          ? 'Could not check for updates. Try again later.'
+          : 'Could not check for updates. Check your connection and try again.',
+    },
+  };
 }
 
-const connectionLost =
-  'Could not download the update. Check the internet connection and try again.';
+async function matchesRelease(apk: File, update: UpdateInfo) {
+  return (
+    apk.exists && apk.size === update.size && (await apk.digest('SHA-256')) === update.sha256
+  );
+}
 
-export async function openInstaller(update: UpdateInfo, signal: AbortSignal) {
-  const response = await download(update.apkUrl, {
-    signal,
-    credentials: 'omit',
-  }).catch((cause: unknown) => {
-    if (signal.aborted) throw cause;
-    throw new UpdateDownloadError(connectionLost, { cause });
-  });
-  if (!response.ok)
-    throw new UpdateDownloadError(
-      'Could not download the update. Try again later.'
-    );
-  if (!response.body)
-    throw new UpdateDownloadError('The update file is empty. Try again later.');
+export async function downloadUpdate(
+  source: string,
+  update: UpdateInfo,
+  signal: AbortSignal,
+  onProgress: (percent: number) => void
+) {
   const apk = new File(Paths.cache, 'srd-update.apk');
-  apk.create({ overwrite: true });
-  await response.body
-    .pipeTo(apk.writableStream(), { signal })
-    .catch((cause: unknown) => {
-      if (signal.aborted) throw cause;
-      throw new UpdateDownloadError(connectionLost, { cause });
-    });
-  if (!apk.size)
-    throw new UpdateDownloadError('The update file is empty. Try again later.');
-  if (signal.aborted) return;
+  // Android can send the worker to Settings for permission. Reuse the verified file on return.
+  if (await matchesRelease(apk, update)) return apk;
+  if (Paths.availableDiskSpace + (apk.size ?? 0) < update.size)
+    throw new UpdateDownloadError('Free up space on your phone and try again.');
+  await File.downloadFileAsync(apkUrl(update.versionName, source), apk, {
+    idempotent: true,
+    signal,
+    onProgress: ({ bytesWritten }) => {
+      onProgress(Math.min(100, Math.floor((bytesWritten * 100) / update.size)));
+    },
+  }).catch((cause: unknown) => {
+    throw new UpdateDownloadError(
+      'Could not download the update. Check your connection and try again.',
+      { cause }
+    );
+  });
+  if (!(await matchesRelease(apk, update)))
+    throw new UpdateDownloadError('The download is damaged. Try again.');
+  return apk;
+}
+
+export async function openInstaller(apk: File) {
   const grantReadPermission = 1;
   await startActivityAsync('android.intent.action.VIEW', {
     data: apk.contentUri,

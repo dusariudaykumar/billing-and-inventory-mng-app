@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import release from './release.json';
 
 const test = process.env.APP_VARIANT === 'test';
 const url = process.env.EXPO_PUBLIC_API_URL ?? '';
@@ -22,14 +23,12 @@ if (test) {
 const updateUrl = process.env.EXPO_PUBLIC_UPDATE_URL;
 if (
   updateUrl &&
-  (!URL.canParse(updateUrl) ||
-    !(
-      updateUrl.startsWith('https://') ||
-      (test && /^http:\/\/127\.0\.0\.1:\d+\//.test(updateUrl))
-    ))
+  (!test ||
+    !/^http:\/\/127\.0\.0\.1:\d+\/version\.json$/.test(updateUrl) ||
+    !URL.canParse(updateUrl))
 ) {
   throw new Error(
-    'Set EXPO_PUBLIC_UPDATE_URL to an HTTPS version file or leave it empty. Test builds can also use local HTTP.'
+    'Only test builds accept EXPO_PUBLIC_UPDATE_URL. Use http://127.0.0.1:<port>/version.json.'
   );
 }
 
@@ -37,17 +36,15 @@ const config: ExpoConfig = {
   name: test ? 'SRD Test' : 'SRD Billing',
   slug: 'srd',
   scheme: test ? 'srd-test' : 'srd',
-  version: '1.3.0',
+  version: release.versionName,
   platforms: ['android'],
   orientation: 'portrait',
   // No userInterfaceStyle: it needs expo-system-ui, which sets the phone's theme again on each new activity.
   icon: './assets/icon.png',
   android: {
     package: test ? 'in.srd.billing.test' : 'in.srd.billing',
-    versionCode: 4,
-    permissions: updateUrl
-      ? ['android.permission.REQUEST_INSTALL_PACKAGES']
-      : [],
+    versionCode: release.versionCode,
+    permissions: !test || updateUrl ? ['android.permission.REQUEST_INSTALL_PACKAGES'] : [],
     allowBackup: false,
     blockedPermissions: [
       'android.permission.SYSTEM_ALERT_WINDOW',

@@ -80,7 +80,7 @@ Use the origin of the HTTPS server, without the `/api` path. Replace the example
 EXPO_PUBLIC_API_URL=https://billing.example.com scripts/build-apk.sh release
 ```
 
-The result is `dist/srd-release.apk` with package name `in.srd.billing`. The first build creates the signing key and password file in `~/.config/srd-app/`. Back up both files together in a secure location. Keep the same key for updates. Never commit either file.
+The build writes `dist/srd-release.apk` (package `in.srd.billing`) and `dist/version.json`. See [Publish an update](#publish-an-update). The first build creates the signing key and password file in `~/.config/srd-app/`. Back up both files together in a secure location. Keep the same key for updates. Never commit either file.
 
 Both builds use Gradle release mode and Hermes. The test APK contains only x86_64 for Redroid. The signed release contains arm64-v8a and x86_64. The script regenerates the Android project when Expo detects a native configuration or dependency change. Keep native changes in the Expo config or build scripts.
 
@@ -100,16 +100,15 @@ Both builds use Gradle release mode and Hermes. The test APK contains only x86_6
 - Mount `ItemSheet` and `CustomerSheet` with `open`, `onClose` and `onSaved`. Keep them mounted to retain unfinished input. Set `saveLabel` for the bill flow. The callback receives the saved record with its ID.
 - Use `TabScreen` for the main action. The Home and Bills buttons target `/bill/new`. The bill flow supplies that route. The list tabs show the first page until the records screens land.
 
-## Offer an update
+## Publish an update
 
-Set `EXPO_PUBLIC_UPDATE_URL` at build time to an HTTPS JSON file. Leave it empty to show only the installed version. For a test APK, the file and APK can also use `http://127.0.0.1:<port>` through adb reverse.
+1. In `release.json`, increase `versionCode` and `versionName` and write short, plain sentences in `changes`. Use three numbers for the version name, such as `1.4.0`.
+2. Build the [release APK](#release-apk) from the approved commit with the same signing key. The build generates `dist/version.json` from the version, notes, APK size and SHA-256. Never edit it by hand.
+3. Create a draft GitHub release for that commit with the tag `app-v<versionName>`. Upload `dist/srd-release.apk` as **srd-billing.apk** and upload **version.json** from the same build. Check the package, version and signing certificate before publishing.
+4. Publish both files together as the latest release. Check that [the version file](https://github.com/dusariudaykumar/billing-and-inventory-mng-app/releases/latest/download/version.json) and [the APK](https://github.com/dusariudaykumar/billing-and-inventory-mng-app/releases/latest/download/srd-billing.apk) download without signing in. Compare the APK size and SHA-256 with the version file.
 
-```json
-{
-  "versionCode": 2,
-  "versionName": "1.0.1",
-  "apkUrl": "https://billing.example.com/srd-release.apk"
-}
-```
+Home checks the latest release when it opens. Account → Check for updates makes a fresh check. The app compares Android build numbers, downloads from the specific tag shown to the user, checks the file and opens the Android installer. See [Update the app](INSTALL.md#update-the-app).
 
-Increase `android.versionCode` and set `version` in the Expo config for each release. Publish the new signed APK first, then the matching JSON. Open More to check for updates. Tap Download update and approve installation in Android.
+### Test an upgrade locally
+
+Build two test APKs with the same API URL and `EXPO_PUBLIC_UPDATE_URL=http://127.0.0.1:8612/version.json`. Install the lower build first. Serve the higher build's `dist/test-version.json` as `/version.json` and its `dist/srd-test.apk` as `/srd-test.apk` on the same local port. Run `adb reverse tcp:8612 tcp:8612`. Open Home and follow the update steps. Check the version and selected store after reopening. Test builds without an update URL show the installed version only.

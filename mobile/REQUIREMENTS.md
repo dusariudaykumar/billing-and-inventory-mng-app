@@ -77,7 +77,7 @@ Each row: ID, requirement with its source and owner unit, and status. Status nam
 | M1 | Account (name, email). Spec More. U2 | Built (#3) |
 | M2 | Store, tap to switch. Spec More. U2 | Built (#3) |
 | M3 | Shop details note: "Change them on the web app." Spec More. U2 | Built (#3) |
-| M4 | App version and update check: the app reads a small version file published next to the release APK and, when a newer one exists, offers "Update available" which downloads and opens the installer. Android always asks the user to tap Install for a hand-installed app, so the copy says that instead of "install by themselves". Spec More. U2 (URL is a build setting; hosting is set in U6) | Built (#3). The update offer is off until a host for the version file is chosen. |
+| M4 | Home checks GitHub for a new Android release. Account → Check for updates shows the current version, new version, size and changes. Later hides the notice until tomorrow. Update now shows progress, verifies the download and opens the Android installer for confirmation. | Built. Publish version.json with srd-billing.apk on each release. |
 | M5 | "How to make a bill": a short in-app guide screen. Spec More. U2 | Built (#3) |
 | M6 | Sign out. Spec More. U2 | Built (#3) |
 

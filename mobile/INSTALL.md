@@ -1,6 +1,6 @@
 # Install the SRD Billing app on an Android phone
 
-The app is not in the Play Store. You install the APK file by hand.
+Install the first copy from GitHub. From version 1.4.0, the app can download its own updates.
 
 ## Before you start
 
@@ -8,13 +8,10 @@ The app uses the live server at https://sri-ranga-rock-drills.vercel.app. The li
 
 ## Install
 
-1. Copy the release APK file (`srd-release.apk`, or a copy with the version in its name such as `srd-release-2d69a1c.apk`) to the phone. Use a USB cable, Google Drive or WhatsApp to yourself.
-2. On the phone, open the file. Use the Files app, or tap the file in Drive or WhatsApp.
-3. Android says that this source cannot install apps. Tap **Settings**.
-4. Turn on **Allow from this source**. Then tap Back.
-5. Tap **Install**.
-6. If Play Protect shows a warning, tap **More details**, then **Install anyway**. The app is yours, so this is safe.
-7. Tap **Open**.
+1. On the phone, [download SRD Billing](https://github.com/dusariudaykumar/billing-and-inventory-mng-app/releases/latest/download/srd-billing.apk).
+2. Open `srd-billing.apk` from Downloads.
+3. If Android asks, tap **Settings**, turn on **Allow from this source** for the app that opened the file, then go back.
+4. Tap **Install**, then **Open**.
 
 ## Sign in
 
@@ -48,12 +45,15 @@ A new, empty database has no user. No screen can make the first user, so the fir
 
 ## Update the app
 
-1. Get the new `srd-release.apk`.
-2. Open it on the phone and tap **Update**. Do not uninstall the old app first. Your sign-in stays.
+If the phone has version 1.3.0 or earlier, follow the install steps once more after 1.4.0 is published. Keep the old app installed and tap **Update**. This keeps your sign-in and saved data.
 
-The new APK must be signed with the same key as the old APK. If the key is different, Android refuses the update.
+1. Tap **Update available** on Home or the person icon on Home, then **Check for updates** under **App**.
+2. Review the new version, download size and changes. Tap **Later** to hide this notice until tomorrow. You can still check manually.
+3. Tap **Update now**. To stop the download, tap **Cancel download**.
+4. If Android asks, open **Settings** and allow installs from **SRD Billing**. Return to the app. Tap **Install update** if needed.
+5. Tap **Update** in Android. Reopen SRD Billing. Check the version in **Account**.
 
-The **Update available** offer in **More** is off for now. It needs a web address that holds a `version.json` file and the APK (`EXPO_PUBLIC_UPDATE_URL`). No host is chosen yet. Until a host is chosen, send the new APK by hand. `README.md` shows the format of `version.json`.
+If a check or download fails, tap **Retry**. If Android refuses the update, keep the app installed and ask the owner to check the signing key.
 
 ## The signing key
 
@@ -74,4 +74,4 @@ Follow "Release APK" in `README.md`. In short, in the `mobile` folder:
 EXPO_PUBLIC_API_URL=https://sri-ranga-rock-drills.vercel.app scripts/build-apk.sh release
 ```
 
-The result is `dist/srd-release.apk`. Before each new release, increase `versionCode` and `version` in `app.config.ts`. Android refuses an update with a lower `versionCode`.
+Set the new version, build number and changes in `release.json` before building. [Publish the APK and version file together](README.md#publish-an-update).

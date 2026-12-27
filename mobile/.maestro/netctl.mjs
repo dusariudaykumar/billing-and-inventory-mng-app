@@ -3,6 +3,7 @@
 // The phone talks to this proxy so flows can cut the network, lose a reply after the server saved,
 // get a real 401 (badtoken) or a real 503 (Mongo paused).
 import http from 'node:http';
+import release from '../release.json' with { type: 'json' };
 import { execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -13,9 +14,10 @@ if (!mongoContainer) {
 }
 let mode = 'pass';
 // The test APK reads its update file from 127.0.0.1:8612/version.json; reset.sh reverses that port here.
+const updateFile = { ...release, size: 64000000, sha256: 'a'.repeat(64) };
 const updateFiles = {
-  same: { versionCode: 1, versionName: '1.0.0', apkUrl: `http://127.0.0.1:8612/missing.apk` },
-  newer: { versionCode: 2, versionName: '1.0.1', apkUrl: `http://127.0.0.1:8612/missing.apk` },
+  same: updateFile,
+  newer: { ...updateFile, versionCode: release.versionCode + 1, versionName: '99.0.0', changes: ['Faster stock search.'] },
 };
 let update = 'same';
 
@@ -49,7 +51,7 @@ http
       response.writeHead(200, { 'Content-Type': 'application/json' });
       return response.end(JSON.stringify(updateFiles[update]));
     }
-    if (kind === 'missing.apk') return response.writeHead(404).end();
+    if (kind === 'srd-test.apk') return response.writeHead(404).end();
     if (kind === 'reset') {
       // Async, because reset.sh calls this server back to restore the normal mode.
       return execFile(fileURLToPath(new URL('./reset.sh', import.meta.url)), (error, stdout, stderr) => {
